@@ -5,6 +5,7 @@ import { useYardTip } from './YardTips';
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
+import { useCoinTarget } from './CoinFly';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useGame } from '../state/GameContext';
 import PetSprite from './PetSprite';
@@ -448,6 +449,7 @@ function Plant() {
 
 export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount, account }: { onTrinketsEmpty?: () => void; onDressUp?: () => void; onShop?: (store?: 'food' | 'general') => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean } }) {
   const { state, apply } = useGame();
+  const coinT = useCoinTarget(state.coins);
   const pet = A.activePet(state)!;
   const sp = SPECIES_BY_ID[pet.speciesId];
   const d = A.today(state);
@@ -824,11 +826,13 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
             <Text style={styles.statText}>{streak}</Text>
             {state.shields ? <><Icon name="shield" size={14} color="#3D8FD6" filled /><Text style={styles.statText}>{state.shields}</Text></> : null}
           </View>
+          <Animated.View ref={coinT.ref} style={coinT.bumpStyle}>
           <Pressable style={styles.stat} hitSlop={8} onPress={() => onShop?.()} accessibilityRole="button" accessibilityLabel={`${state.coins} coins, open shop`}>
             <Image source={COIN_PILE} style={{ width: 24, height: 24 }} resizeMode="contain" />
-            <RollingNumber value={state.coins} prefix="" short style={styles.statText} />
+            <RollingNumber value={coinT.value} prefix="" short style={styles.statText} />
             <View style={styles.plus}><Text style={styles.plusText}>+</Text></View>
           </Pressable>
+          </Animated.View>
           <Pressable style={[styles.avatar, account?.warn && { backgroundColor: '#E8590C' }]} hitSlop={8} onPress={onAccount} accessibilityRole="button" accessibilityLabel={account?.label ?? 'Account'}>
             <Text style={styles.avatarText}>{account?.warn ? '!' : account?.initial ?? '?'}</Text>
           </Pressable>

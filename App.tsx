@@ -1,9 +1,10 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Coin from './src/components/Coin';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './src/components/ScaledText';
 import { Icon } from './src/components/Icon';
+import { CoinFlyRoot, useCoinTarget } from './src/components/CoinFly';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ErrorBoundary from './src/components/ErrorBoundary';
@@ -103,6 +104,7 @@ function takeInviteCode(param = 'add'): string | null {
 
 function Shell() {
   const { state, apply, reset, sync, loaded } = useGame();
+  const coinT = useCoinTarget(state.coins);
   useHealthSync();
   useReminders();
   const { incoming, tradesForMe, notice, dismissNotice } = useFriends();
@@ -330,7 +332,7 @@ function Shell() {
               <Text style={styles.pillText} maxFontSizeMultiplier={1.15}>{A.streak(state)}</Text>
               {state.shields ? <><Icon name="shield" size={15} color="#3D8FD6" filled /><Text style={styles.pillText} maxFontSizeMultiplier={1.15}>{state.shields}</Text></> : null}
             </Pressable>
-            <View style={styles.pill} accessible accessibilityLabel={`${state.coins} coins`}><Image source={COIN_PILE} style={{ width: 22, height: 22 }} resizeMode="contain" /><RollingNumber value={state.coins} prefix="" short style={styles.pillText} /></View>
+            <Animated.View ref={coinT.ref} style={[styles.pill, coinT.bumpStyle]} accessible accessibilityLabel={`${state.coins} coins`}><Image source={COIN_PILE} style={{ width: 22, height: 22 }} resizeMode="contain" /><RollingNumber value={coinT.value} prefix="" short style={styles.pillText} /></Animated.View>
             <Pressable onPress={() => setShowAccount(true)} style={[styles.avatar, (!user || sync === 'error') && { backgroundColor: '#E8590C' }]} accessibilityRole="button" accessibilityLabel={user ? `Account: ${username ?? 'you'}${sync === 'error' ? ', offline' : ''}` : 'Sign in to save your pets'}>
               <Text style={styles.avatarText}>{!user || sync === 'error' ? '!' : (username ?? 'T')[0].toUpperCase()}</Text>
             </Pressable>
@@ -487,6 +489,7 @@ function Gate() {
   }
   return (
     <GameProvider key={user.id}>
+      <CoinFlyRoot>
       <RevealProvider>
         <FriendsProvider>
           <LiveBattleProvider>
@@ -502,6 +505,7 @@ function Gate() {
           </LiveBattleProvider>
         </FriendsProvider>
       </RevealProvider>
+      </CoinFlyRoot>
     </GameProvider>
   );
 }

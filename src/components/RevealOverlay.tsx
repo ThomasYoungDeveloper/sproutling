@@ -24,6 +24,7 @@ import PetSprite from './PetSprite';
 import { Button } from './ui';
 import EggChooser from './EggChooser';
 import { EGG_BASKET } from '../game/actions';
+import EggClimb from './EggClimb';
 import { Confetti, Flash, PopIn, Rays, buzz, useCountUp, useIdleWobble, useShake } from './fx';
 import CrystalIcon from './CrystalIcon';
 import ChestIcon from './ChestIcon';
@@ -104,24 +105,14 @@ function SkinBanner({ skin }: { skin: Skin }) {
   );
 }
 
-/* ---------------- Egg: tap 3 times to crack ---------------- */
+/* ---------------- Egg: tap to climb, then it opens ---------------- */
 function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const [taps, setTaps] = useState(0);
   const [phase, setPhase] = useState<'tap' | 'flash' | 'reveal'>('tap');
-  const shake = useShake(taps, 8 + taps * 4);
-  const idle = useIdleWobble();
   const sp = SPECIES_BY_ID[r.pet.speciesId];
   const info = RARITY_INFO[sp.rarity];
   const big = BIG.includes(sp.rarity) || !!r.pet.skin || !!r.lucky;
 
-  const tap = () => {
-    if (phase !== 'tap') return;
-    const n = taps + 1;
-    setTaps(n);
-    buzz(n < 3 ? 'light' : 'heavy', 'crack');
-    if (n >= 3) setTimeout(() => setPhase('flash'), 260);
-  };
   useEffect(() => {
     if (phase === 'reveal') buzz('success', 'hatch');
   }, [phase]);
@@ -135,20 +126,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
   return (
     <View style={styles.stage}>
       {phase === 'tap' && (
-        <>
-          <Text style={styles.kicker}>{r.title ?? 'Your egg is hatching!'}</Text>
-          <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel="Tap the egg to crack it">
-            <Animated.View style={taps ? shake : idle}>
-              <EggSprite rarity={r.rarity} color={r.eggColor} spots={r.eggSpots} size={190} cracked={taps >= 1} />
-            </Animated.View>
-          </Pressable>
-          <Text style={styles.hint}>{['Tap to crack it!', 'Keep going!', 'One more!', '…'][taps]}</Text>
-          <View style={styles.dots}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={[styles.dot, i < taps && { backgroundColor: '#FFD25E' }]} />
-            ))}
-          </View>
-        </>
+        <EggClimb rarity={r.rarity} grade={gradeOf(r.pet)} bonus={!!r.pet.shiny || !!r.pet.skin || !!r.lucky} title={r.title} color={r.eggColor} spots={r.eggSpots} onOpen={() => setPhase('flash')} />
       )}
       {phase !== 'tap' && (
         <View style={styles.center}>
