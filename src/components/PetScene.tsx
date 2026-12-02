@@ -773,7 +773,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
             <Animated.View ref={petBox as any} style={{ transform: [{ scaleX: face }] }}>
               <Animated.View style={{ transform: petTransform }}>
                 <PowerGlow count={buffs.length} size={PET_SIZE} />
-                <PetSprite noShadow species={sp} stage={stage} size={PET_SIZE} shiny={pet.shiny} skin={pet.skin} mood={mood === 'sleepy' ? 'sleepy' : mood === 'joy' ? 'joy' : 'happy'} hat={pet.look?.hat} aura={pet.look?.aura} />
+                <PetSprite noShadow rays={false} species={sp} stage={stage} size={PET_SIZE} shiny={pet.shiny} skin={pet.skin} mood={mood === 'sleepy' ? 'sleepy' : mood === 'joy' ? 'joy' : 'happy'} hat={pet.look?.hat} aura={pet.look?.aura} />
               </Animated.View>
             </Animated.View>
           </Pressable>

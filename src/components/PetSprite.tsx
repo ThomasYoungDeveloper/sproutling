@@ -5,6 +5,8 @@ import type { Species, Stage } from '../game/types';
 import { RARITY_INFO } from '../game/rarity';
 import { PET_IMAGES } from './petImages';
 import { SKIN_IMAGES } from './skinImages';
+import { SHINY_IMAGES } from './shinyImages';
+import { ShinyOutline, ShinyRays, ShinyStars, useShinyBob } from './ShinyFx';
 import type { Skin } from '../game/types';
 import { PET_ANCHORS } from './petAnchors';
 import { Aura, HatArt, hatPlacement } from './Cosmetics';
@@ -23,17 +25,24 @@ interface Props {
   aura?: string;
   /** Rare color variant. */
   skin?: Skin;
+  /** Turning light rays behind big shiny pets (off in the yard, where they'd cover the room). */
+  rays?: boolean;
 }
 
 /** How big the pet looks at each growth stage (the art itself has a single stage). */
 const STAGE_SCALE: Record<Stage, number> = { baby: 0.62, teen: 0.8, adult: 1 };
 
-export default function PetSprite({ species, stage, size = 180, shiny = false, mood = 'happy', silhouette = false, hat, aura, skin, noShadow = false }: Props) {
+export default function PetSprite({ species, stage, size = 180, shiny = false, mood = 'happy', silhouette = false, hat, aura, skin, noShadow = false, rays = true }: Props) {
   const scale = STAGE_SCALE[stage];
   // Leave headroom so a hat fits inside the pet's box.
   const img = size * scale * (hat && !silhouette ? (stage === 'adult' ? 0.8 : 0.9) : 1);
   const rarity = RARITY_INFO[species.rarity];
   const glow = !silhouette && stage === 'adult' && (species.rarity === 'epic' || species.rarity === 'legendary');
+  const sparkly = shiny && !silhouette;
+  // Shinies have their own colors; a skin keeps its own art and just gets the glow.
+  const source = (skin && !silhouette && SKIN_IMAGES[skin]?.[species.id]) || (sparkly && SHINY_IMAGES[species.id]) || PET_IMAGES[species.id];
+  const moving = sparkly && size >= 60;
+  const bob = useShinyBob(moving);
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }} accessibilityLabel={silhouette ? 'Unknown pet' : `${species.name}, ${stage}`}>
@@ -45,12 +54,15 @@ export default function PetSprite({ species, stage, size = 180, shiny = false, m
           ]}
         />
       )}
-      {shiny && !silhouette && (
-        <View style={[styles.glow, { width: img, height: img, borderRadius: img, backgroundColor: '#FFE27A', opacity: 0.35, bottom: size * 0.02 }]} />
-      )}
+      {sparkly && rays && size >= 150 ? <ShinyRays size={size} /> : null}
       {!noShadow && <View style={[styles.shadow, { width: img * 0.6, bottom: 0 }]} />}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end' }, moving && { transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.04] }) }, { scaleY: bob.interpolate({ inputRange: [0, 1], outputRange: [1, 0.985] }) }] }]}
+      >
+      {sparkly ? <ShinyOutline source={source} img={img} size={size} /> : null}
       <Image
-        source={(skin && !silhouette && SKIN_IMAGES[skin]?.[species.id]) || PET_IMAGES[species.id]}
+        source={source}
         defaultSource={skin && !silhouette ? PET_IMAGES[species.id] : undefined}
         style={{ width: img, height: img, opacity: silhouette ? 0.9 : 1 }}
         tintColor={silhouette ? '#C9D3D0' : undefined}
@@ -68,7 +80,9 @@ export default function PetSprite({ species, stage, size = 180, shiny = false, m
             );
           })()
         : null}
-      {shiny && !silhouette && <Text style={[styles.badge, { fontSize: Math.max(12, size * 0.12) }]}>✦</Text>}
+      </Animated.View>
+      {sparkly && size >= 90 ? <ShinyStars size={size} /> : null}
+      {sparkly && size < 90 && <Text style={[styles.badge, { fontSize: Math.max(12, size * 0.12) }]}>✦</Text>}
       {mood === 'sleepy' && !silhouette && <Text style={[styles.zzz, { fontSize: Math.max(12, size * 0.1) }]}>z z</Text>}
     </View>
   );

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SnackIcon from './SnackIcon';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import PotionIcon, { POTION_COLOR } from './PotionIcon';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './ScaledText';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { ChestKind, OwnedPet, Rarity, Stage } from '../game/types';
@@ -152,6 +152,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
       )}
       {phase !== 'tap' && (
         <View style={styles.center}>
+          {r.pet.shiny ? <ShinyFlash /> : null}
           <Rays color={r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
           <Confetti amount={r.pet.skin ? 160 : big ? 110 : 50} width={width} height={height} />
           <PopIn from={0.1}>
@@ -171,8 +172,13 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
             </PopIn>
           ) : null}
           <PopIn delay={400}>
-            <Text style={styles.name}>{sp.name}{r.pet.shiny ? ' ✦ Shiny!' : ''}</Text>
+            <Text style={styles.name}>{sp.name}</Text>
           </PopIn>
+          {r.pet.shiny ? (
+            <PopIn delay={430}>
+              <Text style={styles.shinyTag}>✦ SHINY ✦  1 in 100. Its colors are one of a kind.</Text>
+            </PopIn>
+          ) : null}
           <PopIn delay={460}>
             <View style={[styles.skinTag, { borderColor: gradeInfo(gradeOf(r.pet)).color }]}>
               <Text style={[styles.skinText, { color: gradeInfo(gradeOf(r.pet)).color }]}>
@@ -431,7 +437,17 @@ function GrowReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'grow' }>; onCl
   );
 }
 
+/** A white flash the moment a shiny hatches. */
+function ShinyFlash() {
+  const v = React.useRef(new Animated.Value(1)).current;
+  React.useEffect(() => {
+    Animated.timing(v, { toValue: 0, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [v]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: v, zIndex: 20 }]} />;
+}
+
 const styles = StyleSheet.create({
+  shinyTag: { color: '#FFE58A', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: -2, letterSpacing: 0.4 },
   doubleWrap: { position: 'absolute', top: -16, left: -40, right: -40, alignItems: 'center', zIndex: 3 },
   doubleTag: { backgroundColor: '#FF8A4C', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-4deg' }] },
   doubleTagText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, letterSpacing: 0.5 },
