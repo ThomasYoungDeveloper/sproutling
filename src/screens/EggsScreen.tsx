@@ -44,7 +44,7 @@ export default function EggsScreen() {
     if (!r) return;
     apply(() => r.state);
     const petId = r.pet.id;
-    reveal({ kind: 'egg', rarity: e.rarity, pet: r.pet, isNew: r.isNew, ...(e.bred ? { eggSpots: NURSERY_SPOTS, title: e.bred.lucky ? 'Your Lucky egg is hatching! ✨' : 'Your nursery egg is hatching!', lucky: e.bred.lucky } : {}), onMakeActive: r.state.activePetId === petId ? undefined : () => apply((s) => A.setActivePet(s, petId)) });
+    reveal({ kind: 'egg', rarity: e.rarity, eggId: e.id, pet: r.pet, isNew: r.isNew, ...(e.bred ? { eggSpots: NURSERY_SPOTS, title: e.bred.lucky ? 'Your Lucky egg is hatching! ✨' : 'Your nursery egg is hatching!', lucky: e.bred.lucky } : {}), onMakeActive: r.state.activePetId === petId ? undefined : () => apply((s) => A.setActivePet(s, petId)) });
   };
 
   const openShop = () => overlay.open(<IncubatorSheet onClose={overlay.close} />);
@@ -61,10 +61,10 @@ export default function EggsScreen() {
             {shown ? (
               A.isReady(shown) ? (
                 <Wobble>
-                  <EggSprite rarity={shown.rarity} size={78} cracked spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
+                  <EggSprite id={shown.id} rarity={shown.rarity} size={78} cracked spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
                 </Wobble>
               ) : (
-                <EggSprite rarity={shown.rarity} size={78} spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
+                <EggSprite id={shown.id} rarity={shown.rarity} size={78} spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
               )
             ) : null}
           </IncubatorArt>
@@ -136,7 +136,7 @@ export default function EggsScreen() {
 
       {overflow.length ? (
         <Pressable onPress={() => overlay.open(<EggChooser onClose={overlay.close} />)} style={styles.waitCard} accessibilityRole="button" accessibilityLabel={`${overflow.length === 1 ? 'An egg is' : `${overflow.length} eggs are`} waiting. Your basket is full. Open to make room`}>
-          <EggSprite rarity={overflow[0].rarity} size={50} />
+          <EggSprite id={overflow[0].id} rarity={overflow[0].rarity} size={50} />
           <View style={{ flex: 1 }}>
             <Text style={styles.waitTitle}>{overflow.length === 1 ? 'An egg is waiting!' : `${overflow.length} eggs are waiting!`}</Text>
             <Text style={styles.waitSub}>Your basket is full. Pick one egg to leave behind.</Text>
@@ -151,7 +151,7 @@ export default function EggsScreen() {
         <Text style={font.small}>{waiting.length === 0 ? 'Open chests, go on trips and walk to find eggs.' : `Your basket holds ${A.EGG_BASKET} eggs. Eggs in incubators don’t count.`}</Text>
         {waiting.map((e) => (
           <View key={e.id} style={styles.eggRow}>
-            <EggSprite rarity={e.rarity} size={46} spots={e.skin === 'harvest' ? HARVEST_SPOTS : e.bred ? NURSERY_SPOTS : undefined} color={e.skin === 'harvest' ? HARVEST_EGG : undefined} />
+            <EggSprite id={e.id} rarity={e.rarity} size={46} spots={e.skin === 'harvest' ? HARVEST_SPOTS : e.bred ? NURSERY_SPOTS : undefined} color={e.skin === 'harvest' ? HARVEST_EGG : undefined} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[font.body, { fontWeight: '800' }]}>{RARITY_INFO[e.rarity].label} egg{e.bred ? (e.bred.lucky ? ' · Lucky' : ' · Bred') : ''}</Text>
               <Text style={font.tiny}>{+(eggSteps(e) / STEPS_PER_KM).toFixed(1)} km to hatch{e.bred ? ' (nursery eggs: half the walk)' : ''}</Text>

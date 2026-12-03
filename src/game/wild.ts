@@ -6,14 +6,16 @@ import { xpForLevel } from './scoring';
 import { randomPersonality, rollIvs } from './stats';
 import { WALK_FOODS, addFood } from './food';
 import { makeId, randInt, type Rng, defaultRng } from './random';
-import * as A from './actions';
+import { impress } from './bond';
 
 /**
  * Wild pets met on walks. You battle them with your pets' real HP (it stays down afterwards).
- * Winning gives a surprise: coins and food, and a 10% chance the wild pet joins your team.
+ * Winning gives coins and food and leaves the wild sprite impressed, so befriending it is easier (bond.ts).
+ * Losing means it runs off.
  */
 
-export const JOIN_CHANCE = 0.1;
+/** Old: a 10% chance to join after a win. Now winning makes it easier to befriend instead. */
+export const JOIN_CHANCE = 0;
 const COINS: Record<Rarity, [number, number]> = { common: [10, 20], uncommon: [15, 30], rare: [25, 45], epic: [40, 70], legendary: [60, 100] };
 const FOOD_RARITY: Record<Rarity, Rarity> = { common: 'common', uncommon: 'uncommon', rare: 'rare', epic: 'rare', legendary: 'epic' };
 
@@ -28,32 +30,18 @@ export interface WildReward {
   joined: OwnedPet | null;
 }
 
-/** Removes the encounter. A win pays out; a loss means it ran off. */
+/** A win pays out and the sprite stays, impressed, so you can befriend it. A loss means it ran off. */
 export function resolveWild(s: GameState, encounterId: string, won: boolean, rng: Rng = defaultRng): { state: GameState; reward: WildReward | null } {
   const w = (s.wildPending ?? []).find((x) => x.id === encounterId);
-  let next: GameState = { ...s, wildPending: (s.wildPending ?? []).filter((x) => x.id !== encounterId) };
-  if (!w || !won) return { state: next, reward: null };
+  if (!w || !won) return { state: { ...s, wildPending: (s.wildPending ?? []).filter((x) => x.id !== encounterId) }, reward: null };
+  let next: GameState = impress(s, encounterId);
   const [lo, hi] = COINS[w.rarity] ?? COINS.common;
   const coins = randInt(lo, hi, rng);
   next = { ...next, coins: next.coins + coins };
   const pool = WALK_FOODS.filter((f) => f.rarity === FOOD_RARITY[w.rarity]);
   const food = pool.length ? pool[Math.floor(rng() * pool.length)] : null;
   if (food) next = addFood(next, food.id);
-  let joined: OwnedPet | null = null;
-  if (rng() < JOIN_CHANCE) {
-    const sp = SPECIES_BY_ID[w.speciesId];
-    joined = {
-      id: makeId(rng),
-      speciesId: w.speciesId,
-      nickname: sp?.name ?? 'Pet',
-      xp: xpForLevel(Math.max(1, w.level - 1)),
-      shiny: false,
-      hatchedOn: A.todayKey(s),
-      personality: randomPersonality(rng),
-      ivs: rollIvs(rng),
-    };
-    next = { ...next, pets: [...next.pets, joined], dex: { ...next.dex, [w.speciesId]: true } };
-  }
+  const joined: OwnedPet | null = null;
   return { state: next, reward: { coins, foodId: food?.id ?? null, joined } };
 }
 

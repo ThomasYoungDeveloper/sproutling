@@ -25,6 +25,9 @@ import { Button } from './ui';
 import EggChooser from './EggChooser';
 import { EGG_BASKET } from '../game/actions';
 import EggClimb from './EggClimb';
+import { useGame } from '../state/GameContext';
+import { canCombine, combinePets, combinePreview } from '../game/powerups';
+import { STATS } from '../game/stats';
 import { Confetti, Flash, PopIn, Rays, buzz, useCountUp, useIdleWobble, useShake } from './fx';
 import CrystalIcon from './CrystalIcon';
 import ChestIcon from './ChestIcon';
@@ -32,7 +35,7 @@ import { DyeIcon } from './Dyes';
 import { dyeName } from '../game/dyes';
 
 export type Reveal =
-  | { kind: 'egg'; rarity: Rarity; pet: OwnedPet; isNew: boolean; title?: string; eggColor?: string; eggSpots?: string[]; onMakeActive?: () => void; lucky?: number }
+  | { kind: 'egg'; rarity: Rarity; eggId?: string; pet: OwnedPet; isNew: boolean; title?: string; eggColor?: string; eggSpots?: string[]; onMakeActive?: () => void; lucky?: number }
   | { kind: 'chest'; chest: ChestKind; result: ChestResult }
   | { kind: 'grow'; pet: OwnedPet; stage: Stage }
   | { kind: 'trade'; gave: { speciesId: string; nickname: string; shiny: boolean; skin?: Skin } | null; got: OwnedPet; isNew: boolean; friend: string };
@@ -126,7 +129,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
   return (
     <View style={styles.stage}>
       {phase === 'tap' && (
-        <EggClimb rarity={r.rarity} grade={gradeOf(r.pet)} bonus={!!r.pet.shiny || !!r.pet.skin || !!r.lucky} title={r.title} color={r.eggColor} spots={r.eggSpots} onOpen={() => setPhase('flash')} />
+        <EggClimb eggId={r.eggId} rarity={r.rarity} grade={gradeOf(r.pet)} bonus={!!r.pet.shiny || !!r.pet.skin || !!r.lucky} title={r.title} color={r.eggColor} spots={r.eggSpots} onOpen={() => setPhase('flash')} />
       )}
       {phase !== 'tap' && (
         <View style={styles.center}>
@@ -172,6 +175,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
               <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Pet-dex</Text></View>
             </PopIn>
           )}
+          {!r.isNew ? <DuplicateChoice pet={r.pet} onDone={onClose} /> : null}
           <PopIn delay={800}>
             <View style={styles.row}>
               {r.onMakeActive ? <Button primary label="Make active" onPress={() => { r.onMakeActive?.(); onClose(); }} /> : null}
@@ -182,6 +186,39 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
       )}
       {phase === 'flash' && <Flash onDone={() => setPhase('reveal')} />}
     </View>
+  );
+}
+
+/**
+ * A duplicate just hatched: it stays a pet of its own (to trade, breed or keep), or you can power up the copy
+ * you already have with it. Never automatic, so there's always something to trade.
+ */
+function DuplicateChoice({ pet, onDone }: { pet: OwnedPet; onDone: () => void }) {
+  const { state, apply } = useGame();
+  const others = state.pets.filter((p) => p.speciesId === pet.speciesId && p.id !== pet.id);
+  const keep = [...others].sort((a, b) => gradeOf(b) - gradeOf(a) || b.xp - a.xp)[0];
+  if (!keep || !state.pets.some((p) => p.id === pet.id)) return null;
+  const ok = canCombine(state, keep.id, pet.id).ok;
+  const prev = combinePreview(keep, pet);
+  const gain = STATS.reduce((a, k) => a + (prev.after[k] - prev.before[k]), 0);
+  return (
+    <PopIn delay={650}>
+      <View style={styles.dupe}>
+        <Text style={styles.dupeTag}>DUPLICATE · YOU HAVE {others.length + 1}</Text>
+        <Text style={styles.dupeText}>Keep it to trade or breed, or power up {keep.nickname} (+{gain} stat point{gain === 1 ? '' : 's'}).</Text>
+        {ok ? (
+          <Button
+            small
+            label={`Power up ${keep.nickname}`}
+            onPress={() => {
+              buzz('success', 'levelup');
+              apply((s) => combinePets(s, keep.id, pet.id));
+              onDone();
+            }}
+          />
+        ) : null}
+      </View>
+    </PopIn>
   );
 }
 
@@ -425,6 +462,9 @@ function ShinyFlash() {
 }
 
 const styles = StyleSheet.create({
+  dupe: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center', gap: 6, maxWidth: 320, marginTop: 6 },
+  dupeTag: { fontSize: 12, fontWeight: '900', letterSpacing: 0.6, color: '#8A56D6' },
+  dupeText: { fontSize: 13, fontWeight: '700', color: '#1F2A2E', textAlign: 'center' },
   shinyTag: { color: '#FFE58A', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: -2, letterSpacing: 0.4 },
   doubleWrap: { position: 'absolute', top: -16, left: -40, right: -40, alignItems: 'center', zIndex: 3 },
   doubleTag: { backgroundColor: '#FF8A4C', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-4deg' }] },

@@ -76,7 +76,7 @@ export default function EggChooser({ onClose }: { onClose: () => void }) {
               {isNew ? <View style={[styles.newTag, { backgroundColor: RARITY_INFO[e.rarity].color }]}><Text style={styles.newText}>NEW</Text></View> : null}
               {on ? <View style={styles.x}><Text style={styles.xText}>✕</Text></View> : null}
               <View style={on ? { opacity: 0.5 } : undefined}>
-                <EggSprite rarity={e.rarity} size={isNew ? 54 : 46} />
+                <EggSprite id={e.id} rarity={e.rarity} size={isNew ? 54 : 46} />
               </View>
               <Text style={[styles.rar, { color: RARITY_INFO[e.rarity].color }]} numberOfLines={1}>{RARITY_INFO[e.rarity].label}</Text>
             </Pressable>

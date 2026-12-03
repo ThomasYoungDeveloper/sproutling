@@ -145,7 +145,7 @@ export interface GameState {
   /** The last day a shield was earned (one per 7-day streak). */
   shieldEarnedOn?: string;
   /** Lifetime counters for achievements. */
-  stats?: { hatched?: number; chests?: number; expeditions?: number; toys?: number; bred?: number; gifts?: number; reactions?: number; bosses?: number; shinies?: number };
+  stats?: { hatched?: number; chests?: number; expeditions?: number; toys?: number; bred?: number; gifts?: number; reactions?: number; bosses?: number; shinies?: number; befriended?: number };
   /** Every pet-and-skin combination you've ever owned, keyed "p15:gold". */
   skinDex?: Record<string, true>;
   /** Today's pet wishes: where each one started counting, and which were granted. */
@@ -172,6 +172,8 @@ export interface GameState {
   walkFinds?: { day: string; checked: number; found: number; foraged?: number; potions?: number; wild?: number; eggs?: number };
   /** Wild pets met on walks, waiting for you to battle or let go. */
   wildPending?: import('./walkFinds').WildEncounter[];
+  /** Types whose favorite treat you've found out (by giving it to one of them). */
+  favFound?: Partial<Record<Element, true>>;
   /** What was bought at today's Food Market (stock is limited per day). */
   market?: { day: string; bought: Record<string, number> };
   /** Food in the pantry, by food id (see game/food.ts). */

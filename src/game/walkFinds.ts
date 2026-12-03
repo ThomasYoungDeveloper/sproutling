@@ -36,6 +36,8 @@ export interface WildEncounter {
   level: number;
   rarity: Rarity;
   at: number;
+  /** Befriending progress (see bond.ts). */
+  bond?: import('./bond').BondState;
 }
 
 const CHEST_ODDS: Partial<Record<ChestKind, number>> = { bronze: 80, silver: 18, gold: 2 };

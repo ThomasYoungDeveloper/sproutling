@@ -6,6 +6,7 @@ import { Text } from './ScaledText';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import BattleScreen, { type ResultLine } from './BattleScreen';
+import BefriendScreen from './BefriendScreen';
 import PetSprite from './PetSprite';
 import { FitSheet, Button } from './ui';
 import { buzz, PopIn } from './fx';
@@ -24,18 +25,24 @@ export function useWild() {
   const { open, close } = useOverlay();
   const fight = (w: WildEncounter) => {
     const opp = W.wildOpponent(w);
+    let wonIt = false;
     open(
       <BattleScreen
         opponent={{ name: opp.nickname, team: [opp] }}
-        onClose={close}
+        onClose={() => {
+          close();
+          // After a win the sprite is impressed: go straight back to befriending it.
+          if (wonIt) setTimeout(() => meet(w), 60);
+        }}
         special={{
           teamSize: 1,
           // Wild pets aren't at full strength (same as on trips).
           tweak: (b) => ({ ...b, theirs: b.theirs.map((f) => { const hp = Math.max(1, Math.round(f.maxHp * Ex.WILD_STRENGTH)); return { ...f, maxHp: hp, hp }; }) }),
           title: `Who will face ${opp.nickname}?`,
-          winText: `You beat ${opp.nickname}! Here's your surprise.`,
+          winText: `You beat ${opp.nickname}! It's impressed, so it's easier to befriend now.`,
           loseText: `${opp.nickname} ran off. Your pet's HP stays down until you use a potion.`,
           onEnd: (won, b, ids) => {
+            wonIt = won;
             let lines: ResultLine[] = [];
             let caught: OwnedPet | null = null;
             apply((s) => {
@@ -61,22 +68,19 @@ export function useWild() {
       />,
     );
   };
-  const meet = (w: WildEncounter) =>
+  function meet(w: WildEncounter) {
     open(
-      <WildSheet
-        w={w}
-        onFight={() => {
+      <BefriendScreen
+        encounterId={w.id}
+        canFight={state.pets.some((p) => !H.isKnockedOut(p))}
+        onBattle={() => {
           close();
           setTimeout(() => fight(w), 50);
         }}
-        onLetGo={() => {
-          apply((s) => W.letGo(s, w.id));
-          close();
-        }}
         onClose={close}
-        canFight={state.pets.some((p) => !H.isKnockedOut(p))}
       />,
     );
+  }
   return { meet, fight };
 }
 
@@ -123,13 +127,13 @@ export default function WildCard() {
       {list.map((w) => {
         const sp = SPECIES_BY_ID[w.speciesId];
         return (
-          <Pressable key={w.id} onPress={() => meet(w)} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wild ${sp?.name}, level ${w.level}. Tap to battle`}>
+          <Pressable key={w.id} onPress={() => meet(w)} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wild ${sp?.name}, level ${w.level}. Tap to meet it`}>
             {sp ? <PetSprite species={sp} stage="adult" size={46} /> : null}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowName}>Wild {sp?.name ?? 'pet'}</Text>
               <Text style={[styles.rowSub, { color: RARITY_INFO[w.rarity].color }]}>{RARITY_INFO[w.rarity].label} · Lv {w.level}</Text>
             </View>
-            <Text style={styles.go}>Battle ›</Text>
+            <Text style={styles.go}>{w.bond?.impressed ? 'Befriend ›' : 'Meet ›'}</Text>
           </Pressable>
         );
       })}

@@ -70,7 +70,7 @@ function Ring({ id }: { id: number }) {
  * The egg opening: each tap shakes it harder, cracks it more and may flood the screen with the next color.
  * When the climbing is done, the next tap opens it. The player can't tell which tap that will be.
  */
-export default function EggClimb({ rarity, grade, bonus, title, color, spots, onOpen }: { rarity: Rarity; grade: number; bonus: boolean; title?: string; color?: string; spots?: string[]; onOpen: () => void }) {
+export default function EggClimb({ rarity, grade, bonus, title, color, spots, onOpen, eggId }: { rarity: Rarity; grade: number; bonus: boolean; title?: string; color?: string; spots?: string[]; onOpen: () => void; eggId?: string }) {
   const { width } = useWindowDimensions();
   const climbs = gradeTier(grade) + 1 + (bonus ? 1 : 0);
   const [taps, setTaps] = useState(0);
@@ -137,7 +137,7 @@ export default function EggClimb({ rarity, grade, bonus, title, color, spots, on
               ],
             }}
           >
-            <EggSprite rarity={rarity} color={color} spots={spots} size={eggSize} />
+            <EggSprite id={eggId} rarity={rarity} color={color} spots={spots} size={eggSize} />
             <Svg style={StyleSheet.absoluteFill} width={eggSize} height={eggSize} viewBox="0 0 100 100" pointerEvents="none">
               {CRACKS.slice(0, Math.min(taps, 4)).map((d, i) => (
                 <React.Fragment key={i}>
