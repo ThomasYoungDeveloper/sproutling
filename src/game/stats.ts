@@ -233,6 +233,30 @@ export interface MoveDef {
   desc: string;
 }
 
+/** How you play a move in battle: each attack style has its own gesture. `instant` moves (guards) need none. */
+export type Gesture = 'tap' | 'mash' | 'rhythm' | 'trace' | 'circle' | 'pop' | 'flick' | 'hold' | 'instant';
+export const GESTURE_LABEL: Record<Gesture, string> = { tap: 'Tap', mash: 'Mash', rhythm: 'Rhythm', trace: 'Trace', circle: 'Circle', pop: 'Pop', flick: 'Flick', hold: 'Hold', instant: 'Instant' };
+const GESTURE_OF: Record<string, Gesture> = {
+  tackle: 'tap', quick: 'tap', shard: 'tap', dash: 'tap', crescent: 'tap', gust: 'tap',
+  spark: 'flick', pebble: 'flick', zap: 'flick', goo: 'flick',
+  bubble: 'pop', pollen: 'pop', blizzard: 'pop',
+  beam: 'trace', tidal: 'trace', thunder: 'trace', eclipse: 'trace', sludge: 'trace',
+  vine: 'circle', lullaby: 'circle', drench: 'circle', static: 'circle', scorch: 'circle', coldsnap: 'circle', puff: 'circle', cyclone: 'circle',
+  inferno: 'hold', rockslide: 'hold', quake: 'hold',
+  petal: 'rhythm',
+};
+/** The gesture for a move: guards are instant, power-ups and heals are mashed, signatures are rhythm combos. */
+export function gestureFor(m: MoveDef): Gesture {
+  if (m.signature) return 'rhythm';
+  if (GESTURE_OF[m.id]) return GESTURE_OF[m.id];
+  if (m.kind === 'buff') return m.buff === 'guard' || m.buff === 'defUp' ? 'instant' : 'mash';
+  if (m.kind === 'heal' || m.kind === 'energy') return 'mash';
+  if (m.cost >= 3) return 'hold';
+  if (m.priority) return 'tap';
+  if (m.status && (m.power ?? 0) <= 30) return 'circle';
+  return 'flick';
+}
+
 export const MOVES: Record<string, MoveDef> = {
   tackle: { id: 'tackle', name: 'Tackle', emoji: '💥', element: 'normal', kind: 'attack', cost: 0, power: 40, learn: 1, desc: 'A solid hit. Free to use.' },
   focus: { id: 'focus', name: 'Focus', emoji: '🧘', element: 'normal', kind: 'energy', cost: 0, energy: 2, learn: 3, desc: 'Skip attacking to gain 2 extra ⚡.' },
@@ -241,55 +265,55 @@ export const MOVES: Record<string, MoveDef> = {
   snack: { id: 'snack', name: 'Snack Break', emoji: '🍙', element: 'normal', kind: 'heal', cost: 2, heal: 0.3, learn: 12, desc: 'Heal 30% of max HP.' },
 
   spark: { id: 'spark', name: 'Ember Spark', emoji: '🔥', element: 'ember', kind: 'attack', cost: 1, power: 50, status: { type: 'burn', chance: 0.3 }, learn: 1, desc: '30% chance to burn.' },
-  dash: { id: 'dash', name: 'Flame Dash', emoji: '☄️', element: 'ember', kind: 'attack', cost: 2, power: 75, priority: true, learn: 7, desc: 'Strong and goes first.' },
-  inferno: { id: 'inferno', name: 'Inferno', emoji: '🌋', element: 'ember', kind: 'attack', cost: 3, power: 115, status: { type: 'burn', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% burn.' },
+  dash: { id: 'dash', name: 'Flame Dash', emoji: '☄️', element: 'ember', kind: 'attack', cost: 2, power: 80, priority: true, learn: 7, desc: 'Strong and goes first.' },
+  inferno: { id: 'inferno', name: 'Inferno', emoji: '🌋', element: 'ember', kind: 'attack', cost: 3, power: 125, status: { type: 'burn', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% burn.' },
 
   bubble: { id: 'bubble', name: 'Bubble Blast', emoji: '🫧', element: 'tide', kind: 'attack', cost: 1, power: 50, status: { type: 'soak', chance: 0.35 }, learn: 1, desc: '35% chance to soak (slows).' },
   wall: { id: 'wall', name: 'Splash Wall', emoji: '🌊', element: 'tide', kind: 'buff', cost: 1, buff: 'defUp', learn: 7, desc: 'Defense way up for 3 turns.' },
-  tidal: { id: 'tidal', name: 'Tidal Wave', emoji: '🌀', element: 'tide', kind: 'attack', cost: 3, power: 115, status: { type: 'soak', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% soak.' },
+  tidal: { id: 'tidal', name: 'Tidal Wave', emoji: '🌀', element: 'tide', kind: 'attack', cost: 3, power: 125, status: { type: 'soak', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% soak.' },
 
   beam: { id: 'beam', name: 'Moon Beam', emoji: '🌙', element: 'moon', kind: 'attack', cost: 1, power: 50, status: { type: 'drowsy', chance: 0.25 }, learn: 1, desc: '25% chance to make drowsy.' },
   veil: { id: 'veil', name: 'Night Veil', emoji: '🌫️', element: 'moon', kind: 'buff', cost: 1, buff: 'dodgeUp', learn: 7, desc: 'Much harder to hit for 3 turns.' },
-  eclipse: { id: 'eclipse', name: 'Eclipse', emoji: '🌑', element: 'moon', kind: 'attack', cost: 3, power: 115, status: { type: 'drowsy', chance: 0.4 }, learn: 15, desc: 'Huge damage, 40% drowsy.' },
+  eclipse: { id: 'eclipse', name: 'Eclipse', emoji: '🌑', element: 'moon', kind: 'attack', cost: 3, power: 125, status: { type: 'drowsy', chance: 0.4 }, learn: 15, desc: 'Huge damage, 40% drowsy.' },
 
   vine: { id: 'vine', name: 'Vine Whip', emoji: '🌿', element: 'flower', kind: 'attack', cost: 1, power: 50, drain: 0.3, learn: 1, desc: 'Heals you for 30% of the damage.' },
   bloom: { id: 'bloom', name: 'Bloom', emoji: '🌸', element: 'flower', kind: 'heal', cost: 2, heal: 0.35, learn: 7, desc: 'Heal 35% and cure status.' },
-  petal: { id: 'petal', name: 'Petal Storm', emoji: '💮', element: 'flower', kind: 'attack', cost: 3, power: 110, drain: 0.25, learn: 15, desc: 'Huge damage that heals you.' },
+  petal: { id: 'petal', name: 'Petal Storm', emoji: '💮', element: 'flower', kind: 'attack', cost: 3, power: 120, drain: 0.25, learn: 15, desc: 'Huge damage that heals you.' },
   rootdown: { id: 'rootdown', name: 'Root Down', emoji: '🌱', element: 'flower', kind: 'buff', cost: 1, buff: 'guard', buffTurns: 2, learn: 4, desc: 'Take much less damage for 2 turns.' },
-  pollen: { id: 'pollen', name: 'Pollen Puff', emoji: '🌼', element: 'flower', kind: 'attack', cost: 2, power: 60, status: { type: 'drowsy', chance: 0.5 }, learn: 11, desc: '50% chance to make drowsy.' },
+  pollen: { id: 'pollen', name: 'Pollen Puff', emoji: '🌼', element: 'flower', kind: 'attack', cost: 2, power: 65, status: { type: 'drowsy', chance: 0.5 }, learn: 11, desc: '50% chance to make drowsy.' },
 
   warmup: { id: 'warmup', name: 'Warm Up', emoji: '🔥', element: 'ember', kind: 'buff', cost: 1, buff: 'atkUp', learn: 4, desc: 'Attack up for 3 turns.' },
-  scorch: { id: 'scorch', name: 'Scorch', emoji: '🔥', element: 'ember', kind: 'attack', cost: 2, power: 55, status: { type: 'burn', chance: 0.9 }, learn: 11, desc: 'Almost always burns.' },
+  scorch: { id: 'scorch', name: 'Scorch', emoji: '🔥', element: 'ember', kind: 'attack', cost: 2, power: 60, status: { type: 'burn', chance: 0.9 }, learn: 11, desc: 'Almost always burns.' },
 
   drench: { id: 'drench', name: 'Soak', emoji: '💧', element: 'tide', kind: 'attack', cost: 1, power: 30, status: { type: 'soak', chance: 1 }, learn: 4, desc: 'Weak hit that always soaks (slows).' },
   bshield: { id: 'bshield', name: 'Bubble Shield', emoji: '🫧', element: 'tide', kind: 'buff', cost: 1, buff: 'guard', buffTurns: 2, learn: 11, desc: 'Take much less damage for 2 turns.' },
 
-  lullaby: { id: 'lullaby', name: 'Lullaby', emoji: '🎶', element: 'moon', kind: 'attack', cost: 2, power: 20, status: { type: 'sleep', chance: 0.6 }, learn: 4, desc: '60% chance to put the foe to sleep.' },
-  crescent: { id: 'crescent', name: 'Crescent Slash', emoji: '🌙', element: 'moon', kind: 'attack', cost: 2, power: 75, learn: 11, desc: 'A strong, clean hit.' },
+  lullaby: { id: 'lullaby', name: 'Lullaby', emoji: '🎶', element: 'moon', kind: 'attack', cost: 2, power: 25, status: { type: 'sleep', chance: 0.6 }, learn: 4, desc: '60% chance to put the foe to sleep.' },
+  crescent: { id: 'crescent', name: 'Crescent Slash', emoji: '🌙', element: 'moon', kind: 'attack', cost: 2, power: 80, learn: 11, desc: 'A strong, clean hit.' },
 
   pebble: { id: 'pebble', name: 'Pebble Toss', emoji: '🪨', element: 'stone', kind: 'attack', cost: 1, power: 50, learn: 1, desc: 'A steady stone hit.' },
   stoneskin: { id: 'stoneskin', name: 'Stone Skin', emoji: '🗿', element: 'stone', kind: 'buff', cost: 1, buff: 'guard', buffTurns: 2, learn: 7, desc: 'Take much less damage for 2 turns.' },
-  rockslide: { id: 'rockslide', name: 'Rockslide', emoji: '⛰️', element: 'stone', kind: 'attack', cost: 3, power: 115, learn: 15, desc: 'Huge damage.' },
-  quake: { id: 'quake', name: 'Quake', emoji: '🌋', element: 'stone', kind: 'attack', cost: 2, power: 65, slowBonus: true, learn: 4, desc: 'Hits 1.5× harder if you are slower.' },
+  rockslide: { id: 'rockslide', name: 'Rockslide', emoji: '⛰️', element: 'stone', kind: 'attack', cost: 3, power: 125, learn: 15, desc: 'Huge damage.' },
+  quake: { id: 'quake', name: 'Quake', emoji: '🌋', element: 'stone', kind: 'attack', cost: 2, power: 70, slowBonus: true, learn: 4, desc: 'Hits 1.5× harder if you are slower.' },
 
   zap: { id: 'zap', name: 'Zap', emoji: '⚡', element: 'spark', kind: 'attack', cost: 1, power: 50, status: { type: 'stun', chance: 0.2 }, learn: 1, desc: '20% chance to stun.' },
   overclock: { id: 'overclock', name: 'Overclock', emoji: '🔋', element: 'spark', kind: 'buff', cost: 1, buff: 'spdUp', learn: 7, desc: 'Speed way up for 3 turns.' },
-  thunder: { id: 'thunder', name: 'Thunderbolt', emoji: '🌩️', element: 'spark', kind: 'attack', cost: 3, power: 110, status: { type: 'stun', chance: 0.35 }, learn: 15, desc: 'Huge damage, 35% stun.' },
-  static: { id: 'static', name: 'Static', emoji: '✨', element: 'spark', kind: 'attack', cost: 2, power: 25, status: { type: 'stun', chance: 0.8 }, learn: 4, desc: 'Weak hit, 80% stun.' },
+  thunder: { id: 'thunder', name: 'Thunderbolt', emoji: '🌩️', element: 'spark', kind: 'attack', cost: 3, power: 120, status: { type: 'stun', chance: 0.35 }, learn: 15, desc: 'Huge damage, 35% stun.' },
+  static: { id: 'static', name: 'Static', emoji: '✨', element: 'spark', kind: 'attack', cost: 2, power: 30, status: { type: 'stun', chance: 0.8 }, learn: 4, desc: 'Weak hit, 80% stun.' },
 
   shard: { id: 'shard', name: 'Ice Shard', emoji: '🧊', element: 'frost', kind: 'attack', cost: 1, power: 42, priority: true, learn: 1, desc: 'Always goes first.' },
   frostarmor: { id: 'frostarmor', name: 'Frost Armor', emoji: '🛡️', element: 'frost', kind: 'buff', cost: 1, buff: 'defUp', learn: 7, desc: 'Defense way up for 3 turns.' },
-  blizzard: { id: 'blizzard', name: 'Blizzard', emoji: '🌨️', element: 'frost', kind: 'attack', cost: 3, power: 110, status: { type: 'chill', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% chill.' },
+  blizzard: { id: 'blizzard', name: 'Blizzard', emoji: '🌨️', element: 'frost', kind: 'attack', cost: 3, power: 120, status: { type: 'chill', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% chill.' },
   coldsnap: { id: 'coldsnap', name: 'Chill', emoji: '❄️', element: 'frost', kind: 'attack', cost: 1, power: 30, status: { type: 'chill', chance: 1 }, learn: 4, desc: 'Weak hit that always chills (slows a lot).' },
 
   gust: { id: 'gust', name: 'Gust', emoji: '🍃', element: 'wind', kind: 'attack', cost: 1, power: 42, priority: true, learn: 1, desc: 'Always goes first.' },
   updraft: { id: 'updraft', name: 'Updraft', emoji: '🪽', element: 'wind', kind: 'buff', cost: 1, buff: 'dodgeUp', learn: 7, desc: 'Much harder to hit for 3 turns.' },
-  cyclone: { id: 'cyclone', name: 'Cyclone', emoji: '🌪️', element: 'wind', kind: 'attack', cost: 3, power: 110, learn: 15, desc: 'Huge damage.' },
+  cyclone: { id: 'cyclone', name: 'Cyclone', emoji: '🌪️', element: 'wind', kind: 'attack', cost: 3, power: 120, learn: 15, desc: 'Huge damage.' },
   tailwind: { id: 'tailwind', name: 'Tailwind', emoji: '💨', element: 'wind', kind: 'buff', cost: 1, buff: 'spdUp', learn: 4, desc: 'Speed way up for 3 turns.' },
 
   goo: { id: 'goo', name: 'Goo Ball', emoji: '🟣', element: 'toxic', kind: 'attack', cost: 1, power: 50, status: { type: 'poison', chance: 0.3 }, learn: 1, desc: '30% chance to poison.' },
   antidote: { id: 'antidote', name: 'Antidote', emoji: '🧪', element: 'toxic', kind: 'heal', cost: 2, heal: 0.25, cure: true, learn: 7, desc: 'Heal 25% and cure status.' },
-  sludge: { id: 'sludge', name: 'Sludge Wave', emoji: '🫧', element: 'toxic', kind: 'attack', cost: 3, power: 110, status: { type: 'poison', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% poison.' },
+  sludge: { id: 'sludge', name: 'Sludge Wave', emoji: '🫧', element: 'toxic', kind: 'attack', cost: 3, power: 120, status: { type: 'poison', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% poison.' },
   puff: { id: 'puff', name: 'Poison Puff', emoji: '☁️', element: 'toxic', kind: 'attack', cost: 1, power: 20, status: { type: 'poison', chance: 1 }, learn: 4, desc: 'Weak hit that always poisons.' },
 };
 

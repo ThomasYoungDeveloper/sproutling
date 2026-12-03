@@ -26,7 +26,8 @@ import { colors, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { stageFor } from '../game/scoring';
 import * as B from '../game/battle';
-import type { MoveDef } from '../game/stats';
+import { GESTURE_LABEL, gestureFor, type MoveDef } from '../game/stats';
+import { GestureGame } from './GestureGame';
 import type { GameState } from '../game/types';
 import ChestIcon from './ChestIcon';
 
@@ -88,6 +89,9 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   /** After one of your pets faints: the pet you picked to go in next (sent with your next move). */
   const [lead, setLead] = useState<number | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
+  /** The move being played as a gesture right now (see GestureGame). */
+  const [game, setGame] = useState<MoveDef | null>(null);
+  const [arenaW, setArenaW] = useState(390);
 
   // While a live battle is open, tell the server you're here (every 20 seconds), so your friend's moves
   // don't send you notifications you'd see on screen anyway. Leaving or backgrounding the app says you've gone.
@@ -379,7 +383,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
 
   return (
     <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <Animated.View style={[styles.arena, { transform: [{ translateX: shake }] }]}>
+      <Animated.View style={[styles.arena, { transform: [{ translateX: shake }] }]} onLayout={(e) => setArenaW(e.nativeEvent.layout.width)}>
         <Backdrop element={them.element} sky={sky} scene={ARENA[them.element]} />
         <TeamDots fighters={battle.theirs} index={battle.ti} style={{ top: 10, right: 12 }} />
         <TeamDots fighters={battle.mine} index={battle.mi} style={{ bottom: 32, left: 16 }} />
@@ -399,6 +403,17 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         {callout ? <Callout key={callout.id} text={callout.text} color={callout.color} onDone={() => setCallout(null)} /> : null}
         {cutin ? <SignatureCutIn key={cutin.id} {...cutin} /> : null}
         <Animated.View pointerEvents="none" style={[styles.flash, { opacity: flash }]} />
+        {game ? (
+          <View style={[StyleSheet.absoluteFill, { zIndex: 250 }]}>
+            <GestureGame
+              gesture={gestureFor(game) as Exclude<ReturnType<typeof gestureFor>, 'instant'>}
+              move={game}
+              color={moveColor(game)}
+              foe={{ x: arenaW - 24 - 64, y: 78 + 74 }}
+              onDone={(grade) => { const m = game; setGame(null); act({ type: 'move', moveId: m.id, grade }); }}
+            />
+          </View>
+        ) : null}
       </Animated.View>
       {tip ? <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]}><InfoPop tip={tip} onClose={() => setTip(null)} /></View> : null}
 
@@ -506,7 +521,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
                 </View>
                 <View style={styles.moves}>
                   {B.allMoves(me).map((m) => (
-                    <MoveButton key={m.id} m={m} foe={them} energy={me.energy} disabled={busy || !!lb?.iMoved} onPress={() => act({ type: 'move', moveId: m.id })} />
+                    <MoveButton key={m.id} m={m} foe={them} energy={me.energy} disabled={busy || !!game || !!lb?.iMoved} onPress={() => (gestureFor(m) === 'instant' ? act({ type: 'move', moveId: m.id }) : setGame(m))} />
                   ))}
                 </View>
                 {special ? (
@@ -596,6 +611,7 @@ function MoveButton({ m, foe, energy, disabled, onPress }: { m: MoveDef; foe: B.
   const eff = m.kind === 'attack' ? B.effectiveness(m.element, foe.element) : 1;
   const off = disabled || !affordable;
   const c = m.signature ? '#E5A800' : moveColor(m);
+  const g = gestureFor(m);
   const hint = m.kind === 'attack' ? `Power ${m.power}${m.priority ? ' · First' : ''}` : m.desc;
   // The badge: 2× or ½ for attacks; otherwise the one-word effect.
   const tag = m.kind === 'attack'
@@ -632,6 +648,7 @@ function MoveButton({ m, foe, energy, disabled, onPress }: { m: MoveDef; foe: B.
           <Text style={[styles.moveHint, { flexShrink: 1 }]} numberOfLines={1}>
             <Text style={{ color: m.signature ? '#B07D00' : moveColor(m), fontWeight: '800' }}>{m.signature ? 'Signature' : typeName}</Text> · {hint}
           </Text>
+          {g !== 'instant' ? <Text style={styles.gestureTag}>{GESTURE_LABEL[g]}</Text> : null}
           <Text style={[styles.cost, { backgroundColor: m.cost ? '#FFF1C9' : '#EAF7F1' }]}>{m.signature ? 'Once' : m.cost ? `${m.cost}⚡` : 'Free'}</Text>
         </View>
       </Animated.View>
@@ -890,6 +907,7 @@ const styles = StyleSheet.create({
   arena: { flex: 1, overflow: 'hidden', minHeight: 330 },
   flash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF' },
   callout: { position: 'absolute', top: '42%', left: 0, right: 0, textAlign: 'center', fontSize: 30, fontWeight: '900', letterSpacing: 0.5, textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 6 },
+  gestureTag: { fontSize: 11, fontWeight: '800', color: colors.muted, marginLeft: -2 },
   panel: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: space.md, gap: 8, marginTop: -20 },
   line: { fontSize: 15, fontWeight: '700', color: colors.ink, minHeight: 40, textAlign: 'center' },
   energyRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

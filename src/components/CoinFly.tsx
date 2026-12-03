@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { buzz } from './fx';
+import { RollingNumber, buzz } from './fx';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGame } from '../state/GameContext';
 
 const COIN = require('../../assets/items/coin.png');
+const COIN_PILE = require('../../assets/items/coin_pile.png');
 const SIZE = 30;
 
 type Target = { current: any };
@@ -23,7 +25,9 @@ export function noteTouch(x: number, y: number) {
   lastTouch.at = Date.now();
 }
 
-type Flight = { id: number; from: { x: number; y: number }; to: { x: number; y: number }; n: number; base: number; total: number };
+type Rect = { x: number; y: number; w: number; h: number };
+/** `rect`: where the coin count sits. A copy of it is drawn there during the flight, on top of everything, so the coins always land in a total you can see. */
+type Flight = { id: number; from: { x: number; y: number }; to: { x: number; y: number }; rect: Rect; n: number; base: number; total: number };
 
 /** Watches the coin total; when it goes up right after a tap, coins pop out and fly one by one into the coin count. */
 export function CoinFlyProvider({ coins, children }: { coins: number; children: React.ReactNode }) {
@@ -33,6 +37,7 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
   const [shown, setShown] = useState<number | null>(null);
   const bump = useRef(new Animated.Value(0)).current;
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   const register = useCallback((t: Target) => {
     targets.add(t);
@@ -47,22 +52,29 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
       return;
     }
     const gain = coins - before;
-    // Find the coin count that's on screen right now.
+    const from = lastTouch.at ? { x: lastTouch.x, y: lastTouch.y } : { x: width / 2, y: height / 2 };
+    const go = (rect: Rect) => {
+      setShown(before);
+      setFlight({ id: Date.now(), from, to: { x: rect.x + 18, y: rect.y + rect.h / 2 }, rect, n: Math.max(3, Math.min(12, Math.round(gain / 10))), base: before, total: gain });
+    };
+    // No coin count on screen: show one in the top right for the flight.
+    const fallback = () => go({ x: width - 16 - 104, y: insets.top + 12, w: 104, h: 36 });
     const list = [...targets];
     let found = false;
     let left = list.length;
-    if (!left) return;
-    list.forEach((t) =>
-      t.current?.measureInWindow?.((x: number, y: number, w: number, h: number) => {
+    if (!left) return fallback();
+    list.forEach((t) => {
+      const done = (x?: number, y?: number, w?: number, h?: number) => {
         left -= 1;
-        if (!found && w > 0 && x >= 0 && x < width && y >= 0 && y < height) {
+        if (!found && w && h && x! >= 0 && x! < width && y! >= 0 && y! < height) {
           found = true;
-          const from = lastTouch.at ? { x: lastTouch.x, y: lastTouch.y } : { x: width / 2, y: height / 2 };
-          setShown(before);
-          setFlight({ id: Date.now(), from, to: { x: x + 18, y: y + h / 2 }, n: Math.max(3, Math.min(12, Math.round(gain / 10))), base: before, total: gain });
+          go({ x: x!, y: y!, w, h });
         }
-      }),
-    );
+        if (left === 0 && !found) fallback();
+      };
+      if (t.current?.measureInWindow) t.current.measureInWindow(done);
+      else done();
+    });
   }, [coins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const land = (i: number, f: Flight) => {
@@ -85,6 +97,12 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
       </View>
       {flight ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <View style={[styles.pill, { left: flight.rect.x, top: flight.rect.y, minWidth: flight.rect.w, height: flight.rect.h, borderRadius: flight.rect.h / 2 }]}>
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, transform: [{ scale: bump.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) }] }}>
+              <Image source={COIN_PILE} style={{ width: 22, height: 22 }} resizeMode="contain" />
+              <RollingNumber value={shown ?? coins} prefix="" short style={styles.pillText} />
+            </Animated.View>
+          </View>
           {Array.from({ length: flight.n }, (_, i) => (
             <FlyingCoin key={`${flight.id}-${i}`} i={i} f={flight} onLand={() => land(i, flight)} />
           ))}
@@ -146,3 +164,8 @@ export function CoinFlyRoot({ children }: { children: React.ReactNode }) {
   const { state } = useGame();
   return <CoinFlyProvider coins={state.coins}>{children}</CoinFlyProvider>;
 }
+
+const styles = StyleSheet.create({
+  pill: { position: 'absolute', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E3ECE8', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
+  pillText: { fontWeight: '700', fontSize: 14, color: '#1F2A2E', fontVariant: ['tabular-nums'] },
+});

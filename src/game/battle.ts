@@ -240,7 +240,13 @@ export function wildTeam(myLevels: number[], rng: Rng = defaultRng): PetLike[] {
 
 export type Side = 'me' | 'them';
 /** `lead`: after one of your pets fainted, the pet you chose to send in (free, before the turn). */
-export type Action = ({ type: 'move'; moveId: string } | { type: 'switch'; index: number } | { type: 'potion'; heal: number; label: string }) & { lead?: number };
+/** How well the player did a move's gesture. Moves without a grade (the computer's, auto battles) count as 1×. */
+export type Grade = 'miss' | 'good' | 'great' | 'perfect';
+export const GRADE_DAMAGE: Record<Grade, number> = { miss: 0.8, good: 0.95, great: 1.05, perfect: 1.15 };
+/** Better gestures also make side effects (burn, stun…) more likely. */
+export const GRADE_STATUS: Record<Grade, number> = { miss: 0.7, good: 1, great: 1.15, perfect: 1.3 };
+export const GRADE_LABEL: Record<Grade, string> = { miss: 'Miss', good: 'Good', great: 'Great', perfect: 'Perfect' };
+export type Action = ({ type: 'move'; moveId: string; grade?: Grade } | { type: 'switch'; index: number } | { type: 'potion'; heal: number; label: string }) & { lead?: number };
 
 export interface Battle {
   mine: Fighter[];
@@ -417,18 +423,20 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     }
     actor.energy -= move.cost;
     if (move.signature) actor.sigUsed = true;
+    const grade = (actions[side] as { grade?: Grade }).grade;
+    const skill = grade ? GRADE_DAMAGE[grade] : 1;
     if (move.kind === 'energy') {
-      actor.energy = Math.min(MAX_ENERGY, actor.energy + (move.energy ?? 2));
+      actor.energy = Math.min(MAX_ENERGY, actor.energy + (move.energy ?? 2) + (grade === 'perfect' ? 1 : 0));
       push({ side, kind: 'energy', move, text: `${actor.nickname} focuses and gains ⚡⚡!` });
       continue;
     }
     if (move.kind === 'buff') {
-      actor.buffs[move.buff!] = move.buffTurns ?? 3;
+      actor.buffs[move.buff!] = (move.buffTurns ?? 3) + (grade === 'perfect' ? 1 : 0);
       push({ side, kind: 'buff', move, text: `${actor.nickname} used ${move.name}! ${BUFF_INFO[move.buff!].label}!` });
       continue;
     }
     if (move.kind === 'heal') {
-      const amount = Math.round(actor.maxHp * (move.heal ?? 0.3) * (actor.personality === 'gentle' ? 1.25 : 1));
+      const amount = Math.round(actor.maxHp * (move.heal ?? 0.3) * (actor.personality === 'gentle' ? 1.25 : 1) * skill);
       const before = actor.hp;
       actor.hp = Math.min(actor.maxHp, actor.hp + amount);
       if (move.id === 'bloom' || move.cure) actor.status = undefined;
@@ -450,7 +458,7 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     const def = foe.stats.def * (foe.buffs.defUp ? 1.45 : 1);
     const slow = move.slowBonus && sa < sd ? 1.5 : 1;
     const guard = foe.buffs.guard ? 0.6 : 1;
-    const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (0.88 + rng() * 0.12) * (crit ? 1.5 : 1);
+    const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
     const damage = Math.max(1, Math.round(raw));
     foe.hp = Math.max(0, foe.hp - damage);
     let text = `${actor.nickname} used ${move.name}!`;
@@ -470,7 +478,7 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
         push({ side, kind: 'heal', move, healed, text: `${actor.nickname} drained ${healed} HP!` });
       }
     }
-    if (move.status && alive(foe) && !foe.status && !(foe.calm && (move.status.type === 'drowsy' || move.status.type === 'sleep')) && rng() < move.status.chance) {
+    if (move.status && alive(foe) && !foe.status && !(foe.calm && (move.status.type === 'drowsy' || move.status.type === 'sleep')) && rng() < move.status.chance * (grade ? GRADE_STATUS[grade] : 1)) {
       foe.status = { type: move.status.type, turns: STATUS_INFO[move.status.type].turns };
       push({ side: other(side), kind: 'status', text: `${foe.nickname} is ${STATUS_INFO[move.status.type].label.toLowerCase()}!` });
     }

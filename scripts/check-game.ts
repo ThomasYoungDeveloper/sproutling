@@ -171,6 +171,13 @@ ok(qf.find((f) => f.event.kind === 'move' || f.event.kind === 'miss')!.event.sid
 const burnTest = B.startBattle([mk('p02', 5)], [mk('p03', 5)]); burnTest.theirs[0].status = { type: 'burn', turns: 3 };
 const bf = B.playTurn(burnTest, { type: 'move', moveId: 'tackle' }, { type: 'move', moveId: 'tackle' }, () => 0.5);
 ok(bf.some((f) => f.event.kind === 'burn'), 'burns hurt at the end of the turn');
+// Gestures: how well you play the move sets the hit
+const gb = B.startBattle([mk('p02', 8)], [mk('p03', 8)]);
+const dmgFor = (grade?: B.Grade) => B.playTurn(gb, { type: 'move', moveId: 'tackle', grade }, { type: 'move', moveId: 'tackle' }, () => 0.5).find((f) => f.event.side === 'me' && f.event.kind === 'move')!.event.damage!;
+const dMiss = dmgFor('miss'), dNone = dmgFor(), dPerfect = dmgFor('perfect');
+ok(dMiss < dNone && dNone < dPerfect, `gesture grade scales damage (miss ${dMiss}, none ${dNone}, perfect ${dPerfect})`);
+ok(Math.abs(dPerfect / dMiss - 1.15 / 0.8) < 0.15, 'perfect hits about 1.44x a miss');
+ok(Object.values(St.MOVES).every((m) => St.gestureFor(m) !== undefined) && St.gestureFor(St.MOVES.wall) === 'instant' && St.gestureFor(St.MOVES.inferno) === 'hold', 'every move has a gesture; guards are instant');
 // Stats and training
 const pet0 = { id: 'tr1', speciesId: 'p02', nickname: 'T', xp: 25 * 6 * 5, shiny: false, hatchedOn: '' } as any;
 ok(St.pointsLeft(pet0) === 5, 'one stat point per level');

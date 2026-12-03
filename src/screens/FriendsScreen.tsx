@@ -246,8 +246,9 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
           <Pressable key={f.id} onPress={() => openFriend(f)} style={({ pressed }) => [styles.person, i < friends.length - 1 && styles.divider, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`Open ${f.username}'s profile`}>
             <Avatar t={f} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.personName} numberOfLines={1}>{f.username}</Text>
+              {/* Wraps on small phones or big text, so the name is never cut short. */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 2 }}>
+                <Text style={[styles.personName, { flexShrink: 1 }]} numberOfLines={1}>{f.username}</Text>
                 <PlayerLevel userId={f.id} />
                 <RankTag userId={f.id} small />
                 {activeToday(f) ? <View style={styles.onlineDot} /> : null}
@@ -257,23 +258,27 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
                   </View>
                 ) : null}
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 2 }}>
                 <GuildTag userId={f.id} small />
                 <Text style={[font.small, { flexShrink: 1 }]} numberOfLines={1}>
                   {f.card?.streak ?? 0}-day streak · {lastSeen(f)}
                 </Text>
               </View>
+              {f.giftedToday || giftsLeft === 0 ? (
+                <Text style={[font.tiny, { color: colors.muted }]} numberOfLines={1}>{f.giftedToday ? `Gift again in ${resetIn}` : `More gifts in ${resetIn}`}</Text>
+              ) : null}
             </View>
-            <Button
-              small
-              primary={!f.giftedToday && giftsLeft > 0}
-              label={f.giftedToday ? `Again in ${resetIn}` : giftsLeft === 0 ? resetIn : 'Gift'}
-              disabled={f.giftedToday || giftsLeft === 0}
-              onPress={() => {
-                buzz('success');
-                gift(f.id);
-              }}
-            />
+            {!f.giftedToday && giftsLeft > 0 ? (
+              <Button
+                small
+                primary
+                label="Gift"
+                onPress={() => {
+                  buzz('success');
+                  gift(f.id);
+                }}
+              />
+            ) : null}
           </Pressable>
         ))}
       </Card>
