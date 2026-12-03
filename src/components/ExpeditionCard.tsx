@@ -174,7 +174,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
       <View style={styles.sheet}>
         <Text style={[font.title, { textAlign: 'center' }]}>{loot.knockedOut ? `${loot.petName} was knocked out` : `Welcome home, ${loot.petName}!`}</Text>
         <PlaceHeader placeId={loot.placeId}>
-          {loot.knockedOut ? null : <View style={{ position: 'absolute', top: 0 }}><Rays color={colors.gold} size={200} /></View>}
+          {loot.knockedOut ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Rays color={colors.gold} size={240} /></View>}
           <PopIn from={0.2}>
             <View style={loot.knockedOut ? { opacity: 0.6 } : undefined}>
               <PetSprite species={sp} stage="adult" size={loot.knockedOut ? 120 : 140} mood={loot.knockedOut ? 'sleepy' : 'joy'} />
