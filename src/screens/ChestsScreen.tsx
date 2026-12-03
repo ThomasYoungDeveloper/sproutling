@@ -128,7 +128,7 @@ export default function ChestsScreen() {
   const toNext = FIND_EVERY - (A.today(state).steps % FIND_EVERY);
   const rows: NextRow[] = [
     {
-      key: 'bronze', kind: 'bronze', title: 'Bronze: today’s 3 habits',
+      key: 'bronze', kind: 'bronze', title: 'Bronze: today’s 3 quests',
       count: bronzeEarned ? 'Earned ✓' : `${done} of 3`, pct: bronzeEarned ? 1 : done / 3,
       hint: bronzeEarned ? `Next one in ${resetIn}` : left.length === 0 ? 'All done! Your chest is on its way' : left.length === 1 ? `Just your ${left[0]} left` : `Still to do: ${left.join(', ')}`,
     },

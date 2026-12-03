@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import type { ChestKind, DayLog, GameState } from './types';
 import { SPECIES } from './species';
 import { scoreDay } from './scoring';
@@ -52,7 +53,7 @@ function longestStreak(s: GameState): number {
 }
 const big = (n: number) => (n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n.toLocaleString());
 
-export const BADGES: Badge[] = [
+const ALL_BADGES: Badge[] = [
   { id: 'walker', name: 'Walker', icon: 'walk', what: 'Total steps', steps: [10_000, 100_000, 500_000, 1_000_000, 5_000_000], value: totalSteps, unit: big },
   { id: 'eggs', name: 'Egg Whisperer', icon: 'egg', what: 'Eggs hatched', steps: [5, 25, 100, 250, 500], value: (s) => s.stats?.hatched ?? 0 },
   { id: 'collector', name: 'Collector', icon: 'book', what: 'Pet kinds found', steps: [10, 25, 50, 75, SPECIES.length], value: (s) => Object.keys(s.dex).length },
@@ -70,6 +71,8 @@ export const BADGES: Badge[] = [
   { id: 'chests', name: 'Treasure Hunter', icon: 'chest', what: 'Chests opened', steps: [10, 50, 150, 400, 1000], value: (s) => s.stats?.chests ?? 0 },
   { id: 'shiny', name: 'Shiny Hunter', icon: 'star', what: 'Shiny pets found', steps: [1, 3, 10, 25, 50], value: (s) => Math.max(s.stats?.shinies ?? 0, s.pets.filter((p) => p.shiny).length) },
 ];
+/** Steps only: the water and sleep badges are hidden (tiers already earned stay saved). */
+export const BADGES: Badge[] = ALL_BADGES.filter((b) => !HIDDEN.healthHabits || (b.id !== 'water' && b.id !== 'sleep'));
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 export const fmt = (b: Badge, n: number) => (b.unit ? b.unit(n) : n.toLocaleString());
 

@@ -98,7 +98,7 @@ struct StatusView: View {
           Button {
             switch status.key {
             case "hungry": store.send(.feed)
-            case "thirsty": store.send(.water)
+            case "bored": store.send(.play)
             default: page = .needs
             }
           } label: {
@@ -120,14 +120,13 @@ struct StatusView: View {
   private func statusLabel(_ s: Snapshot.Status) -> String {
     switch s.key {
     case "hungry": return "Hungry · tap to feed"
-    case "thirsty": return "Thirsty · tap for water"
-    case "bored", "tired": return "\(s.text) · see needs"
+    case "bored": return "Bored · tap to play"
     default: return s.text
     }
   }
 }
 
-/// 2. What the sprite wants, with Feed and +1 water right on the wrist.
+/// 2. What the sprite wants, with Feed and Play right on the wrist.
 struct NeedsView: View {
   @EnvironmentObject var store: WatchStore
 
@@ -144,16 +143,14 @@ struct NeedsView: View {
           }
           NeedBar(label: "Food", value: snap.needs.food, color: food)
           NeedBar(label: "Fun", value: snap.needs.fun, color: fun)
-          NeedBar(label: "Water", value: snap.needs.water, color: water)
-          NeedBar(label: "Energy", value: snap.needs.energy, color: mint)
           HStack(spacing: 6) {
             Button("Feed") { store.send(.feed) }
               .buttonStyle(.borderedProminent).tint(food).foregroundStyle(.black)
-            Button("+1 water") { store.send(.water) }
-              .buttonStyle(.borderedProminent).tint(water).foregroundStyle(.black)
+            Button("Play") { store.send(.play) }
+              .buttonStyle(.borderedProminent).tint(fun).foregroundStyle(.black)
           }
           .font(.footnote.weight(.heavy))
-          Text("Play and treats are in the iPhone app.")
+          Text("Treats and toys are in the iPhone app.")
             .font(.caption2)
             .foregroundStyle(.secondary)
         }

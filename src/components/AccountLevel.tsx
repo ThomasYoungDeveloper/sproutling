@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -27,7 +28,7 @@ const ROAD: { level: number; text: string }[] = [
 const EARN: [string, string][] = [
   ['Hit your step goal', `+${XP_FOR.stepGoal}`],
   ['Every 1,000 steps', `+${XP_FOR.per1000Steps}`],
-  ['Log water or sleep', `+${XP_FOR.water} each`],
+  ...(HIDDEN.healthHabits ? [] : [['Log water or sleep', `+${XP_FOR.water} each`] as [string, string]]),
   ['Play any day', `+${XP_FOR.dayPlayed}`],
   ['Hatch an egg', `+${XP_FOR.hatch}`],
   ['Win a battle', `+${XP_FOR.battleWin}`],

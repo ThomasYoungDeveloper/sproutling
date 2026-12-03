@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import type { Element, GameState, Rarity, Skin } from './types';
 import { EXERCISE_MINUTES, MINDFUL_MINUTES, levelFor, ringsClosed, stepGoalOf, waterGoalOf, xpForLevel } from './scoring';
 import { SPECIES, SPECIES_BY_ID } from './species';
@@ -83,20 +84,24 @@ export interface HabitBuff {
 export function habitBuffs(s: GameState): HabitBuff[] {
   const d = A.today(s);
   const out: HabitBuff[] = [];
-  if (d.sleepHours >= 7) out.push({ id: 'rested', label: 'Well Rested', emoji: '😴', text: '+5% Speed (slept 7+ hours)' });
-  if (d.water >= waterGoalOf(d)) out.push({ id: 'hydrated', label: 'Hydrated', emoji: '💧', text: `+5% Defense (water goal reached)` });
+  const habits = !HIDDEN.healthHabits;
+  if (habits && d.sleepHours >= 7) out.push({ id: 'rested', label: 'Well Rested', emoji: '😴', text: '+5% Speed (slept 7+ hours)' });
+  if (habits && d.water >= waterGoalOf(d)) out.push({ id: 'hydrated', label: 'Hydrated', emoji: '💧', text: `+5% Defense (water goal reached)` });
   if (d.steps >= stepGoalOf(d)) out.push({ id: 'energized', label: 'Energized', emoji: '👟', text: `Start with +1 ⚡ (step goal reached)` });
   const care = careMultiplier(d);
   if (care > 1) out.push({ id: 'cared', label: 'Well Cared For', emoji: '💖', text: `+${Math.round(((care - 1) / 4) * 100)}% Attack (pet care today)` });
-  if ((d.exerciseMin ?? 0) >= EXERCISE_MINUTES || (d.rings?.exercise ?? 0) >= 1) out.push({ id: 'trained', label: 'Trained', emoji: '🏋️', text: '+5% Attack (30+ exercise minutes)' });
-  if ((d.mindfulMin ?? 0) >= MINDFUL_MINUTES) out.push({ id: 'calm', label: 'Calm', emoji: '🧘', text: "Can't be made drowsy (5+ mindful minutes)" });
-  if (ringsClosed(d) === 3) out.push({ id: 'rings', label: 'Rings Closed', emoji: '⭕', text: '+5% to all stats (all 3 activity rings)' });
+  if (habits && ((d.exerciseMin ?? 0) >= EXERCISE_MINUTES || (d.rings?.exercise ?? 0) >= 1)) out.push({ id: 'trained', label: 'Trained', emoji: '🏋️', text: '+5% Attack (30+ exercise minutes)' });
+  if (habits && (d.mindfulMin ?? 0) >= MINDFUL_MINUTES) out.push({ id: 'calm', label: 'Calm', emoji: '🧘', text: "Can't be made drowsy (5+ mindful minutes)" });
+  if (habits && ringsClosed(d) === 3) out.push({ id: 'rings', label: 'Rings Closed', emoji: '⭕', text: '+5% to all stats (all 3 activity rings)' });
   const st = Math.min(A.streak(s), 10);
   if (st > 0) out.push({ id: 'streak', label: `${st}-Day Streak`, emoji: '⭐', text: `+${Math.round(st / 3)}% to all stats` });
   return out;
 }
 
 /** Every habit buff, with what it does, how to earn it, and what you did today (for the tap-to-explain sheet). */
+/** Buffs that come from water, sleep, exercise, mindful minutes and rings (hidden while the game is steps only). */
+const STEPS_ONLY_HIDDEN_BUFFS: string[] = ['rested', 'hydrated', 'trained', 'calm', 'rings'];
+
 export interface BuffInfo {
   id: HabitBuff['id'];
   label: string;
@@ -117,7 +122,7 @@ export function buffInfo(s: GameState): BuffInfo[] {
   const st = Math.min(A.streak(s), 10);
   const sg = stepGoalOf(d);
   const wg = waterGoalOf(d);
-  return [
+  const list: BuffInfo[] = [
     { id: 'rested', label: 'Well Rested', effect: '+5% Speed', how: 'Sleep 7 or more hours.', have: have.has('rested'), today: d.sleepHours ? `You slept ${d.sleepHours} hours last night.` : 'No sleep logged yet today.' },
     { id: 'hydrated', label: 'Hydrated', effect: '+5% Defense', how: `Reach your water goal (${wg} glasses, ${wg * 8} oz).`, have: have.has('hydrated'), today: `You’ve had ${Math.round(d.water * 10) / 10} of ${wg} glasses today.` },
     { id: 'energized', label: 'Energized', effect: 'Start battles with +1 energy', how: `Reach your step goal (${sg.toLocaleString()} steps).`, have: have.has('energized'), today: `You’ve walked ${d.steps.toLocaleString()} of ${sg.toLocaleString()} steps today.` },
@@ -127,6 +132,7 @@ export function buffInfo(s: GameState): BuffInfo[] {
     { id: 'calm', label: 'Calm', effect: 'Can’t be made drowsy', how: '5 or more mindful minutes (meditation or breathing).', have: have.has('calm'), today: `${d.mindfulMin ?? 0} mindful minutes today.`, healthOnly: true },
     { id: 'rings', label: 'Rings Closed', effect: '+5% to all stats', how: 'Close all 3 activity rings.', have: have.has('rings'), today: `${ringsClosed(d)} of 3 rings closed today.`, healthOnly: true },
   ];
+  return list.filter((b) => !HIDDEN.healthHabits || !STEPS_ONLY_HIDDEN_BUFFS.includes(b.id));
 }
 
 function applyHabitBuffs(b: StatBlock, buffs: HabitBuff[], care = 1, streak = 0): StatBlock {

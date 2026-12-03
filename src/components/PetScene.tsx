@@ -815,7 +815,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           <View style={styles.xpTrack} accessibilityLabel={lp.max ? 'Max level' : `${lp.into} of ${lp.need} XP to level ${lp.level + 1}`}>
             <View style={[styles.xpFill, { width: `${Math.round((lp.max ? 1 : lp.into / lp.need) * 100)}%` }]} />
           </View>
-          <Pressable onPress={openNeeds} hitSlop={6} style={styles.moodRow} accessibilityRole="button" accessibilityLabel={`${pet.nickname} feels ${mi.label}. Food ${needs.food}%, fun ${needs.fun}%, water ${needs.water}%, energy ${needs.energy}%. Tap for details`}>
+          <Pressable onPress={openNeeds} hitSlop={6} style={styles.moodRow} accessibilityRole="button" accessibilityLabel={`${pet.nickname} feels ${mi.label}. Food ${needs.food}%, fun ${needs.fun}%. Tap for details`}>
             <View style={[styles.moodDot, { backgroundColor: mi.color }]} />
             <Text style={[styles.sub, { color: mi.color }]} numberOfLines={1}>{mi.label}</Text>
           </Pressable>

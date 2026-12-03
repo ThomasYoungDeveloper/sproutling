@@ -44,7 +44,7 @@ export function subscribeWatchActions(on: (a: WatchAction[]) => void): () => voi
             return null;
           }
         })
-        .filter((a): a is WatchAction => !!a && (a.kind === 'feed' || a.kind === 'water'));
+        .filter((a): a is WatchAction => !!a && (a.kind === 'feed' || a.kind === 'play' || a.kind === 'water'));
       if (list.length) on(list);
     } catch (e) {
       reportCrash(e, 'watch-actions');

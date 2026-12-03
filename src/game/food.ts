@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import type { DayLog, GameState, OwnedPet, Rarity } from './types';
 import { STAT_INFO, type Stat } from './stats';
 import { seededRng } from './random';
@@ -85,8 +86,9 @@ export function needsFor(d: DayLog, now = Date.now(), waterGoal = 8): Needs {
   return {
     food: drifted(c.food ?? (c.fed ? 70 : undefined), c.foodAt ?? (c.fed ? now : undefined), now),
     fun: drifted(playLevel, c.funAt ?? (playLevel !== undefined ? now : undefined), now),
-    water: Math.round(NEED_FLOOR + (100 - NEED_FLOOR) * Math.min(1, (d.water ?? 0) / waterGoal)),
-    energy: d.sleepHours > 0 ? Math.round(NEED_FLOOR + (100 - NEED_FLOOR) * Math.min(1, d.sleepHours / 8)) : 50,
+    // Steps only: water and energy come from logging water and sleep, which are hidden, so they stay full.
+    water: HIDDEN.healthHabits ? 100 : Math.round(NEED_FLOOR + (100 - NEED_FLOOR) * Math.min(1, (d.water ?? 0) / waterGoal)),
+    energy: HIDDEN.healthHabits ? 100 : d.sleepHours > 0 ? Math.round(NEED_FLOOR + (100 - NEED_FLOOR) * Math.min(1, d.sleepHours / 8)) : 50,
   };
 }
 

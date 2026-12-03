@@ -16,6 +16,8 @@ export type PetWidgetProps = {
   stepGoal: number;
   waterPct: number;
   sleepPct: number;
+  /** 1 to show the water and sleep bars (0 while the game is steps only). */
+  showHabits: number;
   streak: number;
   waiting?: string | null;
   trip?: null | { place: string; startAt: number; endAt: number; hp: number; knockedOut: boolean };
@@ -131,7 +133,7 @@ export const PetWidget = (props: PetWidgetProps, env: WidgetEnvironment) => {
           <ProgressView value={stepPct} modifiers={[labelsHidden(), tint('#FFFFFF')]} />
           <Text modifiers={[font({ weight: 'bold', size: 11 }), white, lift]}>{`of ${props.stepGoal.toLocaleString()} steps · ${props.streak}-day streak`}</Text>
         </VStack>
-        <HStack spacing={8}>
+        {props.showHabits ? <HStack spacing={8}>
           <VStack alignment="leading" spacing={1}>
             <Text modifiers={[font({ weight: 'heavy', size: 10 }), white, lift]}>Water</Text>
             <ProgressView value={props.waterPct} modifiers={[labelsHidden(), tint('#BDEBFF')]} />
@@ -140,7 +142,7 @@ export const PetWidget = (props: PetWidgetProps, env: WidgetEnvironment) => {
             <Text modifiers={[font({ weight: 'heavy', size: 10 }), white, lift]}>Sleep</Text>
             <ProgressView value={props.sleepPct} modifiers={[labelsHidden(), tint('#E3D9FF')]} />
           </VStack>
-        </HStack>
+        </HStack> : null}
         <Text modifiers={[font({ weight: 'heavy', size: 11 }), white, lift, lineLimit(1)]}>{props.waiting ?? `${props.name} is ${props.mood.toLowerCase()}`}</Text>
       </VStack>
     </HStack>
@@ -156,6 +158,7 @@ export const PET_WIDGET_INITIAL: PetWidgetProps = {
   stepGoal: 8000,
   waterPct: 0,
   sleepPct: 0,
+  showHabits: 0,
   streak: 0,
 };
 

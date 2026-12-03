@@ -1,4 +1,5 @@
 import type { DayLog, Element, Stage } from './types';
+import { HIDDEN } from './features';
 
 export const emptyDay = (): DayLog => ({ steps: 0, sleepHours: 0, water: 0, workoutMinutes: 0, meals: [] });
 
@@ -34,8 +35,17 @@ export const glassesText = (n: number) => String(Math.round(n * 10) / 10);
 export function dailyQuests(d: DayLog): Quest[] {
   const sg = stepGoalOf(d);
   const wg = waterGoalOf(d);
+  const walk = { id: 'walk', label: `Walk ${sg.toLocaleString()} steps`, done: d.steps >= sg, progress: `${Math.min(d.steps, sg).toLocaleString()} / ${sg.toLocaleString()}` };
+  if (HIDDEN.healthHabits) {
+    const plays = d.care?.played ?? 0;
+    return [
+      walk,
+      { id: 'feed', label: 'Feed your pet', done: !!d.care?.fed, progress: d.care?.fed ? 'Done' : '0 / 1' },
+      { id: 'play', label: 'Play with your pet 3 times', done: plays >= 3, progress: `${Math.min(plays, 3)} / 3` },
+    ];
+  }
   return [
-    { id: 'walk', label: `Walk ${sg.toLocaleString()} steps`, done: d.steps >= sg, progress: `${Math.min(d.steps, sg).toLocaleString()} / ${sg.toLocaleString()}` },
+    walk,
     { id: 'water', label: `Drink ${wg} glasses of water`, done: d.water >= wg, progress: `${glassesText(Math.min(d.water, wg))} / ${wg}` },
     { id: 'sleep', label: 'Sleep 7 hours or more', done: d.sleepHours >= 7, progress: `${d.sleepHours} / 7 h` },
   ];

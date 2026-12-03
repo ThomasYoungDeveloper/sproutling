@@ -20,6 +20,8 @@ import { NextUnlockLine } from './Unlocks';
 import * as W from '../game/wishes';
 import { WheelBanner } from './LuckyWheel';
 import { InfoDot, InfoPop } from './InfoTip';
+import { HIDDEN } from '../game/features';
+import { walkFindsToday } from '../game/walkFinds';
 
 type Habit = 'steps' | 'water' | 'sleep';
 
@@ -51,17 +53,29 @@ export default function TodayCard() {
   const egg = state.eggs.filter((e) => e.incubating && !A.isReady(e)).map((e) => eggSteps(e) - e.stepsWalked).sort((a, b) => a - b)[0];
   const next = !fed
     ? `Next: feed ${name}`
-    : d.water < goalOf.water
+    : !HIDDEN.healthHabits && d.water < goalOf.water
       ? 'Next: log a glass of water'
       : d.steps < goalOf.steps
         ? `Next: a walk (${(goalOf.steps - d.steps).toLocaleString()} steps to go)`
-        : d.sleepHours === 0
+        : !HIDDEN.healthHabits && d.sleepHours === 0
           ? 'Next: log last night’s sleep'
           : null;
   const tip = tipFor(A.todayKey(state));
   const changed = state.goals?.changed;
   const todayOverlay = useOverlay();
-  const done: Record<Habit, boolean> = { steps: quests[0].done, water: quests[1].done, sleep: quests[2].done };
+  const qDone = (id: string) => !!quests.find((q) => q.id === id)?.done;
+  const done: Record<Habit, boolean> = { steps: qDone('walk'), water: qDone('water'), sleep: qDone('sleep') };
+  const stepsOnly = HIDDEN.healthHabits;
+  const plays = Math.min(d.care?.played ?? 0, C.PLAYS_NEEDED);
+  const finds = walkFindsToday(state);
+  const tiles: { id: string; icon: IconName; color: string; tint: string; frac: number; done: boolean; shown: string; label: string; a11y: string; onPress: () => void }[] = stepsOnly
+    ? [
+        { id: 'steps', icon: 'steps', color: INFO.steps.color, tint: TINT.steps, frac: Math.min(1, d.steps / goalOf.steps), done: done.steps, shown: shown.steps, label: label.steps, a11y: `Steps: ${shown.steps} ${label.steps}`, onPress: () => overlay.open(<LogSheet habit="steps" onClose={overlay.close} />) },
+        { id: 'feed', icon: 'bowl', color: '#E8803C', tint: '#FDEBDD', frac: fed ? 1 : 0, done: fed, shown: fed ? 'Fed' : 'Feed', label: name, a11y: fed ? `${name} is fed` : `Feed ${name}`, onPress: () => !fed && apply((s) => C.feed(s)) },
+        { id: 'play', icon: 'ball', color: '#3D8FD6', tint: '#DCEBFB', frac: plays / C.PLAYS_NEEDED, done: plays >= C.PLAYS_NEEDED, shown: `${plays} / ${C.PLAYS_NEEDED}`, label: 'plays', a11y: `Played ${plays} of ${C.PLAYS_NEEDED} times. Tap to play`, onPress: () => apply((s) => C.play(s)) },
+      ]
+    : (['steps', 'water', 'sleep'] as Habit[]).map((h) => ({ id: h, icon: INFO[h].icon, color: INFO[h].color, tint: TINT[h], frac: Math.min(1, value[h] / goalOf[h]), done: done[h], shown: shown[h], label: label[h], a11y: `${INFO[h].label}: ${shown[h]}${done[h] ? ', done' : ''}. Tap to log`, onPress: () => overlay.open(<LogSheet habit={h} onClose={overlay.close} />) }));
+  const foundText = [finds.found && `${finds.found} find${finds.found === 1 ? '' : 's'}`, finds.foraged && `${finds.foraged} snack${finds.foraged === 1 ? '' : 's'}`, finds.wild && `${finds.wild} wild sprite${finds.wild === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 
   return (
     <Card style={{ gap: 10 }}>
@@ -79,28 +93,26 @@ export default function TodayCard() {
         </PopIn>
       </View>
       <View style={styles.tiles}>
-        {(['steps', 'water', 'sleep'] as Habit[]).map((h) => {
-          return (
-            <Pressable
-              key={h}
-              onPress={() => {
-                buzz('light');
-                overlay.open(<LogSheet habit={h} onClose={overlay.close} />);
-              }}
-              style={({ pressed }) => [styles.tile, { backgroundColor: TINT[h] }, pressed && { transform: [{ scale: 0.96 }] }]}
-              accessibilityRole="button"
-              accessibilityLabel={`${INFO[h].label}: ${shown[h]}${done[h] ? ', done' : ''}. Tap to log`}
-            >
-              <Ring frac={Math.min(1, value[h] / goalOf[h])} color={INFO[h].color} done={done[h]} icon={INFO[h].icon} />
-              <Text style={styles.value}>{shown[h]}</Text>
-              <Text style={styles.label}>{label[h]}</Text>
-            </Pressable>
-          );
-        })}
+        {tiles.map((t) => (
+          <Pressable
+            key={t.id}
+            onPress={() => {
+              buzz('light');
+              t.onPress();
+            }}
+            style={({ pressed }) => [styles.tile, { backgroundColor: t.tint }, pressed && { transform: [{ scale: 0.96 }] }]}
+            accessibilityRole="button"
+            accessibilityLabel={t.a11y}
+          >
+            <Ring frac={t.frac} color={t.color} done={t.done} icon={t.icon} />
+            <Text style={styles.value}>{t.shown}</Text>
+            <Text style={styles.label} numberOfLines={1}>{t.label}</Text>
+          </Pressable>
+        ))}
       </View>
-      {d.rings || d.mindfulMin !== undefined ? <ActivityRow d={d} /> : null}
+      {!stepsOnly && (d.rings || d.mindfulMin !== undefined) ? <ActivityRow d={d} /> : null}
       <View style={styles.extras}>
-        <Row done={fed} text={`Feed ${name}`} meta={fed ? 'Done' : '+10% XP'} />
+        {stepsOnly ? (foundText ? <Row done text="Found on your walks today" meta={foundText} /> : null) : <Row done={fed} text={`Feed ${name}`} meta={fed ? 'Done' : '+10% XP'} />}
         {egg !== undefined ? <Row done={false} text="Hatch your egg" meta={`${egg.toLocaleString()} steps to go`} /> : null}
       </View>
       {changed ? (

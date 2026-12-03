@@ -101,7 +101,7 @@ final class WatchStore: NSObject, ObservableObject {
 
   // MARK: - Buttons
 
-  enum Action: String { case feed, water }
+  enum Action: String { case feed, play }
 
   func send(_ action: Action) {
     WKInterfaceDevice.current().play(.click)
@@ -109,7 +109,7 @@ final class WatchStore: NSObject, ObservableObject {
     if var s = snap {
       switch action {
       case .feed: s.needs.food = min(100, s.needs.food + 45)
-      case .water: s.needs.water = min(100, s.needs.water + 15)
+      case .play: s.needs.fun = min(100, s.needs.fun + 30)
       }
       s.refreshStatus()
       snap = s

@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import { COLLECTIBLES } from './loot';
 import { claimableCount, currentEvent } from './events';
 import type { DayLog, Element, GameState } from './types';
@@ -54,9 +55,9 @@ export const MOOD_INFO: Record<Mood, { label: string; emoji: string; color: stri
 /** How the active pet feels right now, from your habits and its care. */
 export function moodFor(d: DayLog, now = Date.now()): Mood {
   const n = needsFor(d, now);
-  if (d.sleepHours > 0 && d.sleepHours < 6) return 'sleepy';
+  if (!HIDDEN.healthHabits && d.sleepHours > 0 && d.sleepHours < 6) return 'sleepy';
   if (n.food < 35) return 'hungry';
-  if (d.water < 3) return 'thirsty';
+  if (!HIDDEN.healthHabits && d.water < 3) return 'thirsty';
   if (n.fun < 35) return 'bored';
   if (allFull(n) || (careMultiplier(d) >= 1 + 3 * CARE_BONUS - 1e-9 && scoreDay(d).total >= 100)) return 'joy';
   return 'happy';
@@ -127,9 +128,9 @@ export function reminders(s: GameState): Reminder[] {
   if (ready) out.push({ id: 'ready', icon: '🥚', text: ready === 1 ? 'An egg is ready to hatch!' : `${ready} eggs are ready to hatch!`, action: 'eggs' });
   if (!c.fed) out.push({ id: 'feed', icon: '🍙', text: `Feed ${name} for +10% XP today`, action: 'feed' });
   if ((c.played ?? 0) < PLAYS_NEEDED) out.push({ id: 'play', icon: '🎾', text: `Play with ${name} (${Math.min(c.played ?? 0, PLAYS_NEEDED)}/${PLAYS_NEEDED}) for +10% XP`, action: 'play' });
-  if (d.sleepHours === 0) out.push({ id: 'sleep', icon: '🌙', text: 'Log last night’s sleep', action: 'sleep' });
+  if (!HIDDEN.healthHabits && d.sleepHours === 0) out.push({ id: 'sleep', icon: '🌙', text: 'Log last night’s sleep', action: 'sleep' });
   const wLeft = waterGoalOf(d) - d.water;
-  if (wLeft > 0) out.push({ id: 'water', icon: '💧', text: `${glassesText(wLeft)} more glass${wLeft === 1 ? '' : 'es'} of water for today’s quest`, action: 'water' });
+  if (!HIDDEN.healthHabits && wLeft > 0) out.push({ id: 'water', icon: '💧', text: `${glassesText(wLeft)} more glass${wLeft === 1 ? '' : 'es'} of water for today’s quest`, action: 'water' });
   const close = s.eggs
     .filter((e) => e.incubating && !A.isReady(e))
     .map((e) => ({ e, left: eggSteps(e) - e.stepsWalked }))

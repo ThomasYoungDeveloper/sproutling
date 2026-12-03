@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import {
   isHealthDataAvailable,
   queryActivitySummary,
@@ -94,13 +95,16 @@ export const nativeProvider: HealthProvider = {
     try {
       if (!isHealthDataAvailable()) return false;
       await requestAuthorization({
-        toRead: [
-          'HKQuantityTypeIdentifierStepCount',
-          'HKCategoryTypeIdentifierSleepAnalysis',
-          'HKQuantityTypeIdentifierDietaryWater',
-          'HKCategoryTypeIdentifierMindfulSession',
-          'HKActivitySummaryTypeIdentifier',
-        ],
+        // Steps only: the game reads nothing else from Apple Health.
+        toRead: HIDDEN.healthHabits
+          ? ['HKQuantityTypeIdentifierStepCount']
+          : [
+              'HKQuantityTypeIdentifierStepCount',
+              'HKCategoryTypeIdentifierSleepAnalysis',
+              'HKQuantityTypeIdentifierDietaryWater',
+              'HKCategoryTypeIdentifierMindfulSession',
+              'HKActivitySummaryTypeIdentifier',
+            ],
       });
       return true;
     } catch {
@@ -132,7 +136,7 @@ export const nativeProvider: HealthProvider = {
         if (l) found.add(l);
       });
     } catch {}
-    try {
+    if (!HIDDEN.healthHabits) try {
       const sleep = await queryCategorySamples('HKCategoryTypeIdentifierSleepAnalysis', { filter: { date: range }, limit: 300 });
       sleep.forEach((x) => {
         const l = labelOf(x);
@@ -149,6 +153,7 @@ export const nativeProvider: HealthProvider = {
         unit: 'count',
       });
       const steps = Math.round(stats.sumQuantity?.quantity ?? 0);
+      if (HIDDEN.healthHabits) return { steps, sleepHours: 0 };
       // Sleep: last night, from 6 pm the evening before until noon.
       const samples = await queryCategorySamples('HKCategoryTypeIdentifierSleepAnalysis', {
         filter: { date: { startDate: atLocal(date, -6), endDate: atLocal(date, 12) } },

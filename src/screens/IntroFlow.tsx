@@ -14,6 +14,7 @@ import { colors, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { ELEMENT_COLOR, ELEMENT_LABEL } from '../game/battle';
 import * as I from '../game/intro';
+import { HIDDEN } from '../game/features';
 import * as A from '../game/actions';
 import { healthAvailable, nativeHealth } from '../lib/health';
 
@@ -22,11 +23,11 @@ type Step = 'eggs' | 'name' | 'age' | 'under' | 'habits';
 import { EGG_LOOKS } from './PlayFirst';
 import { clearPendingStarter, loadPendingStarter } from '../lib/pendingStarter';
 
-const FOCUS: { id: I.Focus; label: string; sub: string }[] = [
+const FOCUS: { id: I.Focus; label: string; sub: string }[] = ([
   { id: 'move', label: 'Move more', sub: 'Steps and walks' },
   { id: 'water', label: 'Drink more water', sub: 'Glasses through the day' },
   { id: 'sleep', label: 'Sleep better', sub: 'Hours of sleep a night' },
-];
+] as { id: I.Focus; label: string; sub: string }[]).filter((f) => !HIDDEN.healthHabits || f.id === 'move');
 const ACTIVITY: { id: I.Activity; label: string }[] = [
   { id: 'low', label: 'Mostly sitting' },
   { id: 'some', label: 'On my feet some' },

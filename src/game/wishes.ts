@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import type { GameState } from './types';
 import { seededRng } from './random';
 import * as A from './actions';
@@ -26,13 +27,14 @@ export interface PlannedWish {
 /** The day's wishes, the same all day for this player: one between 9am and 5pm, sometimes a second 3 to 5 hours later. */
 export function wishPlan(day: string, who: string): PlannedWish[] {
   const rng = seededRng(`wish:${who}:${day}`);
-  const kinds: WishKind[] = ['walk', 'water', 'play'];
-  const first = kinds[Math.floor(rng() * 3) % 3];
+  // Steps only: no water wishes (two kinds left).
+  const kinds: WishKind[] = HIDDEN.healthHabits ? ['walk', 'play'] : ['walk', 'water', 'play'];
+  const first = kinds[Math.floor(rng() * 3) % kinds.length];
   const at1 = 9 * 60 + Math.floor(rng() * 8 * 60);
   const plan: PlannedWish[] = [{ kind: first, at: at1 }];
   if (rng() < SECOND_WISH_CHANCE) {
     const rest = kinds.filter((k) => k !== first);
-    plan.push({ kind: rest[Math.floor(rng() * 2) % 2], at: Math.min(21 * 60, at1 + 180 + Math.floor(rng() * 120)) });
+    plan.push({ kind: rest[Math.floor(rng() * 2) % rest.length], at: Math.min(21 * 60, at1 + 180 + Math.floor(rng() * 120)) });
   }
   return plan;
 }

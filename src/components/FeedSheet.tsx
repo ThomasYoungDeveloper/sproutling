@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import { useResetIn } from '../lib/useResetIn';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -106,13 +107,15 @@ export default function FeedSheet({ onFeed, onClose, onShop }: { onFeed: (foodId
   );
 }
 
-/** Four tiny bars (food, fun, water, energy) for the name pill. */
+/** Tiny need bars for the name pill (food and fun; water and energy too unless steps only). */
 export function NeedsMini({ needs }: { needs: F.Needs }) {
   const bars: [IconName, number, string, string][] = [
     ['bowl', needs.food, '#E07A3F', '#F2E1D6'],
     ['ball', needs.fun, '#E5A800', '#F3EBC8'],
-    ['drop', needs.water, '#2E7FB8', '#D7E9F5'],
-    ['moon', needs.energy, '#6E62C6', '#E6E2F6'],
+    ...(HIDDEN.healthHabits ? [] : ([
+      ['drop', needs.water, '#2E7FB8', '#D7E9F5'],
+      ['moon', needs.energy, '#6E62C6', '#E6E2F6'],
+    ] as [IconName, number, string, string][])),
   ];
   return (
     <View style={styles.mini}>
@@ -130,12 +133,12 @@ export function NeedsMini({ needs }: { needs: F.Needs }) {
 
 /** The full "How your pet feels" panel, opened by tapping the name pill. */
 export function NeedsSheet({ name, needs, onClose, onFeed, onPlay }: { name: string; needs: F.Needs; onClose: () => void; onFeed: () => void; onPlay: () => void }) {
-  const rows: { icon: IconName; label: string; v: number; fill: string; track: string; action: string; onPress?: () => void }[] = [
+  const rows: { icon: IconName; label: string; v: number; fill: string; track: string; action: string; onPress?: () => void }[] = ([
     { icon: 'bowl', label: 'Food', v: needs.food, fill: '#E07A3F', track: '#F2E1D6', action: 'Feed', onPress: onFeed },
     { icon: 'ball', label: 'Fun', v: needs.fun, fill: '#E5A800', track: '#F3EBC8', action: 'Play', onPress: onPlay },
     { icon: 'drop', label: 'Water', v: needs.water, fill: '#2E7FB8', track: '#D7E9F5', action: 'Log water' },
     { icon: 'moon', label: 'Energy', v: needs.energy, fill: '#6E62C6', track: '#E6E2F6', action: 'Log sleep' },
-  ];
+  ] as { icon: IconName; label: string; v: number; fill: string; track: string; action: string; onPress?: () => void }[]).filter((r) => !HIDDEN.healthHabits || (r.label !== 'Water' && r.label !== 'Energy'));
   return (
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />

@@ -90,11 +90,12 @@ export function watchSnapshot(s: GameState, team?: { total: number; goal: number
   };
 }
 
-export type WatchAction = { id: string; kind: 'feed' | 'water' };
+export type WatchAction = { id: string; kind: 'feed' | 'play' | 'water' };
 
-/** Applies a button pressed on the watch: free Pellets, or one glass of water. */
+/** Applies a button pressed on the watch: free Pellets, a play, or (older watch apps) one glass of water. */
 export function applyWatchAction(s: GameState, a: WatchAction): GameState {
   if (a.kind === 'feed') return C.feed(s);
+  if (a.kind === 'play') return C.play(s);
   if (a.kind === 'water') {
     const glass = (s.goals?.glass ?? 8) / OZ_PER_GLASS;
     return A.setWater(s, Math.round((A.today(s).water + glass) * 100) / 100);

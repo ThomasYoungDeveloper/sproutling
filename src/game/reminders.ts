@@ -1,3 +1,4 @@
+import { HIDDEN } from './features';
 import type { GameState } from './types';
 import * as A from './actions';
 import * as Br from './breeding';
@@ -74,8 +75,10 @@ export function planReminders(s: GameState, opts: { now?: number; healthOff?: bo
       const stepsLeft = stepGoalOf(d) - d.steps;
       const waterLeft = waterGoalOf(d) - d.water;
       if (stepsLeft > 0) left.push(`${stepsLeft.toLocaleString()} steps`);
-      if (waterLeft > 0) left.push(`${glassesText(waterLeft)} glass${waterLeft === 1 ? '' : 'es'} of water`);
-      if (!quests.find((q) => q.id === 'sleep')?.done && d.sleepHours === 0) left.push('last night’s sleep');
+      if (!HIDDEN.healthHabits && waterLeft > 0) left.push(`${glassesText(waterLeft)} glass${waterLeft === 1 ? '' : 'es'} of water`);
+      if (!HIDDEN.healthHabits && !quests.find((q) => q.id === 'sleep')?.done && d.sleepHours === 0) left.push('last night’s sleep');
+      if (HIDDEN.healthHabits && !d.care?.fed) left.push(`feeding ${name}`);
+      if (HIDDEN.healthHabits && (d.care?.played ?? 0) < 3) left.push(`playing with ${name}`);
       out.push({
         id: 'habits-0',
         at: tonight,

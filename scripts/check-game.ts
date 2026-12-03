@@ -28,6 +28,9 @@ import * as Tw from '../src/game/tower';
 import * as In from '../src/game/intro';
 import * as Un from '../src/game/unlocks';
 import { dailyQuests } from '../src/game/scoring';
+import { HIDDEN } from '../src/game/features';
+// Most checks below were written for the full habit set; steps-only mode is checked at the end.
+HIDDEN.healthHabits = false;
 const F_count = (s: any, id: string) => s.foods?.[id] ?? 0;
 
 let fails = 0;
@@ -315,7 +318,7 @@ ok(fin.state.pets.find((p) => p.id === epet.id)!.hpPct === 70 && fin.loot.foods.
   ok(fresh.badgeTiers!.battler === 3 && !BG.pendingTierUp(fresh), 'badges arriving count past work without a pile of rewards');
   const fullDex = { ...H, dex: Object.fromEntries(SPECIES.map((x) => [x.id, true])), badgeTiers: { collector: 4 } } as GameState;
   ok(Cos.owns(BG.claimTier(fullDex, 'collector'), 'trophy'), 'Rainbow Collector still gives the Champion Laurel');
-  ok(new Set(BG.BADGES.map((b) => b.id)).size === BG.BADGES.length && BG.BADGES.length === 16 && BG.BADGES.every((b) => b.steps.every((v, i) => !i || v > b.steps[i - 1])), '16 unique badges, each tier needs more');
+  ok(new Set(BG.BADGES.map((b) => b.id)).size === BG.BADGES.length && BG.BADGES.length === 14 && BG.BADGES.every((b) => b.steps.every((v, i) => !i || v > b.steps[i - 1])), '14 unique badges in steps-only mode (water and sleep hidden), each tier needs more');
 }
 // Skins
 let n0 = 0; const counts: Record<string, number> = {}; let sd = 99; const srng = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -1162,5 +1165,20 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(paid.coins === up.coins + 200 && AA.claimLevelReward(paid).coins === paid.coins, 'level-ups pay 100 coins each, only once');
   const traded = { ...moved, pets: moved.pets.map((p) => ({ ...p, xp: 0 })) };
   ok(AC.accountLevel(traded) === AC.accountLevel(moved), 'trading pets away never lowers the account level');
+}
+// Steps only: water, sleep, exercise, mindful and rings are hidden.
+{
+  HIDDEN.healthHabits = true;
+  const g = newGame();
+  const qs = dailyQuests(A.today(g));
+  ok(qs.map((q) => q.id).join() === 'walk,feed,play', 'steps only: quests are walk, feed and play');
+  const fed = A.updateToday(g, (d) => ({ ...d, care: { fed: true, played: 3 } }));
+  ok(dailyQuests(A.today(fed)).filter((q) => q.done).length === 2, 'feeding and 3 plays finish two quests');
+  const soaked = A.updateToday(g, (d) => ({ ...d, water: 20, sleepHours: 8, mindfulMin: 30, exerciseMin: 60, rings: { move: 1, exercise: 1, stand: 1 } }));
+  const ids = B.habitBuffs(soaked).map((b) => b.id);
+  ok(!ids.some((id) => ['rested', 'hydrated', 'trained', 'calm', 'rings'].includes(id)), 'steps only: no water, sleep, exercise, mindful or ring buffs');
+  ok(!B.buffInfo(g).some((b) => b.id === 'hydrated' || b.id === 'rested'), 'steps only: the buff list leaves them out');
+  ok(C.moodFor(A.today(g)) !== 'thirsty' && C.moodFor(A.today(g)) !== 'sleepy', 'steps only: never thirsty or sleepy');
+  ok(!C.reminders(g).some((r) => r.id === 'water' || r.id === 'sleep'), 'steps only: no water or sleep reminders');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

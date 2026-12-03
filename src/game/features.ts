@@ -2,7 +2,9 @@
  * Features switched off while the game focuses on walking, hatching, collecting and battling.
  * Hidden, not deleted: flip a flag back to bring a feature back, and nobody loses anything.
  */
-export const HIDDEN = {
+export const HIDDEN: { plaza: boolean; fashionShow: boolean; healthHabits: boolean } = {
   plaza: true,
   fashionShow: true,
-} as const;
+  /** Steps only: water, sleep, exercise, mindful minutes and activity rings are hidden. */
+  healthHabits: true,
+};

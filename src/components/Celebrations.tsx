@@ -117,7 +117,7 @@ export function DayComplete({ onClose, onChests }: { onClose: () => void; onChes
       <Confetti amount={110} width={width} height={height} />
       <Animated.View style={[styles.bigCard, { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }]}>
         <Text style={styles.bigKicker}>DAILY QUESTS COMPLETE</Text>
-        <Text style={styles.bigTitle}>All 3 habits done!</Text>
+        <Text style={styles.bigTitle}>All 3 quests done!</Text>
         <View style={styles.bigStage}>
           <Rays color="#FFC94D" size={260} />
           <Animated.View style={{ transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-160, 0] }) }] }}>

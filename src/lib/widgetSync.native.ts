@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { PetWidgetProps } from '../widgets/PetWidget';
@@ -169,6 +170,7 @@ export async function syncWidgets(s: GameState, waiting: string | null): Promise
       stepGoal: 8000,
       waterPct: Math.min(1, day.water / 6),
       sleepPct: Math.min(1, day.sleepHours / 7),
+      showHabits: HIDDEN.healthHabits ? 0 : 1,
       streak: A.streak(s),
       waiting,
       trip,

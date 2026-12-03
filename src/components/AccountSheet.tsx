@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import * as I from '../game/intro';
 import { getLastHealthSync, healthAvailable, nativeHealth } from '../lib/health';
 import * as A from '../game/actions';
@@ -409,7 +410,7 @@ function GoalSettings() {
           </View>
         }
       />
-      <SRow
+      {HIDDEN.healthHabits ? null : <SRow
         icon="drop"
         tint="#DDEEFB"
         iconColor="#2E7FB8"
@@ -421,7 +422,7 @@ function GoalSettings() {
             <Button small primary={unit === 'ml'} label="mL" onPress={() => set({ unit: 'ml' })} />
           </View>
         }
-      />
+      />}
       {!skipped && healthAvailable() ? <View style={{ padding: 12 }}><HealthCheck /></View> : null}
       {skipped && healthAvailable() ? (
         <SRow
