@@ -32,6 +32,7 @@ import { AccountLevelCard } from '../components/AccountLevel';
 import { markSeenNew, useIsNew } from '../lib/newDots';
 import GuildTag, { PlayerLevel } from '../components/GuildTag';
 import FashionShow from '../components/FashionShow';
+import { HIDDEN } from '../game/features';
 import { SocialIcon } from '../components/SocialIcons';
 import { Icon, IconTile } from '../components/Icon';
 import { LockedCard } from '../components/Unlocks';
@@ -46,6 +47,7 @@ const SECTIONS = [
   { id: 'battle', label: 'Battle' },
   { id: 'show', label: 'Show' },
 ] as const;
+const VISIBLE_SECTIONS = SECTIONS.filter((x) => !(x.id === 'show' && HIDDEN.fashionShow));
 
 export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGuild, onUsedInitialGuild }: { initialAdd?: string | null; onUsedInitialAdd?: () => void; initialGuild?: string | null; onUsedInitialGuild?: () => void }) {
   const { waiting: liveWaiting } = useLive();
@@ -62,7 +64,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
   const overlay = useOverlay();
   const openFriend = (f: Friend) => overlay.open(<FriendSheet friend={f} onClose={overlay.close} />);
   const [inviteTop, setInviteTop] = useState(false);
-  const newChat = useIsNew('groups', 'plaza');
+  const newChat = useIsNew('groups');
   const newGuild = useIsNew('guild');
   const newRanks = useIsNew('ranks');
   const [section, setSection] = useState<'friends' | 'chat' | 'team' | 'ranks' | 'battle' | 'show'>(initialGuild ? 'team' : 'friends');
@@ -164,7 +166,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
   return (
     <View style={{ gap: space.md }}>
       <View style={styles.segs}>
-        {SECTIONS.map((sec) => (
+        {VISIBLE_SECTIONS.map((sec) => (
           <Pressable key={sec.id} onPress={() => { setSection(sec.id); if (sec.id === 'team') markSeenNew('guild'); if (sec.id === 'ranks') markSeenNew('ranks'); }} style={[styles.seg, section === sec.id && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: section === sec.id }} accessibilityLabel={sec.label}>
             <SocialIcon name={sec.id} color={section === sec.id ? colors.ink : colors.muted} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.segText, section === sec.id && { color: colors.ink }]}>{sec.label}</Text>
@@ -199,7 +201,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
         </>
       )}
       {section === 'ranks' && <RanksCard />}
-      {section === 'show' && <FashionShow />}
+      {section === 'show' && !HIDDEN.fashionShow && <FashionShow />}
       {section === 'friends' && (
         <>
       <Glow id="level"><AccountLevelCard /></Glow>

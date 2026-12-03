@@ -59,9 +59,9 @@ export default function Tutorial() {
             tips: ['Add friends from the Social tab to send gifts and trade pets', 'Hunt for rare skins, shinies and perfect grades'],
           },
           {
-            art: 'lock', tint: '#E9E3FF', title: 'More opens as you level up',
-            body: 'One new thing at a time, so it never gets overwhelming.',
-            tips: ['Level 2: shops and trips', 'Level 3: battles and starting a group', 'Level 5: the Sky Tower and starting a guild', 'Level 7: the Nursery'],
+            art: 'lock', tint: '#E9E3FF', title: 'Everything is open',
+            body: 'Battle wild sprites, climb the Sky Tower, send pets on trips and raise babies in the Nursery.',
+            tips: ['Battles live on the Social tab', 'Pets can use the Nursery once they reach level 6'],
           },
         ]),
     {

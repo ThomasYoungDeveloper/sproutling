@@ -1,3 +1,4 @@
+import { HIDDEN } from '../game/features';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -112,7 +113,7 @@ export function ChatList() {
   const [tab, setTab] = useState<ChatTab>('chats');
   const spot = useSpotlight();
   useEffect(() => {
-    if (spot?.id === 'groups' || spot?.id === 'plaza') {
+    if (spot?.id === 'groups' || (spot?.id === 'plaza' && !HIDDEN.plaza)) {
       setTab(spot.id);
       markSeenNew(spot.id);
     }
@@ -153,7 +154,7 @@ export function ChatList() {
     <View style={{ gap: space.md }}>
       <ChatSegs tab={tab} onTab={(t) => { setTab(t); markSeenNew(t); }} counts={{ chats: chatUnread, groups: groupUnread, plaza: 0 }} />
       {tab === 'groups' ? <YourGroups unread={Object.fromEntries(groupRooms.map((r) => [r.room.slice(6), r.unread || 0]))} /> : null}
-      {tab === 'plaza' ? <PlazaRows /> : null}
+      {tab === 'plaza' && !HIDDEN.plaza ? <PlazaRows /> : null}
       {tab === 'chats' ? (
       <View style={styles.card}>
         {shown.length === 0 ? <Text style={font.small}>No chats yet. Open a friend and tap Chat, or join a guild to chat with your guild.</Text> : null}
@@ -193,7 +194,7 @@ function ChatSegs({ tab, onTab, counts }: { tab: ChatTab; onTab: (t: ChatTab) =>
   const items: { id: ChatTab; label: string; dot: boolean }[] = [
     { id: 'chats', label: 'Chats', dot: false },
     { id: 'groups', label: 'Groups', dot: newGroups },
-    { id: 'plaza', label: 'Plaza', dot: newPlaza },
+    ...(HIDDEN.plaza ? [] : [{ id: 'plaza' as ChatTab, label: 'Plaza', dot: newPlaza }]),
   ];
   return (
     <View style={styles.csegs} accessibilityRole="tablist">

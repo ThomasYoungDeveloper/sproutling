@@ -94,7 +94,7 @@ export function levelProgress(xp: number): { level: number; into: number; need: 
 }
 
 /** Pets grow into a teen at level 4 and an adult at level 7. */
-export const STAGE_LEVEL: Record<Stage, number> = { baby: 1, teen: 4, adult: 7 };
+export const STAGE_LEVEL: Record<Stage, number> = { baby: 1, teen: 3, adult: 6 };
 export const STAGE_XP: Record<Stage, number> = { baby: 0, teen: xpForLevel(STAGE_LEVEL.teen), adult: xpForLevel(STAGE_LEVEL.adult) };
 
 export function stageFor(xp: number): Stage {

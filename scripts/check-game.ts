@@ -16,7 +16,7 @@ import * as Ach from '../src/game/achievements';
 import * as Sk from '../src/game/skins';
 import * as Br from '../src/game/breeding';
 import * as St from '../src/game/stats';
-import { levelFor, levelProgress, stageFor, scoreDay } from '../src/game/scoring';
+import { levelFor, levelProgress, stageFor, scoreDay, STAGE_XP, STAGE_LEVEL } from '../src/game/scoring';
 import * as AC from '../src/game/account';
 import * as BadgeMod from '../src/game/badges';
 import type { ChestKind, Egg, GameState } from '../src/game/types';
@@ -96,7 +96,7 @@ const l7 = A.claimLogin(A.nextDay(L))!; ok(l7.day === 7 && l7.state.chests.some(
 const l8 = A.claimLogin(A.nextDay(A.nextDay(l7.state)))!; ok(l8.day === 1, 'calendar loops, and a missed day doesn’t punish you');
 // Levels
 ok(levelFor(0) === 1 && levelFor(49) === 1 && levelFor(50) === 2 && levelFor(300) === 4 && levelFor(1050) === 7, 'level thresholds');
-ok(stageFor(299) === 'baby' && stageFor(300) === 'teen' && stageFor(1050) === 'adult', 'teen at Lv4, adult at Lv7');
+ok(stageFor(STAGE_XP.teen - 1) === 'baby' && stageFor(STAGE_XP.teen) === 'teen' && stageFor(STAGE_XP.adult) === 'adult' && STAGE_LEVEL.teen === 3 && STAGE_LEVEL.adult === 6, 'teen at Lv3, adult at Lv6');
 const lp = levelProgress(200); ok(lp.level === 3 && lp.into === 50 && lp.need === 150, 'level progress bar math');
 // Care
 let K = { ...t, days: {}, items: { 'Moon Mochi': 2 } } as GameState;
@@ -840,16 +840,10 @@ console.log('\nEgg basket');
   ok(In.adjustGoal(In.adjustGoal({ ...base, days: weekOf(7000) }, monday, key), monday, key).goals!.steps === 6300, 'the goal changes only once a week');
   // Unlocks: new players open things one at a time; older saves keep everything.
   const fresh = h.state;
-  ok(!Un.unlocked(fresh, 'trips') && !Un.unlocked(fresh, 'battles') && Un.nextUnlock(fresh)?.id === 'shop', 'a new player starts with the core game; shops open next');
+  ok(Un.unlocked(fresh, 'trips') && Un.unlocked(fresh, 'battles') && Un.unlocked(fresh, 'breeding') && !Un.newUnlock(fresh), 'everything is open from the start');
   const lv3 = { ...fresh, account: { floor: 2, rewarded: 1 } }; // account level 2
-  ok(Un.unlocked(lv3, 'shop') && Un.unlocked(lv3, 'trips') && !Un.unlocked(lv3, 'battles') && Un.newUnlock(lv3)?.id === 'shop', 'level 2 opens shops and trips, one card at a time');
-  ok(Un.newUnlock(Un.markSeen(lv3, 'shop'))?.id === 'trips', 'after the shop card comes the trips card');
   ok(!Un.levelMoment(fresh) && !Un.levelMoment(Un.markLevelShown(fresh)), 'no level-up pop-up until something new is reached');
-  const lm = Un.levelMoment({ ...Un.markLevelShown(fresh, 1), account: lv3.account });
-  ok(lm?.level === 2 && lm.unlocks.map((f) => f.id).join() === 'shop,trips', 'jumping to level 2 shows one pop-up with both missed unlocks');
-  const lv7 = { ...Un.markLevelShown(fresh, 5), onboard: { ...Un.markLevelShown(fresh, 5).onboard, seen: ['shop', 'trips', 'battles', 'group', 'guild', 'tower'] }, account: { floor: 6, rewarded: 1 } };
-  const m7 = Un.levelMoment(lv7);
-  ok(m7?.level === 6 && !m7.unlocks.length && m7.next?.id === 'breeding', 'a plain level-up shows what is coming next');
+  const lv7 = { ...Un.markLevelShown(fresh, 5), account: { floor: 6, rewarded: 1 } };
   ok(!Un.levelMoment(Un.markLevelShown(lv7, 7)), 'each level only pops up once');
   const old = A.cleanSave({ ...newGame(), pets: [{ id: 'x', speciesId: 'p01', nickname: 'Old', xp: 0, shiny: false, hatchedOn: '' } as any], activePetId: 'x' });
   ok(!!old.onboard?.legacy && Un.unlocked(old, 'breeding') && !Un.newUnlock(old) && In.needsIntro(old), 'older saves keep everything open and only get the quick setup');

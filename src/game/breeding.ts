@@ -1,3 +1,4 @@
+import { STAGE_LEVEL } from './scoring';
 import { ivsOf, LUCKY_CHANCE } from './stats';
 import type { Egg, GameState, OwnedPet, Rarity } from './types';
 import { SPECIES, SPECIES_BY_ID } from './species';
@@ -11,9 +12,9 @@ import * as A from './actions';
  * The egg still has to be walked to hatch, and nursery eggs are much more likely to hatch with a skin.
  */
 
-export const ADULT_LEVEL = 7;
+export const ADULT_LEVEL = STAGE_LEVEL.adult;
 export const BREED_COST = 300;
-export const REST_HOURS = 24;
+export const REST_HOURS = 12;
 /** Bred eggs nest in the nursery this long before they're ready (steps make it shorter). */
 export const NEST_HOURS: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 4, epic: 8, legendary: 12 };
 /** The egg nesting in the nursery right now, if any. */

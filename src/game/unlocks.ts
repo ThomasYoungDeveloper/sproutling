@@ -44,7 +44,8 @@ export const topLevel = (s: GameState) => accountLevel(s);
 /** Account XP still needed to reach a level. */
 export const xpToLevel = (s: GameState, level: number) => Math.max(0, accountXpFor(level) - accountXp(s));
 
-export const allOpen = (s: GameState) => !s.onboard || !!s.onboard.legacy;
+/** Everything is open from the start now that the game has fewer features (the unlock plan is kept in case it comes back). */
+export const allOpen = (_s: GameState) => true;
 
 export function unlocked(s: GameState, f: Feature): boolean {
   return allOpen(s) || topLevel(s) >= FEATURE_BY_ID[f].level;
