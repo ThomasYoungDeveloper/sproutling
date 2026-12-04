@@ -108,6 +108,38 @@ function SkinBanner({ skin }: { skin: Skin }) {
   );
 }
 
+/** The grade counts up from 0%, picking up stars, color and its word as it climbs, then pops. */
+function GradeCount({ grade }: { grade: number }) {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setGo(true), 650);
+    return () => clearTimeout(t);
+  }, []);
+  const n = useCountUp(grade, 1100 + grade * 8, go);
+  const done = go && n >= grade;
+  const pop = React.useRef(new Animated.Value(1)).current;
+  const lastStars = React.useRef(0);
+  const starCount = gradeInfo(n).stars;
+  useEffect(() => {
+    if (starCount > lastStars.current) buzz('light');
+    lastStars.current = starCount;
+  }, [starCount]);
+  useEffect(() => {
+    if (!done) return;
+    buzz(grade >= 85 ? 'heavy' : 'medium');
+    Animated.sequence([Animated.timing(pop, { toValue: 1.18, duration: 140, useNativeDriver: true }), Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true })]).start();
+  }, [done]);
+  const info = gradeInfo(n);
+  const stars = gradeStars(n);
+  return (
+    <Animated.View style={[styles.skinTag, { borderColor: info.color, transform: [{ scale: pop }] }]} accessibilityLabel={`Grade ${grade}%, ${gradeInfo(grade).label}`}>
+      <Text style={[styles.skinText, { color: info.color, fontVariant: ['tabular-nums'] }]}>
+        {done && grade >= 100 ? 'PERFECT 100%!' : `${stars ? `${stars} ` : ''}Grade ${n}%${done ? ` · ${info.label}` : ''}`}
+      </Text>
+    </Animated.View>
+  );
+}
+
 /* ---------------- Egg: tap to climb, then it opens ---------------- */
 function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
@@ -134,11 +166,13 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
       {phase !== 'tap' && (
         <View style={styles.center}>
           {r.pet.shiny ? <ShinyFlash /> : null}
-          <Rays color={r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
           <Confetti amount={r.pet.skin ? 160 : big ? 110 : 50} width={width} height={height} />
-          <PopIn from={0.1}>
-            <PetSprite species={sp} stage="baby" size={220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
-          </PopIn>
+          <View style={styles.rayBox}>
+            <Rays color={r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
+            <PopIn from={0.1}>
+              <PetSprite species={sp} stage="baby" size={220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+            </PopIn>
+          </View>
           {r.pet.skin ? <SkinBanner skin={r.pet.skin} /> : null}
           <PopIn delay={250}>
             <View style={[styles.banner, { backgroundColor: info.color }]}>
@@ -161,11 +195,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
             </PopIn>
           ) : null}
           <PopIn delay={460}>
-            <View style={[styles.skinTag, { borderColor: gradeInfo(gradeOf(r.pet)).color }]}>
-              <Text style={[styles.skinText, { color: gradeInfo(gradeOf(r.pet)).color }]}>
-                {gradeOf(r.pet) >= 100 ? 'PERFECT 100%!' : `${gradeStars(gradeOf(r.pet)) ? `${gradeStars(gradeOf(r.pet))} ` : ''}Grade ${gradeOf(r.pet)}% · ${gradeInfo(gradeOf(r.pet)).label}`}
-              </Text>
-            </View>
+            <GradeCount grade={gradeOf(r.pet)} />
           </PopIn>
           <PopIn delay={520}>
             <Text style={styles.blurb}>{sp.blurb}</Text>
@@ -257,12 +287,14 @@ function TradeReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'trade' }>; on
         </View>
       ) : (
         <View style={styles.center}>
-          <Rays color={info.color} size={360} />
           <Confetti amount={70} width={width} height={height} />
           <Text style={styles.kicker}>Trade complete!</Text>
-          <PopIn from={0.1}>
-            <PetSprite species={got} stage="adult" size={210} shiny={r.got.shiny} skin={r.got.skin} mood="joy" />
-          </PopIn>
+          <View style={styles.rayBox}>
+            <Rays color={info.color} size={360} />
+            <PopIn from={0.1}>
+              <PetSprite species={got} stage="adult" size={210} shiny={r.got.shiny} skin={r.got.skin} mood="joy" />
+            </PopIn>
+          </View>
           {r.got.skin ? <SkinBanner skin={r.got.skin} /> : null}
           <PopIn delay={200}>
             <View style={[styles.banner, { backgroundColor: info.color }]}>
@@ -334,12 +366,14 @@ function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; on
       )}
       {phase !== 'tap' && (
         <View style={styles.center}>
-          <Rays color={big ? '#FFD84D' : eggInfo?.color ?? '#FFD25E'} size={360} />
           <Confetti amount={big ? 100 : 45} width={width} height={height} />
           {r.result.upgraded ? <PopIn><Text style={styles.rainbowFlash}>It turned into a Rainbow Chest!</Text></PopIn> : null}
-          <PopIn from={0.6}>
-            <BigChest kind={r.result.upgraded ? 'rainbow' : r.chest} open />
-          </PopIn>
+          <View style={styles.rayBox}>
+            <Rays color={big ? '#FFD84D' : eggInfo?.color ?? '#FFD25E'} size={360} />
+            <PopIn from={0.6}>
+              <BigChest kind={r.result.upgraded ? 'rainbow' : r.chest} open />
+            </PopIn>
+          </View>
           <View style={styles.lootRow}>
             <PopIn delay={150}>
               <View style={[styles.lootCard, doubled && { borderColor: '#FF8A4C' }]}>
@@ -435,12 +469,14 @@ function GrowReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'grow' }>; onCl
   return (
     <View style={styles.stage}>
       <View style={styles.center}>
-        <Rays color="#2FB58A" size={360} />
         <Confetti amount={70} width={width} height={height} />
         <Text style={styles.kicker}>Level up!</Text>
-        <PopIn from={0.4}>
-          <PetSprite species={sp} stage={r.stage} size={230} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
-        </PopIn>
+        <View style={styles.rayBox}>
+          <Rays color="#2FB58A" size={360} />
+          <PopIn from={0.4}>
+            <PetSprite species={sp} stage={r.stage} size={230} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+          </PopIn>
+        </View>
         <PopIn delay={300}>
           <Text style={styles.name}>{r.pet.nickname} grew into a {STAGE_LABEL[r.stage]}!</Text>
         </PopIn>
@@ -474,6 +510,8 @@ const styles = StyleSheet.create({
   luckyText: { color: '#5A3A00', fontWeight: '700', fontSize: 14 },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(22,28,46,0.97)', zIndex: 100, alignItems: 'center', justifyContent: 'center' },
   stage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 14 },
+  // Holds the art with its light rays centered on it (rays spill out past the box).
+  rayBox: { alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 420, width: '100%' },
   kicker: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', textAlign: 'center' },
   hint: { color: '#FFE9A8', fontSize: 18, fontWeight: '800' },
