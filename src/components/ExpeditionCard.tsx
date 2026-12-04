@@ -5,7 +5,7 @@ import { Glow } from './Spotlight';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
 import { FOOD_BY_ID } from '../game/food';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, ScrollView } from 'react-native';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -13,6 +13,7 @@ import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import PetPicker from './PetPicker';
 import PetSprite from './PetSprite';
+import Coin from './Coin';
 import EggSprite from './EggSprite';
 import { ItemIcon } from './Cosmetics';
 import { FitSheet, Button } from './ui';
@@ -66,13 +67,13 @@ const THEME: Record<string, { sky: [string, string]; ground: string; ink: string
 };
 
 /** The place as a picture behind the pet on the return screen (same look as the Home card). */
-function PlaceHeader({ placeId, children }: { placeId: string; children: React.ReactNode }) {
+function PlaceHeader({ placeId, children, height = 170, radius }: { placeId: string; children?: React.ReactNode; height?: number; radius?: number }) {
   const [w, setW] = useState(0);
   const t = THEME[placeId] ?? THEME.meadow;
   return (
-    <View onLayout={(e) => setW(Math.ceil(e.nativeEvent.layout.width))} style={[styles.placeHead, { backgroundColor: t.sky[1] }]}>
+    <View onLayout={(e) => setW(Math.ceil(e.nativeEvent.layout.width))} style={[styles.placeHead, { backgroundColor: t.sky[1], height }, radius !== undefined && { borderRadius: radius }]}>
       {w > 0 ? (
-        <Svg width={w} height={170} style={StyleSheet.absoluteFill}>
+        <Svg width={w} height={height} viewBox={`0 0 ${w} 170`} preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id={`home-${placeId}`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={t.sky[0]} />
@@ -84,7 +85,7 @@ function PlaceHeader({ placeId, children }: { placeId: string; children: React.R
           <Path d={`M0 170V128c${w * 0.1}-8 ${w * 0.2} 4 ${w * 0.3}-2s${w * 0.18}-14 ${w * 0.3}-8 ${w * 0.2} 12 ${w * 0.4} 6V170z`} fill={t.ground} />
         </Svg>
       ) : null}
-      <View style={{ alignItems: 'center', justifyContent: 'flex-end', height: 170, paddingBottom: 6 }}>{children}</View>
+      <View style={{ alignItems: 'center', justifyContent: 'flex-end', height, paddingBottom: 6 }}>{children}</View>
     </View>
   );
 }
@@ -417,62 +418,171 @@ export default function ExpeditionCard() {
   };
 
   if (prog && pet) {
-    const sp = SPECIES_BY_ID[pet.speciesId];
-    const might = [prog.place.chest ? `a ${prog.place.chest.kind} chest` : null, prog.place.egg ? 'an egg' : null, 'coins'].filter(Boolean).join(', ');
+    const ex = state.expedition!;
+    const fights = ex.fights ?? [];
+    const spots = fights.map((f, i) => f.at ?? (i + 1) / (fights.length + 1));
+    const passed = fights.filter((_, i) => spots[i] <= prog.pct + 1e-9);
+    const last = passed[passed.length - 1];
     if (prog.done) {
+      const won = fights.filter((f) => f.won).length;
+      const ko = !!ex.koAt;
       return (
         <PopIn>
-          <TripScene
-            placeId={prog.place.id}
-            speciesId={pet.speciesId}
-            xp={pet.xp}
-            hat={pet.look?.hat}
-            pct={1}
-            done
-            title={state.expedition?.koAt ? `${pet.nickname} came home early` : `${pet.nickname} is back!`}
-            pill={state.expedition?.koAt ? 'See what happened' : 'Open loot'}
-            foot={state.expedition?.koAt ? `Knocked out on the way to ${prog.place.name}. Tap to see.` : `Home from ${prog.place.name} with treasure. Tap to see!`}
-            onPress={collect}
-            label={`${pet.nickname} is back from ${prog.place.name}. See what they found`}
-          />
+          <View style={[styles.tripCard, styles.tripCardDone]}>
+            <Text style={styles.doneKicker}>{ko ? 'CAME HOME EARLY' : `BACK FROM ${prog.place.name.toUpperCase()}`}</Text>
+            <Text style={styles.tripTitle}>{ko ? `${pet.nickname} needs a rest` : `${pet.nickname} is home!`}</Text>
+            <TripScene
+              placeId={prog.place.id}
+              speciesId={pet.speciesId}
+              xp={pet.xp}
+              hat={pet.look?.hat}
+              pct={1}
+              done
+              title={prog.place.name}
+              pill={ko ? 'Knocked out' : 'Home'}
+              foot={ko ? 'It still brought back what it found first.' : 'It brought something back!'}
+              onPress={collect}
+              label={`${pet.nickname} is back from ${prog.place.name}. See what they found`}
+            />
+            <View style={styles.tripChips}>
+              <Text style={styles.tripChip}>{fights.length} stop{fights.length === 1 ? '' : 's'}</Text>
+              {fights.length ? <Text style={styles.tripChip}>{won} fight{won === 1 ? '' : 's'} won</Text> : null}
+              <Text style={styles.tripChip}>Something shiny</Text>
+            </View>
+            <GlowButton label="See what it found" onPress={collect} />
+          </View>
         </PopIn>
       );
     }
-    void sp;
     return (
-      <View style={{ gap: 8 }}>
-      <TripScene
-        placeId={prog.place.id}
-        speciesId={pet.speciesId}
-        xp={pet.xp}
-        hat={pet.look?.hat}
-        pct={prog.pct}
-        title={`${pet.nickname} is in ${prog.place.name}`}
-        pill={`Back in ${Ex.formatLeft(prog.msLeft)}`}
-        foot={`Might bring back: ${might}`}
-        onPress={() => open(<TripSheet onClose={close} />)}
-        label={`${pet.nickname} is at ${prog.place.name}, home in ${Ex.formatLeft(prog.msLeft)}`}
-      />
-      {prog.msLeft > 3600_000 ? <AdBonusButton title="Speed up: 1 hour off" onReward={speedUpTrip} /> : null}
+      <View style={styles.tripCard}>
+        <Pressable onPress={() => open(<TripSheet onClose={close} />)} style={styles.tripHead} accessibilityRole="button" accessibilityLabel="Trip details">
+          <Text style={styles.tripTitle} numberOfLines={1}>{pet.nickname} is exploring</Text>
+          <Text style={styles.tripMore}>Details ›</Text>
+        </Pressable>
+        <TripScene
+          placeId={prog.place.id}
+          speciesId={pet.speciesId}
+          xp={pet.xp}
+          hat={pet.look?.hat}
+          pct={prog.pct}
+          title={prog.place.name}
+          pill={`Home in ${Ex.formatLeft(prog.msLeft)}`}
+          foot={`Might bring back: ${[prog.place.chest ? `a ${prog.place.chest.kind} chest` : null, prog.place.egg ? 'an egg' : null, 'coins'].filter(Boolean).join(', ')}`}
+          onPress={() => open(<TripSheet onClose={close} />)}
+          label={`${pet.nickname} is at ${prog.place.name}, home in ${Ex.formatLeft(prog.msLeft)}`}
+        />
+        <View style={styles.stopsWrap}>
+          <View style={styles.stopsTrack} />
+          <View style={[styles.stopsFill, { width: `${Math.min(100, prog.pct * 100)}%` }]} />
+          {spots.map((at, i) => {
+            const reached = at <= prog.pct + 1e-9;
+            return <View key={i} style={[styles.stop, { left: `${at * 100}%` }, reached && (fights[i].won ? styles.stopWon : styles.stopLost)]} />;
+          })}
+          <View style={styles.stopEnd}><Text style={styles.stopEndText}>?</Text></View>
+        </View>
+        <Text style={styles.tripNews}>
+          {last ? (last.won ? `Won a fight against ${last.name}.` : `Lost a fight to ${last.name}.`) : fights.length ? `${fights.length} wild fight${fights.length === 1 ? '' : 's'} ahead.` : 'A calm trip so far.'}{' '}
+          {passed.length < fights.length ? 'Next stop coming up.' : 'Almost home.'}
+        </Text>
+        <Text style={styles.tripSub}>Walk {prog.stepsLeft.toLocaleString()} more steps to bring it home now.</Text>
+        {prog.msLeft > 3600_000 ? <AdBonusButton title="Speed up: 1 hour off" onReward={speedUpTrip} /> : null}
       </View>
     );
   }
 
+  const best = Math.max(1, ...state.pets.map((p) => levelFor(p.xp)));
   return (
     <Glow id="trips">
-    <Pressable onPress={() => open(<PlaceSheet onPick={pickPet} onClose={close} />)} style={({ pressed }) => [styles.row, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel="Send a pet on an expedition">
-      <Icon name="compass" size={26} color={colors.mintDark} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>Send a pet on an adventure</Text>
-        <Text style={styles.rowSub}>Coins, snacks and a story</Text>
+      <View style={styles.tripCard}>
+        <View style={styles.tripHead}>
+          <Text style={styles.tripTitle}>Trips</Text>
+          <Text style={styles.tripHint}>Your sprite explores while you're busy</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 2 }}>
+          {Ex.PLACES.map((pl) => {
+            const locked = best < pl.minLevel;
+            return (
+              <Pressable
+                key={pl.id}
+                onPress={() => (locked ? undefined : (buzz('light'), pickPet(pl)))}
+                style={({ pressed }) => [styles.placeCard, pressed && !locked && { transform: [{ scale: 0.97 }] }]}
+                accessibilityRole="button"
+                accessibilityLabel={locked ? `${pl.name}, opens at level ${pl.minLevel}` : `Send a sprite to ${pl.name}`}
+              >
+                <PlaceHeader placeId={pl.id} height={82} radius={0} />
+                <View style={{ padding: 8, gap: 1 }}>
+                  <Text style={styles.placeCardName} numberOfLines={1}>{pl.name}</Text>
+                  <Text style={styles.placeCardSub}>{pl.hours}h · or {pl.steps.toLocaleString()} steps</Text>
+                  <View style={styles.placeCardLoot}>
+                    <Coin size={16} />
+                    {pl.chest ? <ChestIcon kind={pl.chest.kind} size={20} /> : <Text style={styles.placeCardSub}>snacks</Text>}
+                    {pl.egg ? <EggSprite rarity="rare" size={18} /> : null}
+                    {pl.fights[1] > 0 && pl.fights[0] > 0 ? <Text style={styles.fightTag}>Wild fights</Text> : null}
+                  </View>
+                </View>
+                {locked ? (
+                  <View style={styles.placeLock}><Text style={styles.placeLockText}>Level {pl.minLevel}</Text></View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Button primary label="Pick a sprite to send" onPress={() => open(<PlaceSheet onPick={pickPet} onClose={close} />)} />
       </View>
-      <Text style={styles.chev}>›</Text>
-    </Pressable>
     </Glow>
   );
 }
 
+/** A gold button that gently pulses. */
+function GlowButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 800, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0, duration: 800, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, []);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      <Animated.View style={[styles.glowBtn, { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }] }]}>
+        <Text style={styles.glowBtnText}>{label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  tripCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 10 },
+  tripCardDone: { borderWidth: 2, borderColor: '#F5C451' },
+  tripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  tripTitle: { fontSize: 18, fontWeight: '900', color: colors.ink, flexShrink: 1 },
+  tripHint: { fontSize: 12, fontWeight: '700', color: colors.muted, flexShrink: 1, textAlign: 'right' },
+  tripMore: { fontSize: 13, fontWeight: '900', color: colors.mintDark },
+  doneKicker: { fontSize: 12, fontWeight: '900', letterSpacing: 0.8, color: '#B9770E', marginBottom: -8 },
+  tripChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tripChip: { backgroundColor: '#F6F9F8', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '800', color: colors.ink, overflow: 'hidden' },
+  glowBtn: { backgroundColor: '#FFC93C', borderRadius: 16, paddingVertical: 14, alignItems: 'center', shadowColor: '#E0A21A', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 4 } },
+  glowBtnText: { fontSize: 17, fontWeight: '900', color: '#4A2F00' },
+  stopsWrap: { height: 26, marginHorizontal: 8, marginRight: 22, justifyContent: 'center' },
+  stopsTrack: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: '#E9F0ED' },
+  stopsFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: colors.mint },
+  stop: { position: 'absolute', width: 18, height: 18, marginLeft: -9, borderRadius: 9, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#CFD8D4' },
+  stopWon: { backgroundColor: colors.mint, borderColor: colors.mint },
+  stopLost: { backgroundColor: '#E5484D', borderColor: '#E5484D' },
+  stopEnd: { position: 'absolute', right: -22, width: 30, height: 30, borderRadius: 9, backgroundColor: '#FFF3CC', borderWidth: 2, borderColor: '#F0A43A', alignItems: 'center', justifyContent: 'center' },
+  stopEndText: { fontSize: 14, fontWeight: '900', color: '#B9770E' },
+  tripNews: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  tripSub: { fontSize: 12, fontWeight: '700', color: colors.muted, marginTop: -6 },
+  placeCard: { width: 150, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  placeCardName: { fontSize: 14, fontWeight: '900', color: colors.ink },
+  placeCardSub: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  placeCardLoot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  fightTag: { fontSize: 10, fontWeight: '900', color: '#C0392B', backgroundColor: '#FDECEC', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' },
+  placeLock: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,28,40,0.55)', alignItems: 'center', justifyContent: 'center' },
+  placeLockText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   tripPotion: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 8, borderWidth: 1.5, borderColor: colors.line },
   tripPotionName: { fontSize: 13, fontWeight: '600', color: colors.ink },
   tripPotionSub: { fontSize: 12, fontWeight: '600', color: colors.muted },
