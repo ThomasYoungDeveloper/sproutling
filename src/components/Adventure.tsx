@@ -14,6 +14,7 @@ import { Button } from './ui';
 import { buzz, PopIn } from './fx';
 import { LogSheet } from './TodayCard';
 import { useWild } from './WildCard';
+import { HIDDEN } from '../game/features';
 import { colors, font } from '../theme';
 import * as A from '../game/actions';
 import { dailyQuests, stageFor } from '../game/scoring';
@@ -122,6 +123,7 @@ export function MomentRow({ m, showSteps, onBefore }: { m: Moment; showSteps?: b
 
 /** Wild sprites from earlier days still in your yard, shown as moments too. */
 function olderWild(state: ReturnType<typeof useGame>['state'], today: Moment[]): Moment[] {
+  if (HIDDEN.catching) return [];
   const ids = new Set(today.filter((m) => m.kind === 'wild').map((m) => (m as Extract<Moment, { kind: 'wild' }>).wildId));
   return (state.wildPending ?? []).filter((w) => !ids.has(w.id)).map((w) => ({ kind: 'wild', at: w.at, wildId: w.id, speciesId: w.speciesId, rarity: w.rarity }) as Moment);
 }
@@ -219,7 +221,7 @@ export function AdventureCard() {
       {all.length ? (
         all.slice(0, 2).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)
       ) : (
-        <Text style={[font.small, { marginTop: 10 }]}>Every 1,000 steps, {A.activePet(state)?.nickname ?? 'your sprite'} might find a chest, a snack, coins or a wild sprite.</Text>
+        <Text style={[font.small, { marginTop: 10 }]}>Every 1,000 steps, {A.activePet(state)?.nickname ?? 'your sprite'} might find a chest, an egg, a snack or coins{HIDDEN.catching ? '' : ', or a wild sprite'}.</Text>
       )}
     </View>
   );

@@ -31,6 +31,7 @@ import { dailyQuests } from '../src/game/scoring';
 import { HIDDEN } from '../src/game/features';
 // Most checks below were written for the full habit set; steps-only mode is checked at the end.
 HIDDEN.healthHabits = false;
+HIDDEN.catching = false; // legacy catching checks still run; the game ships with catching hidden
 const F_count = (s: any, id: string) => s.foods?.[id] ?? 0;
 
 let fails = 0;
@@ -1213,5 +1214,19 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(Adv.momentText(log[0], 'Miso') === Adv.momentText(log[0], 'Miso'), 'story lines stay the same');
   const r2 = WF.rollWalkFinds(A.updateToday(r.state, (d) => ({ ...d, steps: 6400 })), true, () => () => 0.01);
   ok(Adv.momentsToday(r2.state).length === log.length + r2.finds.length, 'new finds add to the log');
+}
+// Catching hidden: no wild sprites turn up on walks.
+{
+  const W: any = require('../src/game/walkFinds');
+  const g0 = { ...t, wildPending: [], walkFinds: undefined, days: {} } as GameState;
+  const count = () => {
+    let n = 0;
+    for (let d = 0; d < 60; d++) n += W.rollWalkFinds(A.addSteps({ ...g0, pets: [{ ...g0.pets[0], id: 'h' + d }] }, 10000), true).state.wildPending?.length ?? 0;
+    return n;
+  };
+  HIDDEN.catching = true;
+  ok(count() === 0, 'catching hidden: no wild sprites on walks');
+  HIDDEN.catching = false;
+  ok(count() > 0, 'with catching on, the same walks do find wild sprites');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

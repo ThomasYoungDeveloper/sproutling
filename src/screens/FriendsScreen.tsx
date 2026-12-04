@@ -181,7 +181,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
       {section === 'team' && <GuildChatRow />}
       {section === 'team' && <Glow id="guild"><TeamCard initialJoin={initialGuild} onUsedInitialJoin={onUsedInitialGuild} /></Glow>}
       {section === 'battle' && !battlesOpen && <LockedCard feature="battles" />}
-      {section === 'battle' && battlesOpen && <Glow id="battles"><WildCard /></Glow>}
+      {section === 'battle' && battlesOpen && !HIDDEN.catching && <Glow id="battles"><WildCard /></Glow>}
       {section === 'battle' && battlesOpen && (
         <>
           <View style={styles.playHead}>

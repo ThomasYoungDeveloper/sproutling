@@ -1,4 +1,5 @@
 import type { ChestKind, GameState, Rarity } from './types';
+import { HIDDEN } from './features';
 import * as A from './actions';
 import { SPECIES_BY_ID } from './species';
 import { FOOD_BY_ID } from './food';
@@ -26,7 +27,7 @@ export const toMoment = (f: WalkFind): Moment =>
 export function momentsToday(s: GameState): Moment[] {
   const w = s.walkFinds;
   if (!w || w.day !== A.todayKey(s)) return [];
-  return [...(w.log ?? [])].sort((a, b) => b.at - a.at);
+  return [...(w.log ?? [])].filter((m) => !(HIDDEN.catching && m.kind === 'wild')).sort((a, b) => b.at - a.at);
 }
 
 /** The step counts where the next finds can happen (every 1,000), for "Coming up". */
