@@ -1,4 +1,5 @@
 import * as U from '../game/unlocks';
+import SkinLabel from './SkinLabel';
 import { PersonalitySheet } from './BuffInfo';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -89,9 +90,10 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
             </Pressable>
             <View style={{ flex: 1, gap: 5 }}>
               <Text style={font.title} numberOfLines={1}>{pet.nickname}</Text>
-              <Text style={styles.sub}>Level {lv}{pet.nickname !== sp.name ? ` ${sp.name}` : ''}{pet.skin ? ` · ${SKIN_INFO[pet.skin].label}` : ''}{pet.shiny ? ' · Shiny' : ''}</Text>
+              <Text style={styles.sub}>Level {lv}{pet.nickname !== sp.name ? ` ${sp.name}` : ''}{pet.shiny ? ' · Shiny' : ''}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 <RarityBadge rarity={sp.rarity} />
+                {pet.skin ? <SkinLabel skin={pet.skin} /> : null}
                 <Pressable onPress={() => setInfo('types')} style={[styles.chip, styles.elChip, { backgroundColor: ELEMENT_COLOR[sp.element] }]} accessibilityRole="button" accessibilityLabel={`${ELEMENT_LABEL[sp.element]} type. Open the type chart`}><ElementBadge element={sp.element} size={18} /><Text style={styles.chipText}>{ELEMENT_LABEL[sp.element]}</Text></Pressable>
                 <Pressable onPress={() => setInfo('personality')} style={[styles.chip, styles.natureChip]} accessibilityRole="button" accessibilityLabel={`Nature: ${pers.label}. Tap for more`}>
                   <Text style={[styles.chipText, { color: '#6E56CF' }]}>{pers.label}{nb ? ` +${nb.amount} ${St.STAT_INFO[nb.stat].short}` : ''}</Text>

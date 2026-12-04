@@ -1,4 +1,5 @@
 import { AdCard } from '../components/Ads';
+import SkinLabel from '../components/SkinLabel';
 import * as U from '../game/unlocks';
 import { LockedCard } from '../components/Unlocks';
 import { Glow } from '../components/Spotlight';
@@ -112,7 +113,7 @@ export default function DexScreen() {
               <Pressable key={p.id} onPress={() => overlay.open(<PetSheet petId={p.id} onClose={overlay.close} />)} style={[styles.tile, { backgroundColor: ELEMENT_TINT[sp.element], borderColor: 'transparent' }, active && styles.active]} accessibilityLabel={`Open ${p.nickname}`}>
                 <PetSprite species={sp} stage={stageFor(p.xp)} size={86} shiny={p.shiny} skin={p.skin} hat={p.look?.hat} aura={p.look?.aura} />
                 <View style={styles.lv}><Text style={styles.lvText}>Lv {levelFor(p.xp)}</Text></View>
-                {p.skin ? <Text style={[styles.skinBadge, { color: SKIN_INFO[p.skin].color }]}>{SKIN_INFO[p.skin].label}</Text> : null}
+                {p.skin ? <View style={styles.skinBadge} pointerEvents="none"><SkinLabel skin={p.skin} /></View> : null}
                 {pointsLeft(p) > 0 ? <View style={styles.pts}><Text style={styles.ptsText}>+{pointsLeft(p)}</Text></View> : null}
                 <Text style={styles.name} numberOfLines={1}>{p.nickname}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, alignItems: 'center' }}>
@@ -231,7 +232,7 @@ const styles = StyleSheet.create({
   lv: { position: 'absolute', top: 6, left: 6, backgroundColor: colors.ink, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
   pts: { position: 'absolute', bottom: 58, right: 8, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   ptsText: { fontWeight: '600', fontSize: 12, color: '#5A3E00' },
-  skinBadge: { position: 'absolute', top: 4, right: 6, fontSize: 9, fontWeight: '600', backgroundColor: '#FFFFFFDD', borderRadius: 6, paddingHorizontal: 4, overflow: 'hidden' },
+  skinBadge: { position: 'absolute', top: 6, right: 6 },
   lvText: { color: '#fff', fontWeight: '600', fontSize: 12 },
   skinRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   skinLegend: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -20,8 +20,9 @@ import { stageFor } from '../game/scoring';
 import { supabase } from '../lib/supabase';
 import { appBuild } from '../lib/appBuild';
 import { SKIN_INFO } from '../game/skins';
+import { SkinWord } from './SkinLabel';
 import type { Skin } from '../game/types';
-import { momentText, REACTIONS, useRoomReactions, type Reaction } from '../lib/moments';
+import { momentText, momentParts, REACTIONS, useRoomReactions, type Reaction } from '../lib/moments';
 import RankTag from './RankTag';
 import GuildTag from './GuildTag';
 import { usePlaza } from '../lib/plaza';
@@ -303,7 +304,10 @@ function ChatRoomScreen({ room, title, otherId, onClose }: { room: string; title
                 {sp ? <View style={styles.momentArt}><PetSprite species={sp} stage="baby" size={84} skin={m.sticker.skin as any} shiny={m.sticker.shiny} mood="joy" /></View> : null}
                 <View style={{ flex: 1, gap: 5 }}>
                   <Text style={styles.momentText}>
-                    <Text style={{ fontWeight: '800' }}>{who}</Text> {momentText(m.sticker.type, m.sticker.speciesId, m.sticker.skin, m.sticker.shiny)}
+                    <Text style={{ fontWeight: '800' }}>{who}</Text> {(() => {
+                      const mp = momentParts(m.sticker.type, m.sticker.speciesId, m.sticker.skin, m.sticker.shiny);
+                      return <>{mp.before}{mp.skin ? <SkinWord skin={mp.skin} /> : null}{mp.after}</>;
+                    })()}
                     {rare ? <Text style={{ color: '#C77D00' }}> ✦</Text> : null}
                   </Text>
                   <Pills list={byMsg[m.id]} onToggle={(e) => toggle(m.id, e)} quick={m.sticker.type === 'catch' ? ['🎉', '👏'] : ['🎉', '❤️']} />

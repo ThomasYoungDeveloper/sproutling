@@ -29,6 +29,7 @@ import { useGame } from '../state/GameContext';
 import { canCombine, combinePets, combinePreview } from '../game/powerups';
 import { STATS } from '../game/stats';
 import { releaseCoinFly } from './CoinFly';
+import SkinLabel from './SkinLabel';
 import { Confetti, Flash, PopIn, Rays, buzz, useCountUp, useIdleWobble, useShake } from './fx';
 import CrystalIcon from './CrystalIcon';
 import ChestIcon from './ChestIcon';
@@ -190,6 +191,11 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
           <PopIn delay={400}>
             <Text style={styles.name}>{sp.name}</Text>
           </PopIn>
+          {r.pet.skin ? (
+            <PopIn delay={430}>
+              <View style={{ alignItems: 'center', marginBottom: 4 }}><SkinLabel skin={r.pet.skin} size="lg" /></View>
+            </PopIn>
+          ) : null}
           {r.pet.shiny ? (
             <PopIn delay={430}>
               <Text style={styles.shinyTag}>✦ SHINY ✦  1 in 100. Its colors are one of a kind.</Text>
@@ -305,6 +311,11 @@ function TradeReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'trade' }>; on
           <PopIn delay={350}>
             <Text style={styles.name}>{r.got.nickname}{r.got.shiny ? ' ✦ Shiny!' : ''}</Text>
           </PopIn>
+          {r.got.skin ? (
+            <PopIn delay={400}>
+              <View style={{ alignItems: 'center', marginBottom: 4 }}><SkinLabel skin={r.got.skin} size="lg" /></View>
+            </PopIn>
+          ) : null}
           <PopIn delay={450}>
             <Text style={styles.blurb}>Say hi to your new {got.name} from {r.friend}!</Text>
           </PopIn>

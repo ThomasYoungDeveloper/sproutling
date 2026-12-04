@@ -19,6 +19,15 @@ export function postMoment(type: 'hatch' | 'catch', pet: OwnedPet): void {
     );
 }
 
+/** A moment's words split around the skin name, so chat can color the skin word. */
+export function momentParts(type: string | undefined, speciesId: string, skin?: string, shiny?: boolean): { before: string; skin?: Skin; after: string } {
+  const name = SPECIES_BY_ID[speciesId]?.name ?? 'a sprite';
+  const sk = !shiny && skin && SKIN_INFO[skin as Skin] ? (skin as Skin) : undefined;
+  if (!sk) return { before: momentText(type, speciesId, skin, shiny), after: '' };
+  const article = /^[aeiou]/i.test(SKIN_INFO[sk].label) ? 'an' : 'a';
+  return type === 'catch' ? { before: 'caught a wild ', skin: sk, after: ` ${name}!` } : { before: `hatched ${article} `, skin: sk, after: ` ${name}!` };
+}
+
 /** Words for a moment card, e.g. "hatched an Omu!". */
 export function momentText(type: string | undefined, speciesId: string, skin?: string, shiny?: boolean): string {
   const name = SPECIES_BY_ID[speciesId]?.name ?? 'a sprite';
