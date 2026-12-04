@@ -18,6 +18,7 @@ import { FIND_EVERY, MAX_FINDS_PER_DAY, walkFindsToday } from '../game/walkFinds
 import * as A from '../game/actions';
 import type { ChestKind } from '../game/types';
 import ChestIcon from '../components/ChestIcon';
+import { holdCoinFly } from '../components/CoinFly';
 
 const CHEST_COLORS: Record<ChestKind, [string, string]> = {
   bronze: ['#C98A54', '#A86B3A'],
@@ -99,6 +100,7 @@ export default function ChestsScreen() {
     const c = state.chests.find((x) => x.id === id);
     const r = A.openChestById(state, id);
     if (!c || !r) return;
+    holdCoinFly();
     apply(() => r.state);
     reveal({ kind: 'chest', chest: c.kind, result: r.result });
   };
@@ -106,13 +108,16 @@ export default function ChestsScreen() {
   const openAll = () => {
     // Open the best chests last so the biggest reveal is the finale.
     let s = state;
+    let opened = 0;
     const order = [...state.chests].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
     for (const c of order) {
       const r = A.openChestById(s, c.id);
       if (!r) continue;
       s = r.state;
+      opened += 1;
       reveal({ kind: 'chest', chest: c.kind, result: r.result });
     }
+    holdCoinFly(opened);
     apply(() => s);
   };
 

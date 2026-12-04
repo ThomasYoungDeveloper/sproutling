@@ -28,6 +28,7 @@ import EggClimb from './EggClimb';
 import { useGame } from '../state/GameContext';
 import { canCombine, combinePets, combinePreview } from '../game/powerups';
 import { STATS } from '../game/stats';
+import { releaseCoinFly } from './CoinFly';
 import { Confetti, Flash, PopIn, Rays, buzz, useCountUp, useIdleWobble, useShake } from './fx';
 import CrystalIcon from './CrystalIcon';
 import ChestIcon from './ChestIcon';
@@ -339,6 +340,8 @@ function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; on
   const coins = useCountUp(r.result.coins * (doubled ? 2 : 1), doubled ? 1400 : 900, phase === 'loot');
   const eggInfo = r.result.eggRarity ? RARITY_INFO[r.result.eggRarity] : null;
   const big = r.result.eggRarity ? BIG.includes(r.result.eggRarity) : false;
+  // The chest's coins are held back until you collect, then fly from the Collect button into your total.
+  useEffect(() => () => releaseCoinFly(), []);
 
   const tap = () => {
     if (phase !== 'tap') return;

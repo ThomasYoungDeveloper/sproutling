@@ -25,6 +25,21 @@ export function noteTouch(x: number, y: number) {
   lastTouch.at = Date.now();
 }
 
+/**
+ * Holding the coin flight: while a chest is still closed, its coins are already in your total but shouldn't
+ * fly yet. Each hold is released once (when its chest reveal closes); the coins fly when the last one lets go.
+ */
+let holds = 0;
+const holdListeners = new Set<() => void>();
+export function holdCoinFly(n = 1) {
+  holds += n;
+  holdListeners.forEach((f) => f());
+}
+export function releaseCoinFly() {
+  holds = Math.max(0, holds - 1);
+  holdListeners.forEach((f) => f());
+}
+
 type Rect = { x: number; y: number; w: number; h: number };
 /** `rect`: where the coin count sits. A copy of it is drawn there during the flight, on top of everything, so the coins always land in a total you can see. */
 type Flight = { id: number; from: { x: number; y: number }; to: { x: number; y: number }; rect: Rect; n: number; base: number; total: number };
@@ -44,8 +59,20 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
     return () => void targets.delete(t);
   }, [targets]);
 
+  const [holdTick, setHoldTick] = useState(0);
+  useEffect(() => {
+    const f = () => setHoldTick((t) => t + 1);
+    holdListeners.add(f);
+    return () => void holdListeners.delete(f);
+  }, []);
+
   useEffect(() => {
     const before = prev.current;
+    if (holds > 0) {
+      // Keep showing the old total until the chest is opened.
+      if (before !== null && coins > before) setShown(before);
+      return;
+    }
     prev.current = coins;
     if (before === null || coins <= before || Date.now() - lastTouch.at > 4000) {
       if (!flight) setShown(null);
@@ -75,7 +102,7 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
       if (t.current?.measureInWindow) t.current.measureInWindow(done);
       else done();
     });
-  }, [coins]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [coins, holdTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const land = (i: number, f: Flight) => {
     setShown(i + 1 >= f.n ? f.base + f.total : f.base + Math.round((f.total * (i + 1)) / f.n));
