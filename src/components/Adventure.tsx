@@ -134,7 +134,12 @@ export function StepsCard({ onEggs }: { onEggs: () => void }) {
   const d = A.today(state);
   const quests = dailyQuests(d);
   const done = quests.filter((q) => q.done).length;
-  const egg = state.eggs.find((e) => e.incubating);
+  // Show the egg closest to hatching: ready ones first, then fewest steps left.
+  const warming = state.eggs.filter((e) => e.incubating);
+  const left = (e: (typeof warming)[number]) => (A.isReady(e) ? -1 : Math.max(0, eggSteps(e) - e.stepsWalked));
+  const egg = warming.length ? warming.reduce((a, b) => (left(b) < left(a) ? b : a)) : undefined;
+  const readyCount = warming.filter((e) => A.isReady(e)).length;
+  const others = warming.length - 1;
   const need = egg ? eggSteps(egg) : 0;
   const ready = egg ? A.isReady(egg) : false;
   const frac = egg ? Math.min(1, egg.stepsWalked / need) : 0;
@@ -154,11 +159,11 @@ export function StepsCard({ onEggs }: { onEggs: () => void }) {
       <Pressable onPress={() => { buzz('light'); onEggs(); }} style={({ pressed }) => [styles.egg, ready && styles.eggReady, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button">
         {egg ? <EggSprite id={egg.id} rarity={egg.rarity} size={48} /> : <View style={styles.noEgg}><Icon name="egg" size={24} color={colors.muted} /></View>}
         <View style={{ flex: 1 }}>
-          <Text style={styles.eggTitle}>{egg ? (ready ? 'Ready to hatch!' : `${RARITY_INFO[egg.rarity].label} egg`) : 'No egg warming'}</Text>
+          <Text style={styles.eggTitle}>{egg ? (ready ? (readyCount > 1 ? `${readyCount} eggs ready!` : 'Ready to hatch!') : `${RARITY_INFO[egg.rarity].label} egg`) : 'No egg warming'}</Text>
           {egg && !ready ? (
             <>
               <View style={styles.bar}><View style={[styles.barFill, { width: `${frac * 100}%` }]} /></View>
-              <Text style={styles.eggSub}>Hatches in {Math.max(0, need - egg.stepsWalked).toLocaleString()} steps</Text>
+              <Text style={styles.eggSub}>Hatches in {Math.max(0, need - egg.stepsWalked).toLocaleString()} steps{others > 0 ? ` · ${others} more warming` : ''}</Text>
             </>
           ) : (
             <Text style={styles.eggSub}>{egg ? 'Tap to hatch it' : 'Put an egg in your incubator'}</Text>
