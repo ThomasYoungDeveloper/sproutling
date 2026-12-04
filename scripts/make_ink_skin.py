@@ -1,4 +1,4 @@
-"""Ink skin (old black-and-white cartoon look): bold black, white and one grey, with a thick black outline.
+"""Ink skin (old black-and-white cartoon look): pure black and white, no grey, with a thick black outline.
 Usage: python3 scripts/make_ink_skin.py assets/pets public/skins/mono
 """
 import sys, numpy as np
@@ -59,11 +59,29 @@ def make(path, v, seed=1):
     res=np.clip(res,0,255)
     return Image.fromarray(np.dstack([res,newal*255]).astype(np.uint8),'RGBA')
 
+def make_bw(path, t=0.42):
+    """Two tones only. Light areas lean white so faces and bodies read like an old cartoon."""
+    a=np.asarray(Image.open(path).convert('RGBA'),dtype=np.float32)/255
+    rgb,al=a[...,:3],a[...,3]; h,w=al.shape
+    lum=0.299*rgb[...,0]+0.587*rgb[...,1]+0.114*rgb[...,2]
+    loc=blur(lum*al+0.5*(1-al),12)
+    l=np.clip((lum-loc)*1.6+0.55,0,1); l=0.55*l+0.45*lum
+    ink=hexc('#0b0b0b'); paper=hexc('#fdfdfb')
+    white=(l>t)&~((lum<0.25)&(al>0.5))
+    white=blur(white.astype(np.float32),0.8)>0.5  # clean up specks
+    res=np.where(white[...,None],paper,ink).astype(np.float32)
+    bin_=(al>0.5).astype(np.float32)
+    res[(bin_-ero(bin_,1))>0.5]=ink
+    r=max(2,w//80); out=dil(bin_,r); newal=np.maximum(al,out)
+    res[(out>0.5)&(al<0.5)]=ink
+    return Image.fromarray(np.dstack([res,newal*255]).astype(np.uint8),'RGBA')
+
+
 if __name__ == '__main__':
     import os
     src_dir, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
     for f in sorted(os.listdir(src_dir)):
         if f.endswith('.png'):
-            make(f'{src_dir}/{f}', 'A').quantize(colors=128, method=Image.Quantize.FASTOCTREE).save(f'{out_dir}/{f}', optimize=True)
+            make_bw(f'{src_dir}/{f}').quantize(colors=32, method=Image.Quantize.FASTOCTREE).save(f'{out_dir}/{f}', optimize=True)
     print('done')
