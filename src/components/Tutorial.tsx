@@ -48,7 +48,7 @@ export default function Tutorial() {
           },
           {
             art: 'swords', tint: '#E9E3FF', title: 'Battle and team up',
-            body: 'Battle friends from the Social tab. Your healthy habits power up your pet in battle.',
+            body: 'Battle wild sprites and friends from the Social tab. Your healthy habits power up your pet in battle.',
             tips: ['Climb the ranked season', 'Join a guild and beat the weekly raid boss together'],
           },
         ]
@@ -60,7 +60,7 @@ export default function Tutorial() {
           },
           {
             art: 'lock', tint: '#E9E3FF', title: 'Everything is open',
-            body: 'Battle friends, climb the Sky Tower, send pets on trips and raise babies in the Nursery.',
+            body: 'Battle wild sprites, climb the Sky Tower, send pets on trips and raise babies in the Nursery.',
             tips: ['Battles live on the Social tab', 'Pets can use the Nursery once they reach level 6'],
           },
         ]),

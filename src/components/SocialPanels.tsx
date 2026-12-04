@@ -1,4 +1,5 @@
 import { useResetIn } from '../lib/useResetIn';
+import { HIDDEN } from '../game/features';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -320,11 +321,15 @@ export function ArenaCard() {
   const left = B.battlesLeftToday(state);
   const resetIn = useResetIn();
   const list: { id: string; icon: IconName; color: string; label: string; hint: string }[] = [
-    { id: 'rested', icon: 'moon', color: '#6E56CF', label: 'Rested', hint: 'Sleep 7h' },
-    { id: 'hydrated', icon: 'drop', color: '#2E7FB8', label: 'Hydrated', hint: 'Water' },
+    ...(HIDDEN.healthHabits
+      ? []
+      : ([
+          { id: 'rested', icon: 'moon', color: '#6E56CF', label: 'Rested', hint: 'Sleep 7h' },
+          { id: 'hydrated', icon: 'drop', color: '#2E7FB8', label: 'Hydrated', hint: 'Water' },
+        ] as const)),
     { id: 'energized', icon: 'steps', color: colors.mintDark, label: 'Energized', hint: 'Steps' },
     { id: 'cared', icon: 'heart', color: '#D6456B', label: 'Cared for', hint: 'Pet care' },
-    ...(isVerified(healthProvider())
+    ...(!HIDDEN.healthHabits && isVerified(healthProvider())
       ? ([
           { id: 'trained', icon: 'dumbbell', color: '#B86E00', label: 'Trained', hint: '30 min exercise' },
           { id: 'calm', icon: 'calm', color: '#3D8FD6', label: 'Calm', hint: '5 mindful min' },

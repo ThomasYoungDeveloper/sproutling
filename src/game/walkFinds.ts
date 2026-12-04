@@ -1,5 +1,4 @@
 import { unlocked } from './unlocks';
-import { HIDDEN } from './features';
 import type { ChestKind, GameState, Rarity } from './types';
 import * as A from './actions';
 import { pickWeighted, seededRng, type Rng } from './random';
@@ -114,8 +113,7 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
       potions++;
     }
     // Wild pets only show up once battles are open (level 3 for new players).
-    // Catching is off for now (collecting is hatching only), so no wild sprites turn up.
-    if (!HIDDEN.catching && unlocked(next, 'battles') && wild < MAX_WILD_PER_DAY && (next.wildPending ?? []).length < MAX_WILD_PER_DAY && next.pets.length && xrng() * 100 < WILD_CHANCE) {
+    if (unlocked(next, 'battles') && wild < MAX_WILD_PER_DAY && (next.wildPending ?? []).length < MAX_WILD_PER_DAY && next.pets.length && xrng() * 100 < WILD_CHANCE) {
       const w = makeWild(next, xrng, k * FIND_EVERY);
       next = { ...next, wildPending: [...(next.wildPending ?? []), w] };
       finds.push({ kind: 'wild', wild: w, at: k * FIND_EVERY });

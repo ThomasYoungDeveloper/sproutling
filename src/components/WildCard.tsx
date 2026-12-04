@@ -18,6 +18,7 @@ import * as H from '../game/hp';
 import * as W from '../game/wild';
 import * as Ex from '../game/expedition';
 import { pendingWild, MAX_WILD_PER_DAY, type WildEncounter } from '../game/walkFinds';
+import { HIDDEN } from '../game/features';
 
 /** Opens a wild pet: battle it with real HP, or let it go. */
 export function useWild() {
@@ -32,14 +33,14 @@ export function useWild() {
         onClose={() => {
           close();
           // After a win the sprite is impressed: go straight back to befriending it.
-          if (wonIt) setTimeout(() => meet(w), 60);
+          if (wonIt && !HIDDEN.catching) setTimeout(() => meet(w), 60);
         }}
         special={{
           teamSize: 1,
           // Wild pets aren't at full strength (same as on trips).
           tweak: (b) => ({ ...b, theirs: b.theirs.map((f) => { const hp = Math.max(1, Math.round(f.maxHp * Ex.WILD_STRENGTH)); return { ...f, maxHp: hp, hp }; }) }),
           title: `Who will face ${opp.nickname}?`,
-          winText: `You beat ${opp.nickname}! It's impressed, so it's easier to befriend now.`,
+          winText: HIDDEN.catching ? `You beat ${opp.nickname}! It waved and headed home.` : `You beat ${opp.nickname}! It's impressed, so it's easier to befriend now.`,
           loseText: `${opp.nickname} ran off. Your pet's HP stays down until you use a potion.`,
           onEnd: (won, b, ids) => {
             wonIt = won;
@@ -69,6 +70,25 @@ export function useWild() {
     );
   };
   function meet(w: WildEncounter) {
+    if (HIDDEN.catching) {
+      // Catching is off for now: a wild sprite is a battle (or let it go).
+      open(
+        <WildSheet
+          w={w}
+          canFight={state.pets.some((p) => !H.isKnockedOut(p))}
+          onFight={() => {
+            close();
+            setTimeout(() => fight(w), 50);
+          }}
+          onLetGo={() => {
+            apply((s) => W.letGo(s, w.id));
+            close();
+          }}
+          onClose={close}
+        />,
+      );
+      return;
+    }
     open(
       <BefriendScreen
         encounterId={w.id}
@@ -105,7 +125,7 @@ export function WildSheet({ w, onFight, onLetGo, onClose, canFight }: { w: WildE
           <PopIn from={0.3}>{sp ? <PetSprite species={sp} stage="adult" size={160} /> : null}</PopIn>
         </View>
         <View style={[styles.rarity, { backgroundColor: r.color }]}><Text style={styles.rarityText}>{r.label.toUpperCase()} · Lv {w.level}</Text></View>
-        <Text style={styles.body}>Win for a surprise reward. It might even join your team.</Text>
+        <Text style={styles.body}>{HIDDEN.catching ? 'Win for coins and a snack. It heads home after the battle.' : 'Win for a surprise reward. It might even join your team.'}</Text>
         {canFight ? <Button primary label="Battle" onPress={() => { buzz('medium'); onFight(); }} style={{ alignSelf: 'stretch' }} /> : <Text style={styles.body}>All your pets are knocked out and resting. Their HP starts coming back within a few minutes.</Text>}
         <Button label="Let it go" onPress={onLetGo} style={{ alignSelf: 'stretch' }} />
         <Text style={styles.foot}>Wild pets wait until you open the app. Up to {MAX_WILD_PER_DAY} a day.</Text>
@@ -123,17 +143,17 @@ export default function WildCard() {
   if (!list.length) return null;
   return (
     <View style={styles.card}>
-      <Text style={styles.cardHead}>WILD PETS FROM YOUR WALK</Text>
+      <Text style={styles.cardHead}>WILD SPRITES FROM YOUR WALK</Text>
       {list.map((w) => {
         const sp = SPECIES_BY_ID[w.speciesId];
         return (
-          <Pressable key={w.id} onPress={() => meet(w)} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wild ${sp?.name}, level ${w.level}. Tap to meet it`}>
+          <Pressable key={w.id} onPress={() => meet(w)} style={styles.row} accessibilityRole="button" accessibilityLabel={`Wild ${sp?.name}, level ${w.level}. Tap to ${HIDDEN.catching ? 'battle' : 'meet'} it`}>
             {sp ? <PetSprite species={sp} stage="adult" size={46} /> : null}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowName}>Wild {sp?.name ?? 'pet'}</Text>
               <Text style={[styles.rowSub, { color: RARITY_INFO[w.rarity].color }]}>{RARITY_INFO[w.rarity].label} · Lv {w.level}</Text>
             </View>
-            <Text style={styles.go}>{w.bond?.impressed ? 'Befriend ›' : 'Meet ›'}</Text>
+            <Text style={styles.go}>{HIDDEN.catching ? 'Battle ›' : w.bond?.impressed ? 'Befriend ›' : 'Meet ›'}</Text>
           </Pressable>
         );
       })}

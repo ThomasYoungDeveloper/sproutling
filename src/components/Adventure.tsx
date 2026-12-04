@@ -102,7 +102,7 @@ export function MomentRow({ m, showSteps, onBefore }: { m: Moment; showSteps?: b
   const pet = A.activePet(state);
   const wild = wildFor(state, m);
   const gone = m.kind === 'wild' && !wild;
-  const action = m.kind === 'wild' ? (wild ? 'Befriend' : 'Gone home') : momentReward(m);
+  const action = m.kind === 'wild' ? (wild ? (HIDDEN.catching ? 'Battle' : 'Befriend') : 'Gone home') : momentReward(m);
   const color = m.kind === 'wild' ? (wild ? '#E5609A' : colors.muted) : colors.mintDark;
   const body = (
     <View style={styles.moment}>
@@ -115,7 +115,7 @@ export function MomentRow({ m, showSteps, onBefore }: { m: Moment; showSteps?: b
     </View>
   );
   return wild ? (
-    <Pressable onPress={() => { buzz('light'); onBefore?.(); meet(wild); }} accessibilityRole="button" accessibilityLabel={`Befriend wild ${SPECIES_BY_ID[wild.speciesId]?.name}`}>
+    <Pressable onPress={() => { buzz('light'); onBefore?.(); meet(wild); }} accessibilityRole="button" accessibilityLabel={`${HIDDEN.catching ? 'Battle' : 'Befriend'} wild ${SPECIES_BY_ID[wild.speciesId]?.name}`}>
       {body}
     </Pressable>
   ) : body;
@@ -123,7 +123,6 @@ export function MomentRow({ m, showSteps, onBefore }: { m: Moment; showSteps?: b
 
 /** Wild sprites from earlier days still in your yard, shown as moments too. */
 function olderWild(state: ReturnType<typeof useGame>['state'], today: Moment[]): Moment[] {
-  if (HIDDEN.catching) return [];
   const ids = new Set(today.filter((m) => m.kind === 'wild').map((m) => (m as Extract<Moment, { kind: 'wild' }>).wildId));
   return (state.wildPending ?? []).filter((w) => !ids.has(w.id)).map((w) => ({ kind: 'wild', at: w.at, wildId: w.id, speciesId: w.speciesId, rarity: w.rarity }) as Moment);
 }
@@ -221,7 +220,7 @@ export function AdventureCard() {
       {all.length ? (
         all.slice(0, 2).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)
       ) : (
-        <Text style={[font.small, { marginTop: 10 }]}>Every 1,000 steps, {A.activePet(state)?.nickname ?? 'your sprite'} might find a chest, an egg, a snack or coins{HIDDEN.catching ? '' : ', or a wild sprite'}.</Text>
+        <Text style={[font.small, { marginTop: 10 }]}>Every 1,000 steps, {A.activePet(state)?.nickname ?? 'your sprite'} might find a chest, an egg, a snack, coins or a wild sprite to battle.</Text>
       )}
     </View>
   );
@@ -292,7 +291,7 @@ export function WalkRecap({ moments, steps, onClose }: { moments: Moment[]; step
           <TrailScene height={140} walker={72} moments={moments} label={`${pet?.nickname ?? 'Your sprite'} went exploring`} />
           <View>{moments.slice(0, 5).map((m) => <MomentRow key={`${m.kind}${m.at}`} m={m} onBefore={onClose} />)}</View>
           <Button primary label="Collect all" onPress={() => { buzz('success', 'chest'); onClose(); }} />
-          {hasWild ? <Text style={[font.small, { textAlign: 'center' }]}>Wild sprites wait in your yard until you befriend them.</Text> : null}
+          {hasWild ? <Text style={[font.small, { textAlign: 'center' }]}>{HIDDEN.catching ? 'Wild sprites wait in your yard until you battle them.' : 'Wild sprites wait in your yard until you befriend them.'}</Text> : null}
         </View>
       </PopIn>
     </View>

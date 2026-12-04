@@ -7,6 +7,7 @@ import { randomPersonality, rollIvs } from './stats';
 import { WALK_FOODS, addFood } from './food';
 import { makeId, randInt, type Rng, defaultRng } from './random';
 import { impress } from './bond';
+import { HIDDEN } from './features';
 
 /**
  * Wild pets met on walks. You battle them with your pets' real HP (it stays down afterwards).
@@ -34,7 +35,8 @@ export interface WildReward {
 export function resolveWild(s: GameState, encounterId: string, won: boolean, rng: Rng = defaultRng): { state: GameState; reward: WildReward | null } {
   const w = (s.wildPending ?? []).find((x) => x.id === encounterId);
   if (!w || !won) return { state: { ...s, wildPending: (s.wildPending ?? []).filter((x) => x.id !== encounterId) }, reward: null };
-  let next: GameState = impress(s, encounterId);
+  // With catching hidden, a wild sprite is a battle only: it heads home after the fight.
+  let next: GameState = HIDDEN.catching ? { ...s, wildPending: (s.wildPending ?? []).filter((x) => x.id !== encounterId) } : impress(s, encounterId);
   const [lo, hi] = COINS[w.rarity] ?? COINS.common;
   const coins = randInt(lo, hi, rng);
   next = { ...next, coins: next.coins + coins };

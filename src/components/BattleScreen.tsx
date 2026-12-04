@@ -1,4 +1,5 @@
 import { CoinText } from './Coin';
+import { HIDDEN } from '../game/features';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
 import PotionIcon, { POTION_COLOR } from './PotionIcon';
@@ -362,7 +363,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
 
   if (phase === 'pick') {
     const theirNames = opponent.team.slice(0, B.TEAM_SIZE).map((p) => `${p.nickname} (Lv ${Math.max(1, B.makeFighter(p, 'x').level)})`).join(', ');
-    const buffText = setup.buffs.length ? ` Today’s habit buffs: ${setup.buffs.map((b) => `${b.emoji} ${b.label}`).join(', ')}.` : ' Tip: sleep 7+ hours, drink 6 glasses and walk 8,000 steps for battle buffs!';
+    const buffText = setup.buffs.length ? ` Today’s habit buffs: ${setup.buffs.map((b) => `${b.emoji} ${b.label}`).join(', ')}.` : (HIDDEN.healthHabits ? ' Tip: reach your step goal and care for your pet for battle buffs!' : ' Tip: sleep 7+ hours, drink 6 glasses and walk 8,000 steps for battle buffs!');
     return (
       <PetPicker
         title={special?.title ?? "Pick your battle team"}

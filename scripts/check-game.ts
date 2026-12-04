@@ -1215,18 +1215,23 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const r2 = WF.rollWalkFinds(A.updateToday(r.state, (d) => ({ ...d, steps: 6400 })), true, () => () => 0.01);
   ok(Adv.momentsToday(r2.state).length === log.length + r2.finds.length, 'new finds add to the log');
 }
-// Catching hidden: no wild sprites turn up on walks.
+// Catching hidden: wild sprites still turn up, but only to battle. They head home after the fight.
 {
   const W: any = require('../src/game/walkFinds');
+  const Wi: any = require('../src/game/wild');
   const g0 = { ...t, wildPending: [], walkFinds: undefined, days: {} } as GameState;
-  const count = () => {
-    let n = 0;
-    for (let d = 0; d < 60; d++) n += W.rollWalkFinds(A.addSteps({ ...g0, pets: [{ ...g0.pets[0], id: 'h' + d }] }, 10000), true).state.wildPending?.length ?? 0;
-    return n;
-  };
   HIDDEN.catching = true;
-  ok(count() === 0, 'catching hidden: no wild sprites on walks');
+  let found: GameState | null = null;
+  for (let d = 0; d < 60 && !found; d++) {
+    const r = W.rollWalkFinds(A.addSteps({ ...g0, pets: [{ ...g0.pets[0], id: 'h' + d }] }, 10000), true).state;
+    if (r.wildPending?.length) found = r;
+  }
+  ok(!!found, 'catching hidden: wild sprites still turn up on walks to battle');
+  if (found) {
+    const id = found.wildPending![0].id;
+    const won = Wi.resolveWild(found, id, true);
+    ok(!won.state.wildPending.some((x: any) => x.id === id) && won.reward.coins > 0, 'catching hidden: a win pays out and the sprite heads home');
+  }
   HIDDEN.catching = false;
-  ok(count() > 0, 'with catching on, the same walks do find wild sprites');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

@@ -27,7 +27,7 @@ export const toMoment = (f: WalkFind): Moment =>
 export function momentsToday(s: GameState): Moment[] {
   const w = s.walkFinds;
   if (!w || w.day !== A.todayKey(s)) return [];
-  return [...(w.log ?? [])].filter((m) => !(HIDDEN.catching && m.kind === 'wild')).sort((a, b) => b.at - a.at);
+  return [...(w.log ?? [])].sort((a, b) => b.at - a.at);
 }
 
 /** The step counts where the next finds can happen (every 1,000), for "Coming up". */
@@ -77,6 +77,6 @@ export function momentReward(m: Moment): string {
     case 'coins':
       return `+${m.coins}`;
     case 'wild':
-      return 'Befriend';
+      return HIDDEN.catching ? 'Battle' : 'Befriend';
   }
 }
