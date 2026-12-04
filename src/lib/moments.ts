@@ -4,6 +4,8 @@ import { useRef, useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type { OwnedPet } from '../game/types';
 import { SPECIES_BY_ID } from '../game/species';
+import { SKIN_INFO } from '../game/skins';
+import type { Skin } from '../game/types';
 
 /** Posts a hatch or a wild catch to your guild chat (does nothing if you're not in a guild). */
 export function postMoment(type: 'hatch' | 'catch', pet: OwnedPet): void {
@@ -20,7 +22,7 @@ export function postMoment(type: 'hatch' | 'catch', pet: OwnedPet): void {
 /** Words for a moment card, e.g. "hatched an Omu!". */
 export function momentText(type: string | undefined, speciesId: string, skin?: string, shiny?: boolean): string {
   const name = SPECIES_BY_ID[speciesId]?.name ?? 'a sprite';
-  const look = shiny ? 'shiny ' : skin ? `${skin[0].toUpperCase()}${skin.slice(1)} ` : '';
+  const look = shiny ? 'shiny ' : skin ? `${SKIN_INFO[skin as Skin]?.label ?? skin[0].toUpperCase() + skin.slice(1)} ` : '';
   const full = `${look}${name}`;
   const article = /^[aeiou]/i.test(full) ? 'an' : 'a';
   return type === 'catch' ? `caught a wild ${full}!` : `hatched ${article} ${full}!`;
