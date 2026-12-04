@@ -169,7 +169,7 @@ export interface GameState {
   /** Completed trades already swapped into this save. */
   appliedTrades?: Record<string, true>;
   /** Walking finds today: how many 1,000-step marks were rolled and how many finds came up. */
-  walkFinds?: { day: string; checked: number; found: number; foraged?: number; potions?: number; wild?: number; eggs?: number };
+  walkFinds?: { day: string; checked: number; found: number; foraged?: number; potions?: number; wild?: number; eggs?: number; coins?: number; log?: import('./adventure').Moment[] };
   /** Wild pets met on walks, waiting for you to battle or let go. */
   wildPending?: import('./walkFinds').WildEncounter[];
   /** Types whose favorite treat you've found out (by giving it to one of them). */

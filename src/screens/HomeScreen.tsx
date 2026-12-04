@@ -1,10 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import WildCard from '../components/WildCard';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/ScaledText';
 import { useGame } from '../state/GameContext';
 import PetScene from '../components/PetScene';
-import TodayCard from '../components/TodayCard';
+import { AdventureCard, StepsCard } from '../components/Adventure';
 import { HealthNudge } from '../components/HealthNudge';
 import { useOverlay } from '../components/Overlay';
 import { ShopSheet, WardrobeSheet } from '../components/ShopSheets';
@@ -12,7 +11,6 @@ import ExpeditionCard from '../components/ExpeditionCard';
 import EventCard from '../components/EventCard';
 import AchievementsSheet from '../components/AchievementsSheet';
 import PetSheet from '../components/PetSheet';
-import TrainingCard from '../components/TrainingCard';
 import ChestIcon from '../components/ChestIcon';
 import EggSprite from '../components/EggSprite';
 import { Button } from '../components/ui';
@@ -27,7 +25,7 @@ import { LockedSheet, UnlockCard } from '../components/Unlocks';
 type Tab = 'eggs' | 'chests' | 'friends' | 'dex';
 
 /** Reminders that get a chip. Everything else already shows up on Home (tray, Today card, event and expedition rows). */
-const CHIP_IDS = ['eggwait', 'chests', 'badges', 'egg'];
+const CHIP_IDS = ['eggwait', 'chests', 'badges'];
 
 function chipLabel(r: C.Reminder, s: ReturnType<typeof useGame>['state']): { icon: React.ReactNode; text: string } {
   if (r.id === 'train' && r.petId) {
@@ -67,9 +65,8 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
       {banner}
       <UnlockCard onGo={(g) => (g === 'shop' ? openShop() : g === 'home' ? undefined : onNavigate?.(g))} />
       <HealthNudge />
-      <TodayCard />
-
-      {readyEggs.length ? <HatchCard rarity={readyEggs[0].rarity} count={readyEggs.length} onPress={() => { buzz('success'); onNavigate?.('eggs'); }} /> : null}
+      <StepsCard onEggs={() => onNavigate?.('eggs')} />
+      <AdventureCard />
 
       {chips.length ? (
         <View style={styles.chips}>
@@ -95,10 +92,8 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
         </View>
       ) : null}
 
-      {U.unlocked(state, 'battles') ? <WildCard /> : null}
       <EventCard />
       {U.unlocked(state, 'trips') ? <ExpeditionCard /> : null}
-      {pet ? <TrainingCard onOpen={() => overlay.open(<PetSheet petId={pet.id} onClose={overlay.close} />)} /> : null}
       </View>
     </View>
   );

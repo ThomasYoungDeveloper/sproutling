@@ -1200,4 +1200,18 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(C.moodFor(A.today(g)) !== 'thirsty' && C.moodFor(A.today(g)) !== 'sleepy', 'steps only: never thirsty or sleepy');
   ok(!C.reminders(g).some((r) => r.id === 'water' || r.id === 'sleep'), 'steps only: no water or sleep reminders');
 }
+// Idle adventure: today's finds are kept as story moments
+{
+  const Adv = require('../src/game/adventure');
+  const WF = require('../src/game/walkFinds');
+  const g = A.updateToday(newGame(), (d) => ({ ...d, steps: 5200 }));
+  const r = WF.rollWalkFinds(g, true, () => () => 0.01);
+  const log = Adv.momentsToday(r.state);
+  ok(log.length === r.finds.length && log.length > 0, 'every find today is saved as a moment');
+  ok(log.some((m: any) => m.kind === 'coins') && r.state.coins > g.coins, 'walks can turn up coins');
+  ok(log.every((m: any) => typeof Adv.momentText(m, 'Miso') === 'string' && Adv.momentText(m, 'Miso').length > 10), 'each moment has a story line');
+  ok(Adv.momentText(log[0], 'Miso') === Adv.momentText(log[0], 'Miso'), 'story lines stay the same');
+  const r2 = WF.rollWalkFinds(A.updateToday(r.state, (d) => ({ ...d, steps: 6400 })), true, () => () => 0.01);
+  ok(Adv.momentsToday(r2.state).length === log.length + r2.finds.length, 'new finds add to the log');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

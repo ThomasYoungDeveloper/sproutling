@@ -46,6 +46,7 @@ import { useReminders } from './src/lib/useReminders';
 import { onPushTap, registerPushToken } from './src/lib/pushTokens';
 import { onRemindersChange } from './src/lib/remindersState';
 import { useWalkFinds } from './src/lib/useWalkFinds';
+import { WalkRecap } from './src/components/Adventure';
 import YardTips from './src/components/YardTips';
 import { FindMeAsk } from './src/components/ContactFriends';
 import SpotWelcome from './src/components/SpotWelcome';
@@ -397,22 +398,7 @@ function Shell() {
       {showAccount && <AccountSheet onClose={() => setShowAccount(false)} onTour={() => { setShowAccount(false); setShowTour(true); }} />}
       {showTour ? <WhatsNewTour onGo={goTour} onClose={() => setShowTour(false)} /> : null}
       {showLogin && !starter && <DailyLoginSheet onClose={() => setShowLogin(false)} />}
-      {walkNote && !notice ? (
-        <View style={styles.toastWrap} pointerEvents="box-none">
-          <PopIn>
-            <Pressable onPress={dismissWalkNote} style={[styles.toast, styles.findsToast]} accessibilityRole="alert" accessibilityLabel={`Found on your walk: ${walkNote.map((r) => `${r.label} times ${r.count}`).join(', ')}`}>
-              <Text style={styles.findsTitle}>Found on your walk</Text>
-              {walkNote.map((r) => (
-                <View key={r.key} style={styles.findRow}>
-                  <Text style={styles.findIcon}>{r.icon}</Text>
-                  <Text style={[styles.findLabel, { color: r.color }]}>{r.label}</Text>
-                  <Text style={styles.findCount}>×{r.count}</Text>
-                </View>
-              ))}
-            </Pressable>
-          </PopIn>
-        </View>
-      ) : null}
+      {walkNote && !notice ? <WalkRecap moments={walkNote.moments} steps={walkNote.steps} onClose={dismissWalkNote} /> : null}
       {shieldNote && !notice && !walkNote ? (
         <View style={styles.toastWrap} pointerEvents="box-none">
           <PopIn>

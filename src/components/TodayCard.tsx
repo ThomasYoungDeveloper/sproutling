@@ -189,7 +189,7 @@ function Ring({ frac, color, done, icon }: { frac: number; color: string; done: 
 }
 
 /** The sheet that opens from a habit tile: log steps, water or sleep. */
-function LogSheet({ habit, onClose }: { habit: Habit; onClose: () => void }) {
+export function LogSheet({ habit, onClose }: { habit: Habit; onClose: () => void }) {
   const { state, apply } = useGame();
   const [whyOpen, setWhyOpen] = useState(false);
   const d = A.today(state);

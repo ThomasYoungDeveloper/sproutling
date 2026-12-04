@@ -6,6 +6,7 @@ import { WALK_FOODS, addFood } from './food';
 import { addPotions } from './hp';
 import { SPECIES } from './species';
 import { levelFor } from './scoring';
+import { toMoment } from './adventure';
 
 /**
  * Walking finds: every 1,000 steps you walk, your pet might sniff out a chest.
@@ -28,6 +29,9 @@ export const POTION_CHANCE = 8; // % per 1,000 steps
 /** Wild pets that appear on walks. They wait until you open the app. */
 export const WILD_CHANCE = 16; // % per 1,000 steps
 export const MAX_WILD_PER_DAY = 3;
+/** Little coin finds that make walks feel busier. */
+export const COIN_CHANCE = 30; // % per 1,000 steps
+export const MAX_COIN_FINDS_PER_DAY = 6;
 const WILD_ODDS: Partial<Record<Rarity, number>> = { common: 55, uncommon: 30, rare: 12, epic: 3 };
 
 export interface WildEncounter {
@@ -48,13 +52,14 @@ export type WalkFind =
   | { kind: 'egg'; rarity: Rarity; at: number }
   | { kind: 'food'; foodId: string; at: number }
   | { kind: 'potion'; at: number }
-  | { kind: 'wild'; wild: WildEncounter; at: number };
+  | { kind: 'wild'; wild: WildEncounter; at: number }
+  | { kind: 'coins'; coins: number; at: number };
 
-export function walkFindsToday(s: GameState): { checked: number; found: number; foraged: number; potions: number; wild: number; eggs: number } {
+export function walkFindsToday(s: GameState): { checked: number; found: number; foraged: number; potions: number; wild: number; eggs: number; coins: number } {
   const w = s.walkFinds;
   return w && w.day === A.todayKey(s)
-    ? { checked: w.checked, found: w.found, foraged: w.foraged ?? 0, potions: w.potions ?? 0, wild: w.wild ?? 0, eggs: w.eggs ?? 0 }
-    : { checked: 0, found: 0, foraged: 0, potions: 0, wild: 0, eggs: 0 };
+    ? { checked: w.checked, found: w.found, foraged: w.foraged ?? 0, potions: w.potions ?? 0, wild: w.wild ?? 0, eggs: w.eggs ?? 0, coins: w.coins ?? 0 }
+    : { checked: 0, found: 0, foraged: 0, potions: 0, wild: 0, eggs: 0, coins: 0 };
 }
 
 /** Wild pets waiting for you (from today and earlier, up to 3). */
@@ -77,7 +82,7 @@ function makeWild(s: GameState, rng: Rng, at: number): WildEncounter {
 export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: number) => Rng): { state: GameState; finds: WalkFind[] } {
   const day = A.todayKey(s);
   const steps = A.today(s).steps;
-  let { checked, found, foraged, potions, wild, eggs } = walkFindsToday(s);
+  let { checked, found, foraged, potions, wild, eggs, coins } = walkFindsToday(s);
   const target = Math.floor(steps / FIND_EVERY);
   if (target <= checked) return { state: s, finds: [] };
   let next = s;
@@ -95,6 +100,13 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
       }
     }
     const xrng = rngFor ? rngFor(k + 200000) : seededRng(`extra:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
+    const crng = rngFor ? rngFor(k + 300000) : seededRng(`coins:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
+    if (coins < MAX_COIN_FINDS_PER_DAY && crng() * 100 < COIN_CHANCE) {
+      const amount = 5 + Math.floor(crng() * 16);
+      next = { ...next, coins: next.coins + amount };
+      finds.push({ kind: 'coins', coins: amount, at: k * FIND_EVERY });
+      coins++;
+    }
     if (potions < 1 && xrng() * 100 < POTION_CHANCE) {
       next = addPotions(next, 'small', 1);
       finds.push({ kind: 'potion', at: k * FIND_EVERY });
@@ -123,5 +135,7 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
       found++;
     }
   }
-  return { state: { ...next, walkFinds: { day, checked: target, found, foraged, potions, wild, eggs } }, finds };
+  const before = s.walkFinds?.day === day ? (s.walkFinds.log ?? []) : [];
+  const log = [...before, ...finds.map(toMoment)];
+  return { state: { ...next, walkFinds: { day, checked: target, found, foraged, potions, wild, eggs, coins, log } }, finds };
 }
