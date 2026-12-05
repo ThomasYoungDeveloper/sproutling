@@ -1,4 +1,5 @@
 import type { GameState } from './types';
+import { HIDDEN } from './features';
 import { dailyQuests } from './scoring';
 import { addSkinEgg, grantChest, todayKey } from './actions';
 import { grantCosmetic, COSMETIC_BY_ID } from './cosmetics';
@@ -10,6 +11,7 @@ import { addDye } from './dyes';
  * Seasonal events. Each runs on the same dates every year.
  * Tokens come from a daily checklist (see dayTokens): each habit quest, finishing pet care,
  * every 5,000 steps (up to 2) and one Caves-or-longer trip a day. Up to 7 a day.
+ * Steps-only: step goal, pet care, every 5,000 steps (up to 4) and the trip, still up to 7.
  * Tokens unlock limited looks, a dye and an event egg that can't be found anywhere else.
  */
 
@@ -81,13 +83,26 @@ export const EVENTS: SeasonEvent[] = [
 export const TOKENS_PER_DAY = 7;
 export const STEPS_PER_TOKEN = 5000;
 export const STEP_TOKENS_MAX = 2;
+/** Steps-only (water and sleep hidden): the water and sleep stars become two more 5,000-step stars. */
+export const STEP_TOKENS_MAX_STEPS_ONLY = 4;
+/** Days before this keep the old water and sleep rows, so stars already earned this event never go away. */
+export const STEPS_ONLY_FROM = '2026-12-05';
 
-/** The day's acorn checklist: what each row is worth and whether it's done. */
-export function dayChecklist(log: import('./types').DayLog | undefined) {
+/** The day's star checklist: what each row is worth and whether it's done. */
+export function dayChecklist(log: import('./types').DayLog | undefined, day?: string) {
   const quests = log ? dailyQuests(log) : [];
   const q = (id: string) => quests.find((x) => x.id === id)?.done ?? false;
   const c = log?.care;
   const care = !!(c?.fed && (c.played ?? 0) >= 3 && c.treat);
+  if (HIDDEN.healthHabits && (!day || day >= STEPS_ONLY_FROM)) {
+    const steps = Math.min(STEP_TOKENS_MAX_STEPS_ONLY, Math.floor((log?.steps ?? 0) / STEPS_PER_TOKEN));
+    return [
+      { id: 'goal', label: 'Walk your step goal', got: q('walk') ? 1 : 0, max: 1 },
+      { id: 'care', label: 'Finish pet care (feed, play 3 times, treat)', got: care ? 1 : 0, max: 1 },
+      { id: 'walk', label: `Every ${STEPS_PER_TOKEN.toLocaleString()} steps (up to ${STEP_TOKENS_MAX_STEPS_ONLY})`, got: steps, max: STEP_TOKENS_MAX_STEPS_ONLY },
+      { id: 'trip', label: 'A Caves trip or longer comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
+    ];
+  }
   const stepTokens = Math.min(STEP_TOKENS_MAX, Math.floor((log?.steps ?? 0) / STEPS_PER_TOKEN));
   return [
     { id: 'goal', label: 'Walk your step goal', got: q('walk') ? 1 : 0, max: 1 },
@@ -99,7 +114,7 @@ export function dayChecklist(log: import('./types').DayLog | undefined) {
   ];
 }
 
-export const dayTokens = (log: import('./types').DayLog | undefined) => dayChecklist(log).reduce((n, r) => n + r.got, 0);
+export const dayTokens = (log: import('./types').DayLog | undefined, day?: string) => dayChecklist(log, day).reduce((n, r) => n + r.got, 0);
 
 const md = (day: string) => day.slice(5);
 const inRange = (m: string, from: string, to: string) => (from <= to ? m >= from && m <= to : m >= from || m <= to);
@@ -136,7 +151,7 @@ export function eventTokens(s: GameState, run: { start: string; end: string }): 
   let n = 0;
   for (const [day, log] of Object.entries(s.days)) {
     if (day < run.start || day > run.end) continue;
-    n += Math.min(TOKENS_PER_DAY, dayTokens(log));
+    n += Math.min(TOKENS_PER_DAY, dayTokens(log, day));
   }
   return n;
 }

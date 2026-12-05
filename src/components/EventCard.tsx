@@ -100,8 +100,8 @@ export default function EventCard() {
   const tokens = Ev.eventTokens(state, run);
   const got = Ev.claimedMilestones(state, run.key);
   const daysLeft = Ev.daysBetween(today, run.end) + 1;
-  const checklist = Ev.dayChecklist(state.days[today]);
-  const todayTokens = Ev.dayTokens(state.days[today]);
+  const checklist = Ev.dayChecklist(state.days[today], today);
+  const todayTokens = Ev.dayTokens(state.days[today], today);
   const max = ev.milestones[ev.milestones.length - 1].tokens;
   const ready = ev.milestones.filter((m, i) => tokens >= m.tokens && !got.includes(i)).length;
   const tokenName = ev.id === 'harvest' ? 'acorns' : 'stars';

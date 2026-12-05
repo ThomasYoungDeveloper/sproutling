@@ -1234,4 +1234,15 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   }
   HIDDEN.catching = false;
 }
+// Event stars, steps-only: no water or sleep rows; still up to 7; earlier days keep their old stars.
+{
+  const Ev: any = require('../src/game/events');
+  HIDDEN.healthHabits = true;
+  const log: any = { steps: 21000, sleepHours: 8, water: 9, workoutMinutes: 0, meals: [], care: { fed: true, played: 3, treat: true }, bigTrip: true };
+  const rows = Ev.dayChecklist(log, '2026-12-06');
+  ok(!rows.some((r: any) => r.id === 'water' || r.id === 'sleep'), 'event stars: no water or sleep rows when steps-only');
+  ok(rows.reduce((n: number, r: any) => n + r.max, 0) === Ev.TOKENS_PER_DAY, 'event stars: rows still add up to 7 a day');
+  ok(Ev.dayChecklist(log, '2026-12-03').some((r: any) => r.id === 'water'), 'event stars: days before the change keep their water and sleep stars');
+  HIDDEN.healthHabits = false;
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
