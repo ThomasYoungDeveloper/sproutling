@@ -158,7 +158,7 @@ export function ContactFriendsCard() {
             const sp = pet ? SPECIES_BY_ID[pet.speciesId] : null;
             return (
               <View key={m.id} style={styles.match}>
-                {sp && pet ? <PetSprite species={sp} stage={stageFor(pet.xp)} size={44} shiny={pet.shiny} /> : <View style={{ width: 44 }} />}
+                {sp && pet ? <PetSprite species={sp} stage={stageFor(pet.xp)} size={44} shiny={pet.shiny} skin={pet.skin} /> : <View style={{ width: 44 }} />}
                 <View style={{ flex: 1 }}>
                   <Text style={[font.body, { fontWeight: '800' }]}>{m.username}</Text>
                   {pet && sp ? <Text style={font.tiny}>Lv {levelFor(pet.xp)} {pet.nickname}</Text> : null}

@@ -1,4 +1,4 @@
-import type { ChestKind, GameState, Rarity } from './types';
+import type { ChestKind, GameState, Rarity, Skin } from './types';
 import { pickOne, pickWeighted, randInt, type Rng, defaultRng } from './random';
 import { levelFor } from './scoring';
 import { COLLECTIBLES } from './loot';
@@ -290,6 +290,8 @@ export interface ExpeditionLoot {
   foods: string[];
   placeName: string;
   placeId: string;
+  skin?: Skin;
+  shiny?: boolean;
 }
 
 /** Brings the pet home with its loot and a little story. */
@@ -339,7 +341,7 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   const story = knockedOut
     ? `${name} was knocked out by a ${lostTo?.name ?? 'wild pet'} and came home early.`
     : `${name} ${event}${found.length ? `, and came home with ${found.join(' and ')}` : ''}!`;
-  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', fights, knockedOut, foods, placeName: place.name, placeId: place.id } };
+  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', skin: pet?.skin, shiny: pet?.shiny, fights, knockedOut, foods, placeName: place.name, placeId: place.id } };
 }
 
 /** Cancels an expedition early. The pet comes home with nothing, but nothing is lost either. */

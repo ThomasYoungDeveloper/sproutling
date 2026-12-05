@@ -1,4 +1,5 @@
 import { AdBonusButton } from './Ads';
+import type { Skin } from '../game/types';
 import { speedUpTrip } from '../game/adBonus';
 import { CoinText } from './Coin';
 import { Glow } from './Spotlight';
@@ -91,7 +92,7 @@ function PlaceHeader({ placeId, children, height = 170, radius }: { placeId: str
 }
 
 /** The trip as a little scene: the place's colors, its landmarks, and the pet walking the trail home. */
-function TripScene({ placeId, speciesId, xp, hat, pct, title, pill, foot, onPress, label, done }: { placeId: string; speciesId: string; xp: number; hat?: string; pct: number; title: string; pill: string; foot: string; onPress: () => void; label: string; done?: boolean }) {
+function TripScene({ placeId, speciesId, xp, hat, skin, shiny, pct, title, pill, foot, onPress, label, done }: { placeId: string; speciesId: string; xp: number; hat?: string; skin?: Skin; shiny?: boolean; pct: number; title: string; pill: string; foot: string; onPress: () => void; label: string; done?: boolean }) {
   const [w, setW] = useState(0);
   const t = THEME[placeId] ?? THEME.meadow;
   const step = useRef(new Animated.Value(0)).current;
@@ -124,7 +125,7 @@ function TripScene({ placeId, speciesId, xp, hat, pct, title, pill, foot, onPres
       ) : null}
       {w > 0 ? (
         <Animated.View style={{ position: 'absolute', left: done ? w - 96 : x, top: 62, transform: [{ translateY: step.interpolate({ inputRange: [0, 1], outputRange: [0, done ? -10 : -6] }) }] }}>
-          <PetSprite species={sp} stage={stageFor(xp)} size={58} hat={hat} mood={done ? 'joy' : undefined} />
+          <PetSprite species={sp} stage={stageFor(xp)} size={58} hat={hat} skin={skin} shiny={shiny} mood={done ? 'joy' : undefined} />
         </Animated.View>
       ) : null}
       <View style={styles.sceneHead}>
@@ -178,7 +179,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
           {loot.knockedOut ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Rays color={colors.gold} size={240} /></View>}
           <PopIn from={0.2}>
             <View style={loot.knockedOut ? { opacity: 0.6 } : undefined}>
-              <PetSprite species={sp} stage="adult" size={loot.knockedOut ? 120 : 140} mood={loot.knockedOut ? 'sleepy' : 'joy'} />
+              <PetSprite species={sp} stage="adult" size={loot.knockedOut ? 120 : 140} skin={loot.skin} shiny={loot.shiny} mood={loot.knockedOut ? 'sleepy' : 'joy'} />
             </View>
           </PopIn>
         </PlaceHeader>
@@ -436,6 +437,8 @@ export default function ExpeditionCard() {
               speciesId={pet.speciesId}
               xp={pet.xp}
               hat={pet.look?.hat}
+              skin={pet.skin}
+              shiny={pet.shiny}
               pct={1}
               done
               title={prog.place.name}
@@ -465,6 +468,8 @@ export default function ExpeditionCard() {
           speciesId={pet.speciesId}
           xp={pet.xp}
           hat={pet.look?.hat}
+          skin={pet.skin}
+          shiny={pet.shiny}
           pct={prog.pct}
           title={prog.place.name}
           pill={`Home in ${Ex.formatLeft(prog.msLeft)}`}
