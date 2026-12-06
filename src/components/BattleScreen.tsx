@@ -522,7 +522,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
                 </View>
                 <View style={styles.moves}>
                   {B.allMoves(me).map((m) => (
-                    <MoveButton key={m.id} m={m} foe={them} energy={me.energy} disabled={busy || !!game || !!lb?.iMoved} onPress={() => (gestureFor(m) === 'instant' ? act({ type: 'move', moveId: m.id }) : setGame(m))} />
+                    <MoveButton key={m.id} m={m} foe={them} energy={me.energy} disabled={busy || !!game || !!lb?.iMoved} onPress={() => (HIDDEN.gestures || gestureFor(m) === 'instant' ? act({ type: 'move', moveId: m.id }) : setGame(m))} />
                   ))}
                 </View>
                 {special ? (
@@ -649,7 +649,7 @@ function MoveButton({ m, foe, energy, disabled, onPress }: { m: MoveDef; foe: B.
           <Text style={[styles.moveHint, { flexShrink: 1 }]} numberOfLines={1}>
             <Text style={{ color: m.signature ? '#B07D00' : moveColor(m), fontWeight: '800' }}>{m.signature ? 'Signature' : typeName}</Text> · {hint}
           </Text>
-          {g !== 'instant' ? <Text style={styles.gestureTag}>{GESTURE_LABEL[g]}</Text> : null}
+          {!HIDDEN.gestures && g !== 'instant' ? <Text style={styles.gestureTag}>{GESTURE_LABEL[g]}</Text> : null}
           <Text style={[styles.cost, { backgroundColor: m.cost ? '#FFF1C9' : '#EAF7F1' }]}>{m.signature ? 'Once' : m.cost ? `${m.cost}⚡` : 'Free'}</Text>
         </View>
       </Animated.View>

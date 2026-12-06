@@ -464,7 +464,7 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     const def = foe.stats.def * (foe.buffs.defUp ? 1.45 : 1);
     const slow = move.slowBonus && sa < sd ? 1.5 : 1;
     const guard = foe.buffs.guard ? 0.6 : 1;
-    const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
+    const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (HIDDEN.gestures ? 0.88 + rng() * 0.12 : 0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
     const damage = Math.max(1, Math.round(raw));
     foe.hp = Math.max(0, foe.hp - damage);
     let text = `${actor.nickname} used ${move.name}!`;
