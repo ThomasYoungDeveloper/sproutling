@@ -101,6 +101,8 @@ export interface OwnedPet {
 export interface Egg {
   id: string;
   rarity: Rarity;
+  /** A one-off step count to hatch (the first-taste egg in the intro needs only 500). */
+  need?: number;
   /** Steps walked while this egg sat in an incubator. */
   stepsWalked: number;
   incubating: boolean;
@@ -227,6 +229,8 @@ export interface GameState {
     seen?: string[];
     /** Highest best-pet level whose level-up pop-up was shown. */
     levelShown?: number;
+    /** Got the 500-step first-taste egg from the intro. */
+    firstEgg?: boolean;
   };
   /** Daily goals. Water is in 8 oz glasses. */
   goals?: {

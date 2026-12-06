@@ -1289,4 +1289,12 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(after.journal?.[0]?.day === w.walkFinds!.day && after.journal![0].moments.length > 0, 'yesterday becomes a journal page');
   ok(Jn.stickers(after).find((x: any) => x.id === 'tenk').done, 'the 10,000-step sticker is earned');
 }
+// Intro first taste: a 500-step egg already warming, given once.
+{
+  const In: any = require('../src/game/intro');
+  const R: any = require('../src/game/rarity');
+  const g1 = In.giveFirstEgg(t);
+  const egg = g1.eggs[g1.eggs.length - 1];
+  ok(egg.incubating && R.eggSteps(egg) === 500 && In.giveFirstEgg(g1) === g1, 'the intro gives one 500-step egg, already warming');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

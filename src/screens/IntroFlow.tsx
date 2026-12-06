@@ -17,8 +17,13 @@ import * as I from '../game/intro';
 import { HIDDEN } from '../game/features';
 import * as A from '../game/actions';
 import { healthAvailable, nativeHealth } from '../lib/health';
+import { remindersSupported, setRemindersOn } from '../lib/notifications';
+import ChestIcon from '../components/ChestIcon';
 
-type Step = 'eggs' | 'name' | 'age' | 'under' | 'habits';
+/** The steps-only intro: steps power everything, a 500-step first egg, then notifications. */
+const STEPS_ONLY = HIDDEN.healthHabits;
+
+type Step = 'eggs' | 'name' | 'age' | 'under' | 'habits' | 'power' | 'taste' | 'notify';
 
 import { EGG_LOOKS } from './PlayFirst';
 import { clearPendingStarter, loadPendingStarter } from '../lib/pendingStarter';
@@ -47,7 +52,7 @@ export default function IntroFlow() {
   const pet = A.activePet(state);
   const thisYear = new Date().getFullYear();
 
-  const [step, setStep] = useState<Step>(quick || state.onboard?.hatched || pet ? (state.onboard?.birthYear ? 'habits' : 'age') : 'eggs');
+  const [step, setStep] = useState<Step>(quick || state.onboard?.hatched || pet ? (state.onboard?.birthYear ? (STEPS_ONLY ? 'power' : 'habits') : 'age') : 'eggs');
   // A pet hatched before sign-up (play-first) moves into the new game here.
   const [checking, setChecking] = useState(!pet);
   useEffect(() => {
@@ -59,7 +64,7 @@ export default function IntroFlow() {
           return { ...r.state, onboard: { ...r.state.onboard, hatched: true, ...(p.birthYear ? { birthYear: p.birthYear } : {}) } };
         });
         if (p.birthYear) setYear(p.birthYear);
-        setStep(p.birthYear && !I.tooYoung(p.birthYear) ? 'habits' : 'age');
+        setStep(p.birthYear && !I.tooYoung(p.birthYear) ? (STEPS_ONLY ? 'power' : 'habits') : 'age');
       }
       clearPendingStarter();
       setChecking(false);
@@ -189,7 +194,7 @@ export default function IntroFlow() {
               </ScrollView>
             </View>
             <Text style={[styles.small, { textAlign: 'center' }]}>Sproutling is for ages 13 and up. Chat and battles are only ever with friends you add.</Text>
-            <Cta label="Next" disabled={!year} onPress={() => (year && I.tooYoung(year) ? go('under') : go('habits'))} />
+            <Cta label="Next" disabled={!year} onPress={() => (year && I.tooYoung(year) ? go('under') : go(STEPS_ONLY ? 'power' : 'habits'))} />
           </>
         );
       case 'under':
@@ -209,6 +214,64 @@ export default function IntroFlow() {
             />
             <Pressable onPress={() => go('age')} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button">
               <Text style={styles.link}>I picked the wrong year</Text>
+            </Pressable>
+          </>
+        );
+      case 'power': {
+        const canHealth = healthAvailable();
+        const connected = health === 'connected';
+        return (
+          <>
+            <Head kicker="How it works" title="Your steps power everything" sub="Walk like you normally do. Every step helps you collect more." />
+            <View style={styles.card}>
+              <Perk title="Hatch more sprites" text="Eggs warm up as you walk." />
+              <Perk title="Find chests" text="Coins, snacks and more eggs inside." />
+              <Perk title="Battle wild sprites" text="They turn up on your walks." />
+              <Perk title="Collect them all" text="Every egg could be a new sprite." />
+            </View>
+            {canHealth ? (
+              <View style={[styles.card, { backgroundColor: connected ? '#E6F7EF' : '#FFF6E8', borderWidth: 2, borderColor: connected ? colors.mint : '#F2C27A' }]}>
+                <Text style={styles.optionTitle}>{connected ? 'Apple Health is connected' : 'Let your steps count on their own'}</Text>
+                {!connected ? (
+                  <Pressable onPress={busy ? undefined : connect} style={[styles.healthBtn, busy && { opacity: 0.6 }]} accessibilityRole="button">
+                    <Text style={styles.healthBtnText}>{busy ? 'Connecting…' : 'Connect Apple Health'}</Text>
+                  </Pressable>
+                ) : null}
+                <Text style={styles.small}>We only read your step count. It never leaves your account.</Text>
+              </View>
+            ) : null}
+            <Cta label="Next" onPress={() => { if (!health) setHealth(canHealth ? 'skipped' : null); go('taste'); }} />
+            {canHealth && !connected ? <Text style={[styles.small, { textAlign: 'center' }]}>You can connect any time from your account page.</Text> : null}
+          </>
+        );
+      }
+      case 'taste':
+        return (
+          <>
+            <Head kicker="Your first egg" title="An egg is already warming!" sub={`It only needs ${I.FIRST_EGG_STEPS} steps, about a five-minute walk. Bring ${petName} along and see what hatches.`} />
+            <View style={[styles.card, { alignItems: 'center', gap: 10 }]}>
+              <EggSprite rarity="common" size={120} id="first-egg" />
+              <View style={styles.tasteBar}><View style={styles.tasteFill} /></View>
+              <Text style={styles.body}>0 / {I.FIRST_EGG_STEPS} steps</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ChestIcon kind="bronze" size={30} />
+                <Text style={styles.small}>Walks also turn up chests, snacks and coins.</Text>
+              </View>
+            </View>
+            <Cta label="Start warming" onPress={() => { buzz('success'); apply(I.giveFirstEgg); if (remindersSupported) go('notify'); else finish(health); }} />
+          </>
+        );
+      case 'notify':
+        return (
+          <>
+            <Head kicker="One last thing" title="Stay in the loop" sub="Eggs ready, chests found, a wild sprite nearby. Never more than a couple a day." />
+            <View style={[styles.card, { alignItems: 'center', gap: 8 }]}>
+              {sp && pet ? <PetSprite species={sp} stage="baby" size={130} shiny={pet.shiny} skin={pet.skin} mood="joy" /> : null}
+              <View style={styles.speech}><Text style={styles.speechText}>{"I'll tell you when your egg is ready!"}</Text></View>
+            </View>
+            <Cta label={busy ? 'One moment…' : 'Turn on notifications'} disabled={busy} onPress={async () => { setBusy(true); await setRemindersOn(true).catch(() => false); setBusy(false); finish(health); }} />
+            <Pressable onPress={() => finish(health)} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button">
+              <Text style={styles.link}>Not now</Text>
             </Pressable>
           </>
         );
@@ -369,6 +432,10 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, fontWeight: '700', color: '#4E615B' },
   body: { fontSize: 16, fontWeight: '700', color: colors.ink },
   small: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  tasteBar: { alignSelf: 'stretch', height: 12, borderRadius: 6, backgroundColor: '#F1E4CC', overflow: 'hidden' },
+  tasteFill: { width: '4%', height: '100%', backgroundColor: '#F0A43A', borderRadius: 6 },
+  speech: { backgroundColor: '#F2F7F5', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
+  speechText: { fontSize: 15, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   big: { fontSize: 20, fontWeight: '800', color: colors.ink },
   err: { fontSize: 14, fontWeight: '700', color: '#C4562F', textAlign: 'center' },
   link: { fontSize: 14, fontWeight: '700', color: colors.mintDark, textDecorationLine: 'underline' },

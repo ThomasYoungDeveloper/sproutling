@@ -174,3 +174,12 @@ export const withSpecies = (p: { nickname: string; speciesId: string }) => {
 
 /** The intro (or quick setup) still needs to run. */
 export const needsIntro = (s: GameState) => !s.onboard?.done;
+
+
+/** The intro's first taste: a Common egg already warming that hatches after only 500 steps. */
+export const FIRST_EGG_STEPS = 500;
+export function giveFirstEgg(s: import('./types').GameState): import('./types').GameState {
+  if (s.onboard?.firstEgg) return s;
+  const egg: import('./types').Egg = { id: `first-${Date.now().toString(36)}`, rarity: 'common', need: FIRST_EGG_STEPS, stepsWalked: 0, incubating: true, foundOn: todayKey(s) };
+  return { ...s, eggs: [...s.eggs, egg], onboard: { ...s.onboard, firstEgg: true } };
+}
