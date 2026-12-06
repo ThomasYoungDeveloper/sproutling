@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { eggArt } from './eggArt';
 import { Text } from './ScaledText';
 import EggSprite from './EggSprite';
 import { Rays, buzz } from './fx';
@@ -18,6 +19,11 @@ export function gradeTier(g: number) {
 }
 
 /** Cracks in the egg's 100×100 drawing, one more with each tap. */
+/** The line the egg splits along, and the two halves either side of it. */
+const SPLIT = 'M21 50 L28 56 L35 47 L43 55 L51 46 L59 55 L66 47 L73 55 L79 50';
+const TOP_HALF = 'M0 0 H100 V50 L79 50 L73 55 L66 47 L59 55 L51 46 L43 55 L35 47 L28 56 L21 50 L0 50 Z';
+const BOTTOM_HALF = 'M0 50 L21 50 L28 56 L35 47 L43 55 L51 46 L59 55 L66 47 L73 55 L79 50 L100 50 V100 H0 Z';
+
 const CRACKS = [
   'M50 22 L46 36 L54 44 L47 56',
   'M46 36 L37 41 L32 52 M54 44 L64 50 L69 61',
@@ -75,6 +81,10 @@ export default function EggClimb({ rarity, grade, bonus, title, color, spots, on
   const climbs = gradeTier(grade) + 1 + (bonus ? 1 : 0);
   const [taps, setTaps] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const split = useRef(new Animated.Value(0)).current;
+  // The egg art picture, so it can split in two (eggs drawn in code just swell open instead).
+  const art = color ? null : eggArt(spots && spots.length ? 'special' : rarity, eggId);
   const shake = useRef(new Animated.Value(0)).current;
   const swell = useRef(new Animated.Value(1)).current;
   const idle = useRef(new Animated.Value(0)).current;
@@ -109,7 +119,13 @@ export default function EggClimb({ rarity, grade, bonus, title, color, spots, on
       // Open: swell, then the white flash and the pet.
       setOpening(true);
       buzz('heavy', 'special');
-      Animated.timing(swell, { toValue: 1.45, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => onOpen());
+      if (art) {
+        // The top pops off and light pours out, then the flash and the pet.
+        setSplitting(true);
+        Animated.timing(split, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onOpen());
+      } else {
+        Animated.timing(swell, { toValue: 1.45, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => onOpen());
+      }
       return;
     }
     buzz(n >= 4 ? 'heavy' : n >= 2 ? 'medium' : 'light', n === 1 ? 'crack' : 'whoosh');
@@ -137,15 +153,39 @@ export default function EggClimb({ rarity, grade, bonus, title, color, spots, on
               ],
             }}
           >
+            {splitting && art ? (
+              <View style={{ width: eggSize, height: eggSize }}>
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.abs, { opacity: split.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: -eggSize * 0.05 }, { scale: split.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1.5] }) }] }]}>
+                  <View style={{ width: eggSize * 0.5, height: eggSize * 0.5, borderRadius: eggSize * 0.25, backgroundColor: 'rgba(255,246,200,0.85)', shadowColor: '#FFE27A', shadowOpacity: 0.9, shadowRadius: 24 }} />
+                </Animated.View>
+                <Svg style={StyleSheet.absoluteFill} width={eggSize} height={eggSize} viewBox="0 0 100 100">
+                  <Defs>
+                    <ClipPath id="eggBottom"><Path d={BOTTOM_HALF} /></ClipPath>
+                  </Defs>
+                  <G clipPath="url(#eggBottom)"><SvgImage href={art} x={0} y={0} width={100} height={100} preserveAspectRatio="xMidYMid meet" /></G>
+                  <Path d={SPLIT} stroke="#2A1E14" strokeWidth={2} fill="none" strokeLinejoin="round" />
+                </Svg>
+                <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: split.interpolate({ inputRange: [0, 1], outputRange: [0, -eggSize * 0.55] }) }, { translateX: split.interpolate({ inputRange: [0, 1], outputRange: [0, eggSize * 0.18] }) }, { rotate: split.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '28deg'] }) }] }]}>
+                  <Svg width={eggSize} height={eggSize} viewBox="0 0 100 100">
+                    <Defs>
+                      <ClipPath id="eggTop"><Path d={TOP_HALF} /></ClipPath>
+                    </Defs>
+                    <G clipPath="url(#eggTop)"><SvgImage href={art} x={0} y={0} width={100} height={100} preserveAspectRatio="xMidYMid meet" /></G>
+                    <Path d={SPLIT} stroke="#2A1E14" strokeWidth={2} fill="none" strokeLinejoin="round" />
+                  </Svg>
+                </Animated.View>
+              </View>
+            ) : (
             <EggSprite id={eggId} rarity={rarity} color={color} spots={spots} size={eggSize} />
-            <Svg style={StyleSheet.absoluteFill} width={eggSize} height={eggSize} viewBox="0 0 100 100" pointerEvents="none">
-              {CRACKS.slice(0, Math.min(taps, 4)).map((d, i) => (
+            )}
+            {splitting && art ? null : <Svg style={StyleSheet.absoluteFill} width={eggSize} height={eggSize} viewBox="0 0 100 100" pointerEvents="none">
+              {[...CRACKS.slice(0, Math.min(taps, 4)), ...(taps >= climbs ? [SPLIT] : [])].map((d, i) => (
                 <React.Fragment key={i}>
-                  <Path d={d} stroke="#FFFFFF" strokeWidth={4.5} strokeOpacity={0.55} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                  <Path d={d} stroke="#FFF2A8" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d={d} stroke="#FFF2A8" strokeWidth={4.5} strokeOpacity={0.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d={d} stroke="#2A1E14" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 </React.Fragment>
               ))}
-            </Svg>
+            </Svg>}
           </Animated.View>
         </Pressable>
         <Text style={styles.hint}>{opening ? '' : taps === 0 ? 'Tap to crack it!' : 'Tap!'}</Text>
