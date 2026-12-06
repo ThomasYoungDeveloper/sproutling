@@ -1,4 +1,5 @@
 import { HIDDEN } from './features';
+import { careFriendship } from './friendship';
 import { COLLECTIBLES } from './loot';
 import { claimableCount, currentEvent } from './events';
 import type { DayLog, Element, GameState } from './types';
@@ -77,10 +78,13 @@ export function moodLine(mood: Mood, name: string): string {
 /* ---------- Care actions ---------- */
 
 /** Feeds the active pet (Pellets unless a food is picked). */
-export const feed = (s: GameState, foodId: string = PELLETS.id, now = Date.now()) =>
-  s.activePetId ? feedPet(s, s.activePetId, foodId, A.updateToday, A.today(s), now) : s;
+export const feed = (s: GameState, foodId: string = PELLETS.id, now = Date.now()) => {
+  if (!s.activePetId) return s;
+  const next = feedPet(s, s.activePetId, foodId, A.updateToday, A.today(s), now);
+  return next === s ? s : careFriendship(next, 'fed');
+};
 /** Every play (button or toy) counts toward the Playtime Pal badge (stats.toys keeps its old name). */
-export const play = (s: GameState, now = Date.now()) => A.bump(A.updateToday(s, (d) => ({ ...d, care: { ...d.care, played: (d.care?.played ?? 0) + 1, ...funAfterPlay(d, now) } })), 'toys');
+export const play = (s: GameState, now = Date.now()) => careFriendship(A.bump(A.updateToday(s, (d) => ({ ...d, care: { ...d.care, played: (d.care?.played ?? 0) + 1, ...funAfterPlay(d, now) } })), 'toys'), 'played');
 export const playToy = (s: GameState) => play(s);
 
 /** Trinkets are the snacks (Moon Mochi, Tide Taffy…). Training Crystals share the item bag but aren't treats. */
@@ -93,7 +97,7 @@ export function treat(s: GameState): GameState {
   const pick = Object.entries(s.items).filter(([k, n]) => n > 0 && isTrinket(k)).sort((a, b) => b[1] - a[1])[0];
   if (!pick) return s;
   const next = A.updateToday(s, (d) => ({ ...d, care: { ...d.care, treat: true } }));
-  return { ...next, items: { ...next.items, [pick[0]]: pick[1] - 1 } };
+  return careFriendship({ ...next, items: { ...next.items, [pick[0]]: pick[1] - 1 } }, 'treat');
 }
 
 /* ---------- Reminders ---------- */

@@ -1,4 +1,5 @@
 import { HIDDEN } from './features';
+import { addFriendship, WISH_FRIEND } from './friendship';
 import type { GameState } from './types';
 import { seededRng } from './random';
 import * as A from './actions';
@@ -8,7 +9,7 @@ import * as A from './actions';
  * About 1 day in 3 a second wish shows up later. Granting one gives +25 XP and nothing else.
  * A wish lasts until the end of its day; missing one is fine.
  */
-export type WishKind = 'walk' | 'water' | 'play';
+export type WishKind = 'walk' | 'water' | 'play' | 'snack';
 export const WISH_XP = 25;
 export const SECOND_WISH_CHANCE = 1 / 3;
 
@@ -16,6 +17,7 @@ export const WISHES: Record<WishKind, { ask: string; label: string; need: number
   walk: { ask: 'Can we go for a walk?', label: 'a 2,000-step walk', need: 2000, unit: 'steps' },
   water: { ask: 'I’m thirsty too. Drink with me?', label: '2 glasses of water', need: 2, unit: 'glasses' },
   play: { ask: 'Play with me? Pretty please?', label: 'play together 3 times', need: 3, unit: 'plays' },
+  snack: { ask: 'Could I have a treat? Snacks are my favorite!', label: 'give a treat', need: 1, unit: 'treats' },
 };
 
 export interface PlannedWish {
@@ -28,7 +30,7 @@ export interface PlannedWish {
 export function wishPlan(day: string, who: string): PlannedWish[] {
   const rng = seededRng(`wish:${who}:${day}`);
   // Steps only: no water wishes (two kinds left).
-  const kinds: WishKind[] = HIDDEN.healthHabits ? ['walk', 'play'] : ['walk', 'water', 'play'];
+  const kinds: WishKind[] = HIDDEN.healthHabits ? ['walk', 'play', 'snack'] : ['walk', 'water', 'play'];
   const first = kinds[Math.floor(rng() * 3) % kinds.length];
   const at1 = 9 * 60 + Math.floor(rng() * 8 * 60);
   const plan: PlannedWish[] = [{ kind: first, at: at1 }];
@@ -50,6 +52,7 @@ function measure(s: GameState, kind: WishKind): number {
   const d = A.today(s);
   if (kind === 'walk') return d.steps;
   if (kind === 'water') return d.water;
+  if (kind === 'snack') return d.care?.treat ? 1 : 0;
   return d.care?.played ?? 0;
 }
 
@@ -106,9 +109,10 @@ export function grantWish(s: GameState, now = Date.now()): GameState {
   const day = A.todayKey(s);
   const rec = s.wishes!;
   const pid = s.activePetId;
-  return {
+  const granted: GameState = {
     ...s,
     wishes: { ...rec, day, granted: [...(rec.granted ?? []), w.index] },
     pets: s.pets.map((p) => (p.id === pid ? { ...p, xp: p.xp + WISH_XP } : p)),
   };
+  return addFriendship(granted, pid ?? undefined, WISH_FRIEND);
 }

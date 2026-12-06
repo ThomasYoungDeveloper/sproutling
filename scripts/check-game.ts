@@ -1253,4 +1253,40 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(Ev.dayChecklist(log, '2026-12-03').some((r: any) => r.id === 'water'), 'event stars: days before the change keep their water and sleep stars');
   HIDDEN.healthHabits = false;
 }
+// Friendship, trails, buddy, journal
+{
+  const Fr: any = require('../src/game/friendship');
+  const Tr: any = require('../src/game/trails');
+  const Jn: any = require('../src/game/journal');
+  const W: any = require('../src/game/walkFinds');
+  const Cr: any = require('../src/game/care');
+  let g = { ...t, wildPending: [], walkFinds: undefined, days: {}, friendDay: undefined, friendUps: [] } as GameState;
+  const pid = g.activePetId!;
+  const pts = () => g.pets.find((p) => p.id === pid)!.friendship ?? 0;
+  g = Cr.play(g); g = Cr.play(g); g = Cr.play(g); g = Cr.play(g);
+  ok(pts() === 3, 'play gives friendship up to 3 times a day');
+  for (let i = 0; i < 8; i++) g = Fr.petPet(g);
+  ok(pts() === 8 && Fr.pettingLeft(g) === 0, 'petting counts 5 times a day');
+  const coins0 = g.coins;
+  g = Fr.addFriendship(g, pid, 40);
+  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 3 && g.coins === coins0 + 300 && (g.friendUps ?? []).length === 2, 'friendship 3 gives 300 coins and queues the level-ups');
+  const chests0 = g.chests.length;
+  g = Fr.addFriendship(g, pid, 200);
+  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 5 && g.chests.length === chests0 + 1, 'friendship 5 gives a Gold chest');
+  g = Fr.addFriendship(g, pid, 50);
+  ok(g.chests.length === chests0 + 1, 'rewards are only given once');
+  ok(Tr.trailToday(g) === 'meadow', 'the default trail is the Meadow');
+  g = Tr.setTrail(g, 'caves');
+  ok(Tr.trailToday(g) === 'caves' && g.trailsSeen!.includes('caves'), 'you can pick a trail');
+  let w = A.addSteps(g, 10000);
+  ok(Tr.setTrail(w, 'beach') === w, 'the trail is set once you reach the first stop');
+  const coinsB = w.coins, chestsB = w.chests.length;
+  w = W.rollWalkFinds(w, true).state;
+  ok(w.walkFinds!.stops === 4 && w.chests.length >= chestsB + 1 && w.coins >= coinsB + 65, 'trail stops pay out at 2,500, 5,000, 7,500 and a Silver chest at 10,000');
+  ok((w.pets.find((p) => p.id === pid)!.friendship ?? 0) >= pts() + 5, 'the walk buddy gains friendship every 2,000 steps');
+  const nextDay = A.addSteps(A.nextDay(w), 1000);
+  const after = W.rollWalkFinds(nextDay, true).state;
+  ok(after.journal?.[0]?.day === w.walkFinds!.day && after.journal![0].moments.length > 0, 'yesterday becomes a journal page');
+  ok(Jn.stickers(after).find((x: any) => x.id === 'tenk').done, 'the 10,000-step sticker is earned');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

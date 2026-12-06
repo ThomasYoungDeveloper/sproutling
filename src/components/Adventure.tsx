@@ -9,6 +9,10 @@ import EggSprite from './EggSprite';
 import ChestIcon from './ChestIcon';
 import PotionIcon from './PotionIcon';
 import Coin from './Coin';
+import SnackIcon from './SnackIcon';
+import { WalkPanel, FlagIcon } from './WalkPanel';
+import { TRAILS, trailToday } from '../game/trails';
+import { buddyOf } from '../game/friendship';
 import { Icon } from './Icon';
 import { Button } from './ui';
 import { buzz, PopIn } from './fx';
@@ -29,7 +33,7 @@ const isWeb = typeof document !== 'undefined';
 
 export function TrailScene({ height, walker = 60, label, moments }: { height: number; walker?: number; label?: string; moments: Moment[] }) {
   const { state } = useGame();
-  const pet = A.activePet(state);
+  const pet = buddyOf(state);
   const sp = pet ? SPECIES_BY_ID[pet.speciesId] : undefined;
   const walk = useRef(new Animated.Value(0)).current;
   const bob = useRef(new Animated.Value(0)).current;
@@ -52,12 +56,13 @@ export function TrailScene({ height, walker = 60, label, moments }: { height: nu
   }, []);
   const props = moments.filter((m) => m.kind === 'chest' || m.kind === 'wild' || m.kind === 'egg').slice(0, 3);
   const ground = height * 0.6;
+  const t = TRAILS[trailToday(state)];
   return (
-    <View style={[styles.scene, { height }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <View style={[styles.scene, { height, backgroundColor: t.sky }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={[styles.cloud, { left: 18, top: height * 0.12 }]} />
       <View style={[styles.cloud, { left: '62%', top: height * 0.2, width: 44 }]} />
-      <View style={[styles.grass, { top: ground }]} />
-      <View style={[styles.path, { top: ground + height * 0.08, height: height * 0.16 }]} />
+      <View style={[styles.grass, { top: ground, backgroundColor: t.ground }]} />
+      <View style={[styles.path, { top: ground + height * 0.08, height: height * 0.16, backgroundColor: t.path }]} />
       {[0.06, 0.32, 0.78, 0.9].map((x) => (
         <View key={x} style={[styles.bush, { left: `${x * 100}%`, top: ground - 22 }]} />
       ))}
@@ -87,6 +92,8 @@ function MomentIcon({ m }: { m: Moment }) {
   if (m.kind === 'egg') return <EggSprite rarity={m.rarity} size={30} />;
   if (m.kind === 'potion') return <PotionIcon kind="small" size={26} />;
   if (m.kind === 'coins') return <Coin size={24} />;
+  if (m.kind === 'snack') return <SnackIcon name={m.item} size={30} />;
+  if (m.kind === 'stop') return m.chest ? <ChestIcon kind={m.chest} size={30} /> : <FlagIcon />;
   if (m.kind === 'wild') return SPECIES_BY_ID[m.speciesId] ? <PetSprite species={SPECIES_BY_ID[m.speciesId]} stage="adult" size={34} noShadow rays={false} /> : null;
   return <Icon name="bowl" size={22} color="#E8803C" />;
 }
@@ -215,7 +222,7 @@ export function AdventureCard() {
         <Text style={styles.seeAll}>See all ›</Text>
       </Pressable>
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Open today's adventure">
-        <TrailScene height={112} walker={56} moments={today} label={finds ? `${finds} find${finds === 1 ? '' : 's'} today` : 'Walk to find things'} />
+        <TrailScene height={112} walker={56} moments={today} label={`${TRAILS[trailToday(state)].label} · ${finds ? `${finds} find${finds === 1 ? '' : 's'} today` : 'walk to find things'}`} />
       </Pressable>
       {all.length ? (
         all.slice(0, 2).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)
@@ -233,7 +240,7 @@ export function AdventureScreen({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const today = momentsToday(state);
   const all = [...olderWild(state, today), ...today];
-  const pet = A.activePet(state);
+  const pet = buddyOf(state);
   const steps = A.today(state).steps;
   const next = comingUp(state);
   return (
@@ -243,7 +250,7 @@ export function AdventureScreen({ onClose }: { onClose: () => void }) {
         <Pressable onPress={onClose} hitSlop={12} style={[styles.back, { top: insets.top + 12 }]} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={styles.backText}>‹</Text>
         </Pressable>
-        <View style={[styles.place, { top: insets.top + 14 }]}><Text style={styles.placeText}>Today's walk</Text></View>
+        <View style={[styles.place, { top: insets.top + 14 }]}><Text style={styles.placeText}>{TRAILS[trailToday(state)].label} Trail</Text></View>
         <View style={styles.walkWith}>
           <Text style={styles.walkWithK}>Walking with</Text>
           <Text style={styles.walkWithV}>{pet?.nickname ?? 'Your sprite'}</Text>
@@ -254,6 +261,7 @@ export function AdventureScreen({ onClose }: { onClose: () => void }) {
         </View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: insets.bottom + 24 }}>
+        <WalkPanel />
         <View style={styles.card}>
           <Text style={styles.cardTitle}>What happened</Text>
           {all.length ? all.map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} showSteps />) : <Text style={[font.small, { marginTop: 8 }]}>Nothing yet today. Head out for a walk!</Text>}

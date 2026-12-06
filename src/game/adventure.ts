@@ -18,7 +18,9 @@ export type Moment =
   | { kind: 'food'; at: number; foodId: string }
   | { kind: 'potion'; at: number }
   | { kind: 'coins'; at: number; coins: number }
-  | { kind: 'wild'; at: number; wildId: string; speciesId: string; rarity: Rarity };
+  | { kind: 'wild'; at: number; wildId: string; speciesId: string; rarity: Rarity }
+  | { kind: 'snack'; at: number; item: string; buddy?: boolean }
+  | { kind: 'stop'; at: number; n: number; coins?: number; chest?: ChestKind };
 
 export const toMoment = (f: WalkFind): Moment =>
   f.kind === 'wild' ? { kind: 'wild', at: f.at, wildId: f.wild.id, speciesId: f.wild.speciesId, rarity: f.wild.rarity } : (f as Moment);
@@ -58,6 +60,10 @@ export function momentText(m: Moment, pet: string): string {
       return `${pet} found a Small Potion ${where}`;
     case 'coins':
       return pick([`${pet} chased a butterfly and found coins under a leaf`, `${pet} found coins ${where}`, `A friendly squirrel shared some coins with ${pet}`], m.at);
+    case 'snack':
+      return m.buddy ? `${pet} sniffed out a ${m.item}, its favorite!` : `${pet} found a ${m.item} ${where}`;
+    case 'stop':
+      return m.chest ? `Trail stop ${m.n}: a ${CHEST_NAME[m.chest]} was waiting at the end of the trail` : `Trail stop ${m.n}: ${pet} found ${m.coins} coins at the signpost`;
     case 'wild':
       return pick([`A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} peeked out ${where} and followed you home`, `A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} followed ${pet} home`], m.at);
   }
@@ -76,6 +82,10 @@ export function momentReward(m: Moment): string {
       return '+1 potion';
     case 'coins':
       return `+${m.coins}`;
+    case 'snack':
+      return '+1 treat';
+    case 'stop':
+      return m.chest ? 'Chest' : `+${m.coins}`;
     case 'wild':
       return HIDDEN.catching ? 'Battle' : 'Befriend';
   }

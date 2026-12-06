@@ -32,7 +32,11 @@ export function findRows(finds: WalkFind[]): FindRow[] {
               ? { key: 'coins', icon: '🪙', label: `${f.coins} coins`, color: '#FFD24D' }
             : f.kind === 'wild'
               ? { key: `wild:${f.wild.id}`, icon: '⚔️', label: `Wild ${SPECIES_BY_ID[f.wild.speciesId]?.name ?? 'pet'} appeared`, color: ON_DARK[f.wild.rarity] }
-              : { key: `egg:${f.rarity}`, icon: '🥚', label: `${RARITY_INFO[f.rarity].label} egg`, color: ON_DARK[f.rarity] };
+              : f.kind === 'snack'
+                ? { key: `snack:${f.item}`, icon: '🍪', label: f.item, color: '#FFB86B' }
+                : f.kind === 'stop'
+                  ? { key: `stop:${f.n}`, icon: '🚩', label: f.chest ? `Trail stop ${f.n}: chest` : `Trail stop ${f.n}`, color: '#8BE3B0' }
+                  : { key: `egg:${f.rarity}`, icon: '🥚', label: `${RARITY_INFO[f.rarity].label} egg`, color: ON_DARK[f.rarity] };
     const had = rows.get(row.key);
     rows.set(row.key, { ...row, count: (had?.count ?? 0) + 1 });
   }

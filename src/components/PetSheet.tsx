@@ -1,4 +1,6 @@
 import SkinLabel from './SkinLabel';
+import { FriendHearts } from './FriendHearts';
+import * as Fr from '../game/friendship';
 import { PersonalitySheet } from './BuffInfo';
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -97,6 +99,10 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                   <Text style={[styles.chipText, { color: '#6E56CF' }]}>{pers.label}{nb ? ` +${nb.amount} ${St.STAT_INFO[nb.stat].short}` : ''}</Text>
                   <InfoDot onPress={() => setInfo('personality')} label="nature" color="#6E56CF" />
                 </Pressable>
+              </View>
+              <View accessibilityLabel={`Friendship ${Fr.friendOf(pet).level}`}>
+                <FriendHearts pet={pet} />
+                {(() => { const f = Fr.friendOf(pet); return f.max ? <Text style={styles.friendSub}>Best friends!</Text> : <Text style={styles.friendSub}>{f.need - f.into} more to Friendship {f.level + 1}: {Fr.FRIEND_UNLOCKS[f.level + 1]}</Text>; })()}
               </View>
               {isActive ? (
                 <Text style={styles.active}>Active pet</Text>
@@ -316,6 +322,7 @@ const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(24,30,48,0.6)', justifyContent: 'center', alignItems: 'center', padding: space.md, zIndex: 80 },
   sheet: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: space.lg, width: '100%', maxWidth: 460, maxHeight: '96%' },
   head: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  friendSub: { fontSize: 11, fontWeight: '700', color: '#9A5470', marginTop: 1 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -6, marginBottom: 4 },
   sub: { fontSize: 14, fontWeight: '700', color: colors.muted },
   natureChip: { backgroundColor: '#F1EAFB', flexDirection: 'row', alignItems: 'center', gap: 5 },

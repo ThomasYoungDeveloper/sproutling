@@ -13,6 +13,8 @@ import { ProgressBar, RarityBadge } from './ui';
 import { buzz, PopIn, RollingNumber } from './fx';
 import { SKIN_INFO } from '../game/skins';
 import * as W from '../game/wishes';
+import * as Fr from '../game/friendship';
+import { FriendHearts } from './FriendHearts';
 import { colors, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { levelProgress, stageFor } from '../game/scoring';
@@ -475,6 +477,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   // Idle: gentle bob and breathing. Tapping makes the pet hop.
   const bob = useRef(new Animated.Value(0)).current;
   const hop = useRef(new Animated.Value(0)).current;
+  const lastRubRef = useRef(0);
   const step = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -496,6 +499,8 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     ]).start();
   };
   const doPlay = () => {
+    // A rub ends with a lift of the finger; don't count that as a play.
+    if (Date.now() - lastRubRef.current < 700) return;
     buzz('light', 'pop');
     setBurst((b) => b + 1);
     hopOnce();
@@ -720,6 +725,48 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   const lastLevel = useRef(lp.level);
   const [floats, setFloats] = useState<{ id: number; amount: number }[]>([]);
   const [levelUp, setLevelUp] = useState<number | null>(null);
+  // Friendship level-ups: celebrate the next one waiting, then clear it.
+  const waitingUp = Fr.nextFriendUp(state);
+  const [friendUp, setFriendUp] = useState<{ petId: string; level: number } | null>(null);
+  useEffect(() => {
+    if (!waitingUp || friendUp) return;
+    setFriendUp(waitingUp);
+    buzz('success', 'levelup');
+    apply(Fr.clearFriendUp);
+    const t = setTimeout(() => setFriendUp(null), 3000);
+    return () => clearTimeout(t);
+  }, [waitingUp?.petId, waitingUp?.level]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Petting: rub the sprite back and forth for hearts (counts up to 5 times a day).
+  const [petLine, setPetLine] = useState<string | null>(null);
+  const rubbed = useRef(0);
+  const lastRub = lastRubRef;
+  const rub = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: () => { rubbed.current = 0; },
+      onPanResponderMove: (_e, g) => {
+        const travel = Math.abs(g.vx) * 16 + 1;
+        rubbed.current += travel;
+        if (rubbed.current > 40) {
+          rubbed.current = 0;
+          // One pet per moment of rubbing, so a long rub doesn't use up the whole day at once.
+          if (Date.now() - lastRub.current > 900) onRub.current();
+          lastRub.current = Math.max(lastRub.current, Date.now() - 600);
+        }
+      },
+    }),
+  ).current;
+  const onRub = useRef(() => {});
+  onRub.current = () => {
+    lastRub.current = Date.now();
+    setBurstSet(undefined);
+    setBurst((b) => b + 1);
+    buzz('light');
+    const left = Fr.pettingLeft(state);
+    apply(Fr.petPet);
+    setPetLine(left > 0 ? `${pet.nickname} loves that!` : `${pet.nickname} is all cuddled out today`);
+    setTimeout(() => setPetLine(null), 1600);
+  };
   useEffect(() => {
     const gained = total - lastTotal.current;
     lastTotal.current = total;
@@ -771,7 +818,8 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       <Animated.View pointerEvents="box-none" style={[styles.petSpot, { left: width / 2 - PET_SIZE / 2, top: HOME_FEET - PET_SIZE - 6, transform: placeTransform }]}>
         <Animated.View pointerEvents="box-none" style={{ transform: [{ scale: depth }] }}>
           <View style={styles.petShadow} />
-          <Pressable onPress={() => { lastAct.current = Date.now(); doPlay(); }} accessibilityRole="button" accessibilityLabel={`Play with ${pet.nickname}`}>
+          <View {...rub.panHandlers}>
+          <Pressable onPress={() => { lastAct.current = Date.now(); doPlay(); }} accessibilityRole="button" accessibilityLabel={`Play with ${pet.nickname}. Rub to pet`}>
             <Animated.View ref={petBox as any} style={{ transform: [{ scaleX: face }] }}>
               <Animated.View style={{ transform: petTransform }}>
                 <PowerGlow count={buffs.length} size={PET_SIZE} />
@@ -779,6 +827,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
               </Animated.View>
             </Animated.View>
           </Pressable>
+          </View>
           <Hearts burst={burst} set={burstSet} />
         </Animated.View>
       </Animated.View>
@@ -819,6 +868,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
             <View style={[styles.moodDot, { backgroundColor: mi.color }]} />
             <Text style={[styles.sub, { color: mi.color }]} numberOfLines={1}>{mi.label}</Text>
           </Pressable>
+          <FriendHearts pet={pet} size={12} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={styles.stat} accessibilityLabel={`${streak}-day streak${state.shields ? `, ${state.shields} shields` : ''}`}>
@@ -839,13 +889,29 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         </View>
       </View>
 
-      <View style={styles.bubbleWrap} pointerEvents="none">
-        <PopIn key={toyLine ? toyLine.id : toyHint ? 'hint' : mood}>
-          <View style={styles.bubble}>
-            <Text style={styles.bubbleText}>{toyLine ? toyLine.text : toyHint ? 'Drag a toy onto the grass!' : wish && !wish.done ? W.WISHES[wish.kind].ask : wish?.done ? 'You did it! Grant my wish?' : C.moodLine(mood, pet.nickname)}</Text>
-          </View>
+      <View style={styles.bubbleWrap} pointerEvents={wish?.done && !toyLine && !toyHint ? 'box-none' : 'none'}>
+        <PopIn key={toyLine ? toyLine.id : toyHint ? 'hint' : petLine ? `pet${petLine}` : wish?.done ? 'wishdone' : mood}>
+          <Pressable
+            disabled={!(wish?.done && !toyLine && !toyHint)}
+            onPress={() => { buzz('success', 'levelup'); setBurst((b) => b + 1); hopOnce(1.3); apply((s) => W.grantWish(s)); }}
+            style={[styles.bubble, wish?.done && !toyLine && !toyHint && styles.bubbleWish]}
+            accessibilityRole={wish?.done ? 'button' : undefined}
+            accessibilityLabel={wish?.done ? 'Grant the wish: plus XP and friendship' : undefined}
+          >
+            <Text style={styles.bubbleText}>{toyLine ? toyLine.text : toyHint ? 'Drag a toy onto the grass!' : petLine ? petLine : wish && !wish.done ? W.WISHES[wish.kind].ask : wish?.done ? 'You did it! Tap to grant my wish' : C.moodLine(mood, pet.nickname)}</Text>
+          </Pressable>
         </PopIn>
       </View>
+      {friendUp ? (
+        <View style={styles.levelUpWrap} pointerEvents="none">
+          <PopIn key={`f${friendUp.petId}${friendUp.level}`}>
+            <View style={[styles.levelUp, { borderColor: '#F2557A' }]}>
+              <Text style={[styles.levelUpText, { color: '#FF9BB4' }]}>FRIENDSHIP {friendUp.level}!</Text>
+              <Text style={styles.levelUpSub}>{Fr.FRIEND_UNLOCKS[friendUp.level] ?? 'Closer than ever'}</Text>
+            </View>
+          </PopIn>
+        </View>
+      ) : null}
       {levelUp ? (
         <View style={styles.levelUpWrap} pointerEvents="none">
           <PopIn key={levelUp}>
@@ -1016,6 +1082,7 @@ const styles = StyleSheet.create({
   mood: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, borderWidth: 1.5, paddingHorizontal: 9, paddingVertical: 3 },
   moodText: { fontSize: 12, fontWeight: '600' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 86, paddingTop: 30 },
+  bubbleWish: { borderWidth: 2, borderColor: '#F5B82E', backgroundColor: '#FFF7DB' },
   bubbleWrap: { position: 'absolute', top: 104, left: 60, right: 60, alignItems: 'center', zIndex: 15 },
   bubble: { backgroundColor: '#FFFFFF', borderRadius: 16, paddingVertical: 7, paddingHorizontal: 12, maxWidth: 230, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 },
   bubbleText: { fontSize: 13, fontWeight: '600', color: colors.ink, textAlign: 'center' },

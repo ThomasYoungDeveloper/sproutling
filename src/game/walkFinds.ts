@@ -7,6 +7,11 @@ import { addPotions } from './hp';
 import { SPECIES } from './species';
 import { levelFor } from './scoring';
 import { toMoment } from './adventure';
+import { SPECIES_BY_ID } from './species';
+import { TRAIL_MODS, STOP_EVERY, STOP_REWARDS, stopsReached, trailToday } from './trails';
+import { addFriendship, buddyOf, friendLevel, WALK_FRIEND } from './friendship';
+import { archiveDay } from './journal';
+import { FAVORITE_TREAT } from './bond';
 
 /**
  * Walking finds: every 1,000 steps you walk, your pet might sniff out a chest.
@@ -32,6 +37,7 @@ export const MAX_WILD_PER_DAY = 3;
 /** Little coin finds that make walks feel busier. */
 export const COIN_CHANCE = 30; // % per 1,000 steps
 export const MAX_COIN_FINDS_PER_DAY = 6;
+export const MAX_SNACKS_PER_DAY = 3;
 const WILD_ODDS: Partial<Record<Rarity, number>> = { common: 55, uncommon: 30, rare: 12, epic: 3 };
 
 export interface WildEncounter {
@@ -53,13 +59,15 @@ export type WalkFind =
   | { kind: 'food'; foodId: string; at: number }
   | { kind: 'potion'; at: number }
   | { kind: 'wild'; wild: WildEncounter; at: number }
-  | { kind: 'coins'; coins: number; at: number };
+  | { kind: 'coins'; coins: number; at: number }
+  | { kind: 'snack'; item: string; at: number; buddy?: boolean }
+  | { kind: 'stop'; n: number; at: number; coins?: number; chest?: ChestKind };
 
-export function walkFindsToday(s: GameState): { checked: number; found: number; foraged: number; potions: number; wild: number; eggs: number; coins: number } {
+export function walkFindsToday(s: GameState): { checked: number; found: number; foraged: number; potions: number; wild: number; eggs: number; coins: number; snacks: number; stops: number } {
   const w = s.walkFinds;
   return w && w.day === A.todayKey(s)
-    ? { checked: w.checked, found: w.found, foraged: w.foraged ?? 0, potions: w.potions ?? 0, wild: w.wild ?? 0, eggs: w.eggs ?? 0, coins: w.coins ?? 0 }
-    : { checked: 0, found: 0, foraged: 0, potions: 0, wild: 0, eggs: 0, coins: 0 };
+    ? { checked: w.checked, found: w.found, foraged: w.foraged ?? 0, potions: w.potions ?? 0, wild: w.wild ?? 0, eggs: w.eggs ?? 0, coins: w.coins ?? 0, snacks: w.snacks ?? 0, stops: w.stops ?? 0 }
+    : { checked: 0, found: 0, foraged: 0, potions: 0, wild: 0, eggs: 0, coins: 0, snacks: 0, stops: 0 };
 }
 
 /** Wild pets waiting for you (from today and earlier, up to 3). */
@@ -82,15 +90,20 @@ function makeWild(s: GameState, rng: Rng, at: number): WildEncounter {
 export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: number) => Rng): { state: GameState; finds: WalkFind[] } {
   const day = A.todayKey(s);
   const steps = A.today(s).steps;
-  let { checked, found, foraged, potions, wild, eggs, coins } = walkFindsToday(s);
+  let { checked, found, foraged, potions, wild, eggs, coins, snacks, stops } = walkFindsToday(s);
   const target = Math.floor(steps / FIND_EVERY);
   if (target <= checked) return { state: s, finds: [] };
-  let next = s;
+  // A new day: yesterday's walk becomes a journal page first.
+  let next = s.walkFinds && s.walkFinds.day !== day ? archiveDay(s) : s;
+  const mods = TRAIL_MODS[trailToday(s)];
+  const buddy = buddyOf(s);
+  const buddyLv = buddy ? friendLevel(buddy.friendship ?? 0) : 1;
+  const fav = buddy ? FAVORITE_TREAT[SPECIES_BY_ID[buddy.speciesId]?.element ?? 'flower'] : undefined;
   const finds: WalkFind[] = [];
   for (let k = checked + 1; k <= target; k++) {
     if (foraged < MAX_FORAGE_PER_DAY) {
       const frng = rngFor ? rngFor(k + 100000) : seededRng(`food:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
-      if (frng() * 100 < FORAGE_CHANCE) {
+      if (frng() * 100 < FORAGE_CHANCE + mods.forage) {
         const rarity = pickWeighted(FOOD_ODDS as Record<Rarity, number>, frng);
         const pool = WALK_FOODS.filter((f) => f.rarity === rarity);
         const food = pool[Math.floor(frng() * pool.length)] ?? WALK_FOODS[0];
@@ -101,13 +114,13 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
     }
     const xrng = rngFor ? rngFor(k + 200000) : seededRng(`extra:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
     const crng = rngFor ? rngFor(k + 300000) : seededRng(`coins:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
-    if (coins < MAX_COIN_FINDS_PER_DAY && crng() * 100 < COIN_CHANCE) {
+    if (coins < MAX_COIN_FINDS_PER_DAY && crng() * 100 < COIN_CHANCE + mods.coin) {
       const amount = 5 + Math.floor(crng() * 16);
       next = { ...next, coins: next.coins + amount };
       finds.push({ kind: 'coins', coins: amount, at: k * FIND_EVERY });
       coins++;
     }
-    if (potions < 1 && xrng() * 100 < POTION_CHANCE) {
+    if (potions < 1 && xrng() * 100 < POTION_CHANCE + mods.potion) {
       next = addPotions(next, 'small', 1);
       finds.push({ kind: 'potion', at: k * FIND_EVERY });
       potions++;
@@ -119,16 +132,37 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
       finds.push({ kind: 'wild', wild: w, at: k * FIND_EVERY });
       wild++;
     }
+    // Walk buddy: friendship every 2,000 steps, and treats it sniffs out (more at higher friendship).
+    const brng = rngFor ? rngFor(k + 400000) : seededRng(`buddy:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
+    if (buddy && k % 2 === 0) next = addFriendship(next, buddy.id, WALK_FRIEND);
+    if (buddy && fav && snacks < MAX_SNACKS_PER_DAY) {
+      const sure = buddyLv >= 2 && k === 2 && snacks === 0;
+      const chance = (buddyLv >= 4 ? 20 : 10) + mods.snack;
+      if (sure || brng() * 100 < chance) {
+        next = { ...next, items: { ...next.items, [fav]: (next.items[fav] ?? 0) + 1 } };
+        finds.push({ kind: 'snack', item: fav, at: k * FIND_EVERY, buddy: true });
+        snacks++;
+      }
+    }
+    // Trail stops every 2,500 steps.
+    while (stops < stopsReached(k * FIND_EVERY)) {
+      const r = STOP_REWARDS[stops];
+      stops++;
+      if (r.chest) next = A.grantChest(next, r.chest, 'End of the trail', brng);
+      if (r.coins) next = { ...next, coins: next.coins + r.coins };
+      finds.push({ kind: 'stop', n: stops, at: stops * STOP_EVERY, ...(r.coins ? { coins: r.coins } : {}), ...(r.chest ? { chest: r.chest } : {}) });
+    }
     if (found >= MAX_FINDS_PER_DAY) continue;
     const rng = rngFor ? rngFor(k) : seededRng(`${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
     const r = rng() * 100;
-    if (verified && r < EGG_CHANCE && eggs < MAX_EGGS_PER_DAY && !A.basketFull(next)) {
+    const eggChance = EGG_CHANCE * mods.egg;
+    if (verified && r < eggChance && eggs < MAX_EGGS_PER_DAY && !A.basketFull(next)) {
       const rarity = pickWeighted(EGG_ODDS as Record<Rarity, number>, rng);
       next = A.addEgg(next, rarity, rng).state;
       finds.push({ kind: 'egg', rarity, at: k * FIND_EVERY });
       found++;
       eggs++;
-    } else if (r >= (verified ? EGG_CHANCE : 0) && r < (verified ? EGG_CHANCE : 0) + CHEST_CHANCE) {
+    } else if (r >= (verified ? eggChance : 0) && r < (verified ? eggChance : 0) + CHEST_CHANCE + mods.chest) {
       const chest = pickWeighted(CHEST_ODDS as Record<ChestKind, number>, rng);
       next = A.grantChest(next, chest, 'Found on your walk', rng);
       finds.push({ kind: 'chest', chest, at: k * FIND_EVERY });
@@ -137,5 +171,5 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
   }
   const before = s.walkFinds?.day === day ? (s.walkFinds.log ?? []) : [];
   const log = [...before, ...finds.map(toMoment)];
-  return { state: { ...next, walkFinds: { day, checked: target, found, foraged, potions, wild, eggs, coins, log } }, finds };
+  return { state: { ...next, walkFinds: { day, checked: target, found, foraged, potions, wild, eggs, coins, snacks, stops, log } }, finds };
 }
