@@ -84,6 +84,8 @@ export interface OwnedPet {
   moves?: string[];
   /** Game time (ms) until this pet can breed again. */
   restUntil?: number;
+  /** A skinned or shiny pet is protected from being merged away until this is set on purpose. */
+  mergeOk?: boolean;
   /** What this pet is wearing (cosmetic ids). */
   look?: { hat?: string; aura?: string };
   /** HP left after trips and wild fights, in percent (missing = full). Only potions bring it back. */

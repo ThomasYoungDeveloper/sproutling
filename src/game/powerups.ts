@@ -29,6 +29,28 @@ export function chestCrystals(kind: 'bronze' | 'silver' | 'gold' | 'rainbow', rn
 
 export type PowerCheck = { ok: true } | { ok: false; reason: string };
 
+/** Skinned and shiny pets can't be merged away unless you unlock them on purpose. */
+export const isSpecial = (p: OwnedPet) => !!(p.skin || p.shiny);
+export const isProtected = (p: OwnedPet) => isSpecial(p) && !p.mergeOk;
+
+export function setMergeOk(s: GameState, petId: string, ok: boolean): GameState {
+  return { ...s, pets: s.pets.map((p) => (p.id === petId ? (ok ? { ...p, mergeOk: true } : (({ mergeOk: _m, ...rest }) => rest)(p)) : p)) };
+}
+
+/** The stat a crystal would raise: the lowest one that isn't maxed. */
+export function crystalStat(pet: OwnedPet): Stat | null {
+  const v = ivsOf(pet);
+  const open = STATS.filter((k) => v[k] < IV_MAX);
+  return open.length ? open.reduce((lo, k) => (v[k] < v[lo] ? k : lo), open[0]) : null;
+}
+
+/** Spend one crystal on the lowest stat. */
+export function spendCrystalLowest(s: GameState, petId: string): GameState {
+  const pet = s.pets.find((p) => p.id === petId);
+  const k = pet ? crystalStat(pet) : null;
+  return k ? useCrystal(s, petId, k) : s; // eslint-disable-line react-hooks/rules-of-hooks
+}
+
 export function canUseCrystal(s: GameState, petId: string, stat: Stat): PowerCheck {
   const pet = s.pets.find((p) => p.id === petId);
   if (!pet) return { ok: false, reason: 'Pick a pet.' };
@@ -71,6 +93,7 @@ export function canCombine(s: GameState, keepId: string, spareId: string, busyId
   if (s.activePetId === spare.id) return { ok: false, reason: `${spare.nickname} is your active pet. Make another pet active first.` };
   if (s.expedition?.petId === spare.id) return { ok: false, reason: `${spare.nickname} is out exploring.` };
   if (busyIds.includes(spare.id)) return { ok: false, reason: `${spare.nickname} is in a trade.` };
+  if (isProtected(spare)) return { ok: false, reason: `${spare.nickname} is protected because of its ${spare.skin ? 'skin' : 'shine'}.` };
   return { ok: true };
 }
 

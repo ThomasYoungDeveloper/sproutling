@@ -590,6 +590,14 @@ ok(A.applyShields(shielded.state).used === 0, 'shields are not used twice');
   ok(!Pw.canCombine(g, 'b', 'a').ok, 'your active pet can’t be used up as a spare');
   const g2 = Pw.combinePets(g, 'a', 'b');
   ok(g2.pets.length === 2 && !g2.pets.some((p) => p.id === 'b') && St.gradeOf(g2.pets[0]) > St.gradeOf(g.pets[0]), 'combining removes the spare and raises the grade');
+  // Skinned and shiny copies are protected until unlocked on purpose.
+  const gs = { ...g, pets: g.pets.map((p) => (p.id === 'b' ? { ...p, skin: 'rainbow' as const } : p)) } as GameState;
+  ok(!Pw.canCombine(gs, 'a', 'b').ok && Pw.combinePets(gs, 'a', 'b') === gs, 'a skinned copy can’t be merged away while protected');
+  const gu = Pw.setMergeOk(gs, 'b', true);
+  ok(Pw.canCombine(gu, 'a', 'b').ok, 'unlocking it on purpose allows the merge');
+  ok(!Pw.setMergeOk(gu, 'b', false).pets.find((p) => p.id === 'b')!.mergeOk, 'protect again turns it back off');
+  const gc = Pw.spendCrystalLowest(Pw.addCrystals(g, 1), 'b');
+  ok(St.ivsOf(gc.pets.find((p) => p.id === 'b')!).atk === 7 && Pw.crystalsOf(gc) === 0, 'Power up with Crystals raises the lowest stat');
   const gg = A.grantChest(newGame(), 'gold', 'test');
   const og = A.openChestById(gg, gg.chests[0].id)!;
   ok(Pw.crystalsOf(og.state) >= 1 && (og.result.crystals ?? 0) >= 1, 'gold chests always hold a Training Crystal');

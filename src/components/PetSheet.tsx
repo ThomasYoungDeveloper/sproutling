@@ -1,4 +1,3 @@
-import * as U from '../game/unlocks';
 import SkinLabel from './SkinLabel';
 import { PersonalitySheet } from './BuffInfo';
 import React, { useRef, useState } from 'react';
@@ -11,7 +10,6 @@ import { buzz, PopIn } from './fx';
 import { colors, font, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { levelFor, stageFor } from '../game/scoring';
-import { SKIN_INFO } from '../game/skins';
 import * as FD from '../game/food';
 import { ELEMENT_COLOR, ELEMENT_LABEL, NORMAL_COLOR } from '../game/battle';
 import * as St from '../game/stats';
@@ -187,6 +185,7 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                   <Text style={styles.gradeText}>Grade <Text style={{ color: gi.color }}>{grade}%</Text> · {gi.label}</Text>
                   <Text style={styles.link}>Details ›</Text>
                 </Pressable>
+                <PowerUps pet={pet} />
               </View>
             </>
           ) : null}
@@ -267,7 +266,6 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                     </View>
                   ))}
                 </View>
-                {U.unlocked(state, 'breeding') ? <PowerUps pet={pet} /> : <Text style={styles.hint}>{U.lockedText('breeding')} to power up.</Text>}
               </View>
             </>
           ) : null}

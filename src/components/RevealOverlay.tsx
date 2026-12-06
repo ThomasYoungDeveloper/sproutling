@@ -26,10 +26,10 @@ import EggChooser from './EggChooser';
 import { EGG_BASKET } from '../game/actions';
 import EggClimb from './EggClimb';
 import { useGame } from '../state/GameContext';
-import { canCombine, combinePets, combinePreview } from '../game/powerups';
-import { STATS } from '../game/stats';
 import { releaseCoinFly } from './CoinFly';
 import SkinLabel from './SkinLabel';
+import MergeScreen from './MergeScreen';
+import { useOverlay } from './Overlay';
 import { Confetti, Flash, PopIn, Rays, buzz, useCountUp, useIdleWobble, useShake } from './fx';
 import CrystalIcon from './CrystalIcon';
 import ChestIcon from './ChestIcon';
@@ -231,29 +231,24 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
  * you already have with it. Never automatic, so there's always something to trade.
  */
 function DuplicateChoice({ pet, onDone }: { pet: OwnedPet; onDone: () => void }) {
-  const { state, apply } = useGame();
+  const { state } = useGame();
+  const overlay = useOverlay();
   const others = state.pets.filter((p) => p.speciesId === pet.speciesId && p.id !== pet.id);
-  const keep = [...others].sort((a, b) => gradeOf(b) - gradeOf(a) || b.xp - a.xp)[0];
-  if (!keep || !state.pets.some((p) => p.id === pet.id)) return null;
-  const ok = canCombine(state, keep.id, pet.id).ok;
-  const prev = combinePreview(keep, pet);
-  const gain = STATS.reduce((a, k) => a + (prev.after[k] - prev.before[k]), 0);
+  if (!others.length || !state.pets.some((p) => p.id === pet.id)) return null;
   return (
     <PopIn delay={650}>
       <View style={styles.dupe}>
         <Text style={styles.dupeTag}>DUPLICATE · YOU HAVE {others.length + 1}</Text>
-        <Text style={styles.dupeText}>Keep it to trade or breed, or power up {keep.nickname} (+{gain} stat point{gain === 1 ? '' : 's'}).</Text>
-        {ok ? (
-          <Button
-            small
-            label={`Power up ${keep.nickname}`}
-            onPress={() => {
-              buzz('success', 'levelup');
-              apply((s) => combinePets(s, keep.id, pet.id));
-              onDone();
-            }}
-          />
-        ) : null}
+        <Text style={styles.dupeText}>Keep it, or merge two copies to raise a grade. You choose which one stays.</Text>
+        <Button
+          small
+          label="Merge copies"
+          onPress={() => {
+            buzz('light');
+            onDone();
+            setTimeout(() => overlay.setTop(<MergeScreen speciesId={pet.speciesId} mainId={null} onClose={() => overlay.setTop(null)} />), 60);
+          }}
+        />
       </View>
     </PopIn>
   );

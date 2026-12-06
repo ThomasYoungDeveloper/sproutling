@@ -22,6 +22,7 @@ import BadgeMedal from '../components/BadgeMedal';
 import { markSeenNew, useIsNew } from '../lib/newDots';
 import NurseryCard from '../components/NurseryCard';
 import PetSheet from '../components/PetSheet';
+import CopiesSheet from '../components/CopiesSheet';
 import PetZoom from '../components/PetZoom';
 import { pointsLeft } from '../game/stats';
 import * as A from '../game/actions';
@@ -88,6 +89,14 @@ export default function DexScreen() {
   const [filter, setFilter] = useState<DexFilter>('all');
   const [allStyles, setAllStyles] = useState(false);
   const [section, setSection] = useState<'team' | 'dex' | 'nursery'>('team');
+  const [teamFilter, setTeamFilter] = useState<'all' | 'merge'>('all');
+  const groups: (typeof state.pets)[] = [];
+  for (const p of state.pets) {
+    const g = groups.find((x) => x[0].speciesId === p.speciesId);
+    if (g) g.push(p);
+    else groups.push([p]);
+  }
+  const mergeable = groups.filter((g) => g.length > 1).length;
   const shinyIds = [...new Set(state.pets.filter((p) => p.shiny).map((p) => p.speciesId))];
   const filtered = filter === 'all' ? [] : filter === 'shiny' ? SPECIES.filter((sp) => shinyIds.includes(sp.id)) : SPECIES.filter((sp) => state.skinDex?.[skinKey(sp.id, filter)]);
 
@@ -105,21 +114,43 @@ export default function DexScreen() {
       {section === 'team' ? (
       <Card>
         <SectionHead title="Your team" meta={`${state.pets.length} pets`} />
+        {mergeable > 0 ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['all', 'merge'] as const).map((f) => (
+              <Pressable key={f} onPress={() => setTeamFilter(f)} style={[styles.teamChip, teamFilter === f && styles.teamChipOn]} accessibilityRole="button" accessibilityState={{ selected: teamFilter === f }}>
+                <Text style={[styles.teamChipText, teamFilter === f && { color: '#FFFFFF' }]}>{f === 'all' ? 'All' : `Can merge · ${mergeable}`}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.grid}>
-          {state.pets.map((p) => {
+          {groups.filter((g) => teamFilter === 'all' || g.length > 1).map((group) => {
+            // Copies of the same sprite stack into one card; tapping shows them all, so nothing is picked for you.
+            const p = group.find((x) => x.id === state.activePetId) ?? group[0];
             const sp = SPECIES_BY_ID[p.speciesId];
-            const active = p.id === state.activePetId;
+            const active = group.some((x) => x.id === state.activePetId);
+            const stack = group.length > 1;
             return (
-              <Pressable key={p.id} onPress={() => overlay.open(<PetSheet petId={p.id} onClose={overlay.close} />)} style={[styles.tile, { backgroundColor: ELEMENT_TINT[sp.element], borderColor: 'transparent' }, active && styles.active]} accessibilityLabel={`Open ${p.nickname}`}>
+              <Pressable
+                key={p.id}
+                onPress={() => overlay.open(stack ? <CopiesSheet speciesId={p.speciesId} onClose={overlay.close} /> : <PetSheet petId={p.id} onClose={overlay.close} />)}
+                style={[styles.tile, { backgroundColor: ELEMENT_TINT[sp.element], borderColor: 'transparent' }, active && styles.active, stack && styles.stackTile]}
+                accessibilityLabel={stack ? `${sp.name}: ${group.length} copies. Open to see them all or merge` : `Open ${p.nickname}`}
+              >
                 <PetSprite species={sp} stage={stageFor(p.xp)} size={86} shiny={p.shiny} skin={p.skin} hat={p.look?.hat} aura={p.look?.aura} />
-                <View style={styles.lv}><Text style={styles.lvText}>Lv {levelFor(p.xp)}</Text></View>
-                {p.skin ? <View style={styles.skinBadge} pointerEvents="none"><SkinLabel skin={p.skin} /></View> : null}
-                {pointsLeft(p) > 0 ? <View style={styles.pts}><Text style={styles.ptsText}>+{pointsLeft(p)}</Text></View> : null}
-                <Text style={styles.name} numberOfLines={1}>{p.nickname}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, alignItems: 'center' }}>
-                  <GradeChip grade={gradeOf(p)} />
-                  {active ? <Chip label="Active" /> : <RarityBadge rarity={sp.rarity} />}
-                </View>
+                {stack ? null : <View style={styles.lv}><Text style={styles.lvText}>Lv {levelFor(p.xp)}</Text></View>}
+                {!stack && p.skin ? <View style={styles.skinBadge} pointerEvents="none"><SkinLabel skin={p.skin} /></View> : null}
+                {!stack && pointsLeft(p) > 0 ? <View style={styles.pts}><Text style={styles.ptsText}>+{pointsLeft(p)}</Text></View> : null}
+                <Text style={styles.name} numberOfLines={1}>{stack ? sp.name : p.nickname}</Text>
+                {stack ? (
+                  <View style={styles.mergeChip}><Text style={styles.mergeChipText} numberOfLines={1}>{group.length} copies · Merge</Text></View>
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, alignItems: 'center' }}>
+                    <GradeChip grade={gradeOf(p)} />
+                    {active ? <Chip label="Active" /> : <RarityBadge rarity={sp.rarity} />}
+                  </View>
+                )}
+                {stack && active ? <Chip label="Active inside" /> : null}
               </Pressable>
             );
           })}
@@ -226,6 +257,12 @@ const styles = StyleSheet.create({
   dexGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dexTile: { width: '23%', flexGrow: 0, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, minHeight: 76 },
   dexName: { fontWeight: '600', fontSize: 12, color: colors.ink },
+  stackTile: { shadowColor: '#7C5CE0', shadowOpacity: 0.35, shadowRadius: 0, shadowOffset: { width: 5, height: 5 }, elevation: 3 },
+  mergeChip: { backgroundColor: '#7C5CE0', borderRadius: 999, paddingHorizontal: 6, paddingVertical: 3 },
+  mergeChipText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  teamChip: { backgroundColor: '#F3EFFF', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  teamChipOn: { backgroundColor: colors.ink },
+  teamChipText: { color: '#4B3A9A', fontWeight: '900', fontSize: 13 },
   tile: { width: '30%', minWidth: 96, flexGrow: 1, maxWidth: 140, alignItems: 'center', gap: 4, padding: space.sm, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FAFCFB' },
   active: { borderColor: colors.mint, backgroundColor: colors.mintSoft },
   name: { fontWeight: '600', fontSize: 13, color: colors.ink },
