@@ -19,6 +19,8 @@ import * as A from '../game/actions';
 import type { Egg } from '../game/types';
 import { shortNumber } from '../lib/shortNumber';
 import EggChooser from '../components/EggChooser';
+import { FeaturedCard, HatchAllSheet, OddsSheet } from '../components/HatchExtras';
+import { postMoment } from '../lib/moments';
 
 /** Harvest Eggs: warm orange with autumn spots, so they stand out in the basket. */
 const HARVEST_EGG = '#F6A13A';
@@ -48,6 +50,17 @@ export default function EggsScreen() {
   };
 
   const openShop = () => overlay.open(<IncubatorSheet onClose={overlay.close} />);
+  const day = A.todayKey(state);
+  const readyEggs = incubating.filter(A.isReady);
+  const openOdds = () => overlay.open(<OddsSheet day={day} rarity={shown?.rarity} onClose={overlay.close} />);
+  const hatchEverything = () => {
+    const r = A.hatchAll(state);
+    if (!r.hatched.length) return;
+    apply(() => r.state);
+    // Every hatch still goes to your guild chat.
+    for (const h of r.hatched) postMoment('hatch', h.pet);
+    overlay.open(<HatchAllSheet items={r.hatched.map((h) => ({ pet: h.pet, isNew: h.isNew, rarity: h.egg.rarity, eggId: h.egg.id }))} onClose={overlay.close} />);
+  };
 
   return (
     <View style={{ gap: space.md }}>
@@ -55,7 +68,10 @@ export default function EggsScreen() {
         <View style={styles.hero}>
           <View style={styles.heroHead}>
             <Text style={styles.heroTitle}>Incubators</Text>
-            <View style={styles.usePill}><Text style={styles.useText}>{incubating.length} of {state.incubatorSlots} in use</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable onPress={openOdds} hitSlop={8} accessibilityRole="button" accessibilityLabel="See the odds" style={styles.usePill}><Text style={[styles.useText, { color: '#2E7FD0', fontWeight: '800' }]}>Odds</Text></Pressable>
+              <View style={styles.usePill}><Text style={styles.useText}>{incubating.length} of {state.incubatorSlots} in use</Text></View>
+            </View>
           </View>
           <IncubatorArt size={190} warm={!!shown}>
             {shown ? (
@@ -76,8 +92,15 @@ export default function EggsScreen() {
               </View>
               {A.isReady(shown) ? (
                 <>
-                  <Text style={styles.heroSub}>It's cracking! Ready to hatch.</Text>
-                  <Button primary label="Hatch!" onPress={() => hatch(shown)} style={{ alignSelf: 'stretch', marginHorizontal: space.xl }} />
+                  <Text style={styles.heroSub}>{readyEggs.length > 1 ? `${readyEggs.length} eggs are ready!` : "It's cracking! Ready to hatch."}</Text>
+                  {readyEggs.length > 1 ? (
+                    <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginHorizontal: space.md }}>
+                      <Button primary label={`Hatch all (${readyEggs.length})`} onPress={hatchEverything} style={{ flex: 1.4 }} />
+                      <Button label="One by one" onPress={() => hatch(shown)} style={{ flex: 1 }} />
+                    </View>
+                  ) : (
+                    <Button primary label="Hatch!" onPress={() => hatch(shown)} style={{ alignSelf: 'stretch', marginHorizontal: space.xl }} />
+                  )}
                 </>
               ) : (
                 <View style={{ alignSelf: 'stretch', gap: 4, paddingHorizontal: space.md }}>
@@ -133,6 +156,8 @@ export default function EggsScreen() {
           </View>
         </View>
       </View>
+
+      <FeaturedCard day={day} onOdds={openOdds} />
 
       {overflow.length ? (
         <Pressable onPress={() => overlay.open(<EggChooser onClose={overlay.close} />)} style={styles.waitCard} accessibilityRole="button" accessibilityLabel={`${overflow.length === 1 ? 'An egg is' : `${overflow.length} eggs are`} waiting. Your basket is full. Open to make room`}>

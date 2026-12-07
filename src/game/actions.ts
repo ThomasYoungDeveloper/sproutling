@@ -11,8 +11,9 @@ import { BRED_SKIN_BOOST, rollSkin, skinKey } from './skins';
 import { randomPersonality, rollIvs, inheritIvs } from './stats';
 import { OLD_SNACK_NAMES, openChest, RAINBOW_STREAK, RAINBOW_UPGRADE_CHANCE, type ChestResult } from './loot';
 import { addDye, rollDye } from './dyes';
-import { speciesOfRarity, SPECIES, SPECIES_BY_ID } from './species';
+import { SPECIES, SPECIES_BY_ID } from './species';
 import { SHINY_CHANCE, stepsToHatch, eggSteps } from './rarity';
+import { featuredFor, pickHatchSpecies } from './featured';
 import { makeId, pickOne, type Rng, defaultRng } from './random';
 
 /**
@@ -364,7 +365,7 @@ export function hatch(s: GameState, eggId: string, rng: Rng = defaultRng): Hatch
   const egg = s.eggs.find((e) => e.id === eggId);
   if (!egg || !isReady(egg)) return null;
   // Nursery eggs already know which pet is inside; wild eggs pick one of their rarity.
-  const species = (egg.bred && SPECIES_BY_ID[egg.bred.speciesId]) || pickOne(speciesOfRarity(egg.rarity), rng);
+  const species = (egg.bred && SPECIES_BY_ID[egg.bred.speciesId]) || pickHatchSpecies(egg.rarity, featuredFor(todayKey(s)), rng);
   const skin = egg.skin ?? rollSkin(rng, egg.bred ? BRED_SKIN_BOOST : 1, egg.bred?.parentSkins ?? []);
   const pet: OwnedPet = {
     id: makeId(rng),
@@ -391,6 +392,19 @@ export function hatch(s: GameState, eggId: string, rng: Rng = defaultRng): Hatch
       ...(skin ? { skinDex: { ...s.skinDex, [skinKey(species.id, skin)]: true as const } } : {}),
     },
   };
+}
+
+/** Hatches every ready egg in the incubators, in order. */
+export function hatchAll(s: GameState, rng: Rng = defaultRng): { state: GameState; hatched: (Hatched & { egg: Egg })[] } {
+  let next = s;
+  const hatched: (Hatched & { egg: Egg })[] = [];
+  for (const egg of s.eggs.filter(isReady)) {
+    const r = hatch(next, egg.id, rng);
+    if (!r) continue;
+    next = r.state;
+    hatched.push({ ...r, egg });
+  }
+  return { state: next, hatched };
 }
 
 export const setActivePet = (s: GameState, id: string): GameState => (s.pets.some((p) => p.id === id) ? { ...s, activePetId: id } : s);

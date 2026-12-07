@@ -1297,4 +1297,23 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const egg = g1.eggs[g1.eggs.length - 1];
   ok(egg.incubating && R.eggSteps(egg) === 500 && In.giveFirstEgg(g1) === g1, 'the intro gives one 500-step egg, already warming');
 }
+// Hatching upgrades: featured sprites, real odds, Hatch all.
+{
+  const Fe: any = require('../src/game/featured');
+  const f = Fe.featuredFor('2026-12-07');
+  ok(f.length === 3 && ['uncommon', 'rare', 'epic'].every((r, i) => SPECIES.find((x) => x.id === f[i])!.rarity === r), 'one Uncommon, one Rare and one Epic are featured');
+  ok(JSON.stringify(Fe.featuredFor('2026-12-13')) === JSON.stringify(f) && JSON.stringify(Fe.featuredFor('2026-12-14')) !== JSON.stringify(f), 'picks last Monday to Sunday, then change');
+  ok(Fe.featuredDaysLeft('2026-12-07') === 7 && Fe.featuredDaysLeft('2026-12-13') === 1, 'days left count down to Sunday');
+  const odds = Fe.speciesOdds('rare', f);
+  const sum = odds.reduce((n: number, o: any) => n + o.chance, 0);
+  const star = odds.find((o: any) => o.featured), plain = odds.find((o: any) => !o.featured);
+  ok(Math.abs(sum - 1) < 1e-9 && Math.abs(star.chance / plain.chance - 3) < 1e-9, 'odds add up to 100% and featured sprites are exactly 3x');
+  let hits = 0;
+  const rng = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
+  for (let i = 0; i < 6000; i++) if (Fe.pickHatchSpecies('rare', f, rng).id === star.species.id) hits++;
+  ok(Math.abs(hits / 6000 - star.chance) < 0.02, 'hatching follows the shown odds');
+  let g: GameState = { ...t, incubatorSlots: 4, eggs: [0, 1, 2, 3].map((i) => ({ id: 'ha' + i, rarity: 'common', stepsWalked: 999999, incubating: i < 3 } as Egg)) };
+  const r = A.hatchAll(g);
+  ok(r.hatched.length === 3 && r.state.eggs.length === 1 && r.state.pets.length === g.pets.length + 3, 'Hatch all hatches every ready egg and nothing else');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
