@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './ScaledText';
+import { TrailRows } from './TrailAdventure';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import PetSprite from './PetSprite';
@@ -45,7 +46,7 @@ export function WalkPanel() {
               <Text style={styles.title}>Walk buddy: {buddy.nickname}</Text>
               <FriendHearts pet={buddy} />
               <Text style={styles.sub}>
-                {ELEMENT_LABEL[bsp.element]} buddies sniff out {fav}. +1 friendship every 2,000 steps.
+                Fights the trail&apos;s wild sprites for you. {ELEMENT_LABEL[bsp.element]} buddies sniff out {fav}. +1 friendship every 2,000 steps.
               </Text>
             </View>
             <Pressable onPress={() => overlay.setTop(<BuddyPicker onClose={closeTop} />)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change walk buddy">
@@ -76,26 +77,8 @@ export function WalkPanel() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.title}>{canChange ? "Today's trail" : `Today's trail: ${T.TRAILS[trail].label}`}</Text>
-        <View style={styles.chips}>
-          {T.TRAIL_IDS.map((id) => {
-            const on = id === trail;
-            return (
-              <Pressable
-                key={id}
-                disabled={!canChange}
-                onPress={() => { buzz('light'); apply((s) => T.setTrail(s, id)); }}
-                style={[styles.chip, { backgroundColor: T.TRAILS[id].tint }, on && styles.chipOn, !canChange && !on && { opacity: 0.45 }]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on, disabled: !canChange }}
-                accessibilityLabel={`${T.TRAILS[id].label}: ${T.TRAILS[id].blurb}`}
-              >
-                <Text style={styles.chipText}>{T.TRAILS[id].label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text style={styles.sub}>{T.TRAILS[trail].blurb}. {canChange ? 'You can switch until your first stop.' : 'Set for today. Pick a new one tomorrow.'}</Text>
+        <Text style={[styles.title, { marginBottom: 8 }]}>{canChange ? 'Pick today\'s trail' : `Today's trail: ${T.TRAILS[trail].label}`}</Text>
+        <TrailRows />
       </View>
 
       <Pressable onPress={() => overlay.setTop(<JournalScreen onClose={closeTop} />)} style={({ pressed }) => [styles.card, styles.rowBetween, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Open the walk journal">

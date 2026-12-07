@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGame } from '../state/GameContext';
 import { healthProvider, isVerified } from './health';
 import * as A from '../game/actions';
-import { rollWalkFinds, type WalkFind } from '../game/walkFinds';
+import { advanceWalk, type WalkFind } from '../game/walkFinds';
 import { RARITY_INFO } from '../game/rarity';
 import { FOOD_BY_ID } from '../game/food';
 import { SPECIES_BY_ID } from '../game/species';
@@ -54,16 +54,18 @@ export function useWalkFinds(ready: boolean): [WalkRecapData | null, () => void]
   useEffect(() => {
     if (!ready || !state.activePetId) return;
     const verified = isVerified(healthProvider());
-    const { finds } = rollWalkFinds(state, verified);
+    const now = Date.now();
+    const r = advanceWalk(state, verified, now);
+    if (r.state === state) return;
     const checkedBefore = state.walkFinds?.day === A.todayKey(state) ? state.walkFinds.checked : -1;
-    if (Math.floor(steps / 1000) <= checkedBefore) return;
-    apply((s) => rollWalkFinds(s, verified).state);
-    if (!finds.length) return;
-    const walked = (Math.floor(steps / 1000) - Math.max(0, checkedBefore)) * 1000;
+    apply((s) => advanceWalk(s, verified, now).state);
+    const moments = [...r.finds.map(toMoment), ...r.fights];
+    if (!moments.length) return;
+    const walked = Math.max(0, (Math.floor(steps / 1000) - Math.max(0, checkedBefore)) * 1000);
     // Several syncs in a row add up into one recap.
-    setNote((prev) => ({ moments: [...(prev?.moments ?? []), ...finds.map(toMoment)].sort((a, b) => a.at - b.at), steps: (prev?.steps ?? 0) + walked }));
-    play(finds.some((f) => f.kind === 'egg') ? 'crack' : 'chest');
-  }, [ready, steps, state.activePetId]);
+    setNote((prev) => ({ moments: [...(prev?.moments ?? []), ...moments].sort((a, b) => a.at - b.at), steps: (prev?.steps ?? 0) + walked }));
+    play(r.finds.some((f) => f.kind === 'egg') ? 'crack' : 'chest');
+  }, [ready, steps, state.activePetId, state.walkFinds?.forks]);
 
   return [note, () => setNote(null)];
 }

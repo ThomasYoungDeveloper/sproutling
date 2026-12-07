@@ -61,7 +61,7 @@ const ALL_BADGES: Badge[] = [
   { id: 'water', name: 'Hydrated', icon: 'drop', what: 'Days at your water goal', steps: [10, 50, 100, 250, 500], value: (s) => days(s).filter((d) => d.water > 0 && d.water >= (d.waterGoal ?? 8)).length },
   { id: 'sleep', name: 'Well Rested', icon: 'moon', what: 'Nights with 7+ hours', steps: [10, 50, 100, 250, 500], value: (s) => days(s).filter((d) => d.sleepHours >= 7).length },
   { id: 'battler', name: 'Battler', icon: 'sword', what: 'Battles won', steps: [10, 50, 150, 400, 1000], value: (s) => s.battle?.wins ?? 0 },
-  { id: 'explorer', name: 'Explorer', icon: 'map', what: 'Trips finished', steps: [10, 50, 150, 400, 1000], value: (s) => s.stats?.expeditions ?? 0 },
+  { id: 'explorer', name: 'Explorer', icon: 'map', what: 'Trails finished (10,000 steps)', steps: [10, 50, 150, 400, 1000], value: (s) => s.stats?.expeditions ?? 0 },
   { id: 'gifts', name: 'Gift Giver', icon: 'gift', what: 'Gifts sent to friends', steps: [10, 50, 150, 400, 1000], value: (s) => s.stats?.gifts ?? 0 },
   { id: 'trader', name: 'Trader', icon: 'swap', what: 'Trades finished', steps: [5, 25, 75, 200, 500], value: (s) => Object.keys(s.appliedTrades ?? {}).length },
   { id: 'cheer', name: 'Cheerleader', icon: 'cheer', what: 'Reactions on friends’ and guild moments', steps: [10, 50, 150, 400, 1000], value: (s) => s.stats?.reactions ?? 0 },

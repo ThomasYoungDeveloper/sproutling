@@ -20,7 +20,10 @@ export type Moment =
   | { kind: 'coins'; at: number; coins: number }
   | { kind: 'wild'; at: number; wildId: string; speciesId: string; rarity: Rarity }
   | { kind: 'snack'; at: number; item: string; buddy?: boolean }
-  | { kind: 'stop'; at: number; n: number; coins?: number; chest?: ChestKind };
+  | { kind: 'stop'; at: number; n: number; coins?: number; chest?: ChestKind }
+  | { kind: 'fight'; at: number; speciesId: string; name: string; won: boolean; hpAfter: number; coins: number; xp: number; fork?: number }
+  | { kind: 'fork'; at: number; n: number; choice: 'safe' | 'risky'; coins?: number }
+  | { kind: 'guardian'; at: number; speciesId: string };
 
 export const toMoment = (f: WalkFind): Moment =>
   f.kind === 'wild' ? { kind: 'wild', at: f.at, wildId: f.wild.id, speciesId: f.wild.speciesId, rarity: f.wild.rarity } : (f as Moment);
@@ -42,7 +45,7 @@ export function comingUp(s: GameState, n = 3): number[] {
 const PLACES = ['by the old oak', 'under a mossy log', 'near the pond', 'behind a hedge', 'in the tall grass', 'beside a sleepy fox den', 'under a park bench', 'at the bottom of a hill', 'next to a lamppost', 'in a pile of leaves'];
 const CHEST_NAME: Record<ChestKind, string> = { bronze: 'Bronze chest', silver: 'Silver chest', gold: 'Gold chest', rainbow: 'Rainbow Chest' };
 
-const pick = <T,>(list: T[], seed: number) => list[Math.abs(seed) % list.length];
+const pick = <T,>(list: T[], seed: number) => list[Math.abs(Math.floor(seed)) % list.length];
 
 /** The story line for a moment. Always the same for the same moment. */
 export function momentText(m: Moment, pet: string): string {
@@ -64,6 +67,12 @@ export function momentText(m: Moment, pet: string): string {
       return m.buddy ? `${pet} sniffed out a ${m.item}, its favorite!` : `${pet} found a ${m.item} ${where}`;
     case 'stop':
       return m.chest ? `Trail stop ${m.n}: a ${CHEST_NAME[m.chest]} was waiting at the end of the trail` : `Trail stop ${m.n}: ${pet} found ${m.coins} coins at the signpost`;
+    case 'fight':
+      return m.won ? `${pet} beat a ${m.name}${m.fork ? ' on the risky path' : ''} (${m.hpAfter}% HP left)` : `${pet} was knocked out by a ${m.name} and is resting`;
+    case 'fork':
+      return m.choice === 'safe' ? `Stop ${m.n}: ${pet} took the safe path and found ${m.coins} coins` : `Stop ${m.n}: ${pet} took the risky path`;
+    case 'guardian':
+      return `You beat ${SPECIES_BY_ID[m.speciesId]?.name ?? 'the'} Guardian at the end of the trail!`;
     case 'wild':
       return pick([`A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} peeked out ${where} and followed you home`, `A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} followed ${pet} home`], m.at);
   }
@@ -86,6 +95,12 @@ export function momentReward(m: Moment): string {
       return '+1 treat';
     case 'stop':
       return m.chest ? 'Chest' : `+${m.coins}`;
+    case 'fight':
+      return m.won ? `+${m.xp} XP` : 'Knocked out';
+    case 'fork':
+      return m.choice === 'safe' ? `+${m.coins}` : 'Risky';
+    case 'guardian':
+      return 'Gold chest';
     case 'wild':
       return HIDDEN.catching ? 'Battle' : 'Befriend';
   }

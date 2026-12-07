@@ -66,8 +66,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'win1', name: 'First Victory', emoji: '⚔️', desc: 'Win a battle', group: 'Adventure', goal: 1, value: (s) => s.battle?.wins ?? 0, reward: { coins: 30 } },
   { id: 'win10', name: 'Champion', emoji: '🥇', desc: 'Win 10 battles', group: 'Adventure', goal: 10, value: (s) => s.battle?.wins ?? 0, reward: { chest: 'silver', coins: 100 } },
   { id: 'win50', name: 'Arena Legend', emoji: '👑', desc: 'Win 50 battles', group: 'Adventure', goal: 50, value: (s) => s.battle?.wins ?? 0, reward: { chest: 'gold', coins: 400 } },
-  { id: 'explore1', name: 'Explorer', emoji: '🧭', desc: 'Finish an expedition', group: 'Adventure', goal: 1, value: (s) => s.stats?.expeditions ?? 0, reward: { coins: 30 } },
-  { id: 'explore10', name: 'Adventurer', emoji: '🗺️', desc: 'Finish 10 expeditions', group: 'Adventure', goal: 10, value: (s) => s.stats?.expeditions ?? 0, reward: { chest: 'silver', coins: 100 } },
+  { id: 'explore1', name: 'Explorer', emoji: '🧭', desc: 'Finish a trail (10,000 steps in a day)', group: 'Adventure', goal: 1, value: (s) => s.stats?.expeditions ?? 0, reward: { coins: 30 } },
+  { id: 'explore10', name: 'Adventurer', emoji: '🗺️', desc: 'Finish 10 trails', group: 'Adventure', goal: 10, value: (s) => s.stats?.expeditions ?? 0, reward: { chest: 'silver', coins: 100 } },
   { id: 'trade1', name: 'Trading Buddy', emoji: '🤝', desc: 'Complete a trade with a friend', group: 'Adventure', goal: 1, value: (s) => Object.keys(s.appliedTrades ?? {}).length, reward: { chest: 'bronze' } },
 
   { id: 'style5', name: 'Fashionista', emoji: '👗', desc: 'Own 5 dress-up items', group: 'Style', goal: 5, value: wardrobeCount, reward: { coins: 60 } },

@@ -60,7 +60,7 @@ export default function Tutorial() {
           },
           {
             art: 'lock', tint: '#E9E3FF', title: 'Everything is open',
-            body: 'Battle wild sprites, climb the Sky Tower, send pets on trips and raise babies in the Nursery.',
+            body: 'Battle wild sprites, climb the Sky Tower, walk harder trails and raise babies in the Nursery.',
             tips: ['Battles live on the Battle tab', 'Pets can use the Nursery once they reach level 6'],
           },
         ]),

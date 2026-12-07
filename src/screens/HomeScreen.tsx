@@ -93,7 +93,7 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
       ) : null}
 
       <EventCard />
-      {U.unlocked(state, 'trips') ? <ExpeditionCard /> : null}
+      {state.expedition ? <ExpeditionCard /> : null}
       </View>
     </View>
   );

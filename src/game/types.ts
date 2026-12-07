@@ -177,7 +177,7 @@ export interface GameState {
   /** Completed trades already swapped into this save. */
   appliedTrades?: Record<string, true>;
   /** Walking finds today: how many 1,000-step marks were rolled and how many finds came up. */
-  walkFinds?: { day: string; checked: number; found: number; foraged?: number; potions?: number; wild?: number; eggs?: number; coins?: number; snacks?: number; stops?: number; log?: import('./adventure').Moment[] };
+  walkFinds?: { day: string; checked: number; found: number; foraged?: number; potions?: number; wild?: number; eggs?: number; coins?: number; snacks?: number; stops?: number; log?: import('./adventure').Moment[]; fightsDone?: string[]; forks?: import('./trailFights').Fork[]; guardian?: import('./trailFights').Guardian };
   /** Today's trail (see trails.ts) and every trail ever walked. */
   trail?: { day: string; id: import('./trails').TrailId };
   trailsSeen?: import('./trails').TrailId[];

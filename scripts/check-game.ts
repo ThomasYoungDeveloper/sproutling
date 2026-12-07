@@ -1320,4 +1320,54 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const r = A.hatchAll(g);
   ok(r.hatched.length === 3 && r.state.eggs.length === 1 && r.state.pets.length === g.pets.length + 3, 'Hatch all hatches every ready egg and nothing else');
 }
+// One Adventure: trail fights, forks, the Guardian, harder trails.
+{
+  const Tr: any = require('../src/game/trails');
+  const TF: any = require('../src/game/trailFights');
+  const W: any = require('../src/game/walkFinds');
+  const HP: any = require('../src/game/hp');
+  let g = { ...t, wildPending: [], walkFinds: undefined, days: {}, trail: undefined } as GameState;
+  const pid = g.activePetId!;
+  g = { ...g, pets: g.pets.map((p) => (p.id === pid ? { ...p, xp: 5000, hpPct: 100 } : p)) };
+  ok(TF.planTrailFights('2026-12-07', 'meadow', []).length === 1 && TF.planTrailFights('2026-12-07', 'mountain', []).length === 4, 'each trail has its own number of fights');
+  ok(TF.planTrailFights('2026-12-07', 'beach', [{ n: 1, openedAt: 0, choice: 'risky' }]).length === 4, 'a risky fork adds two fights');
+  ok(TF.planTrailFights('2026-12-07', 'caves', []).every((f: any) => f.at >= 500 && f.at <= 9500), 'fights are spread through the walk');
+  g = Tr.setTrail(g, 'caves');
+  let w = A.addSteps(g, 6000);
+  const now = 1_800_000_000_000;
+  const r1 = W.advanceWalk(w, true, now);
+  w = r1.state;
+  const fights = (w.walkFinds!.log ?? []).filter((m: any) => m.kind === 'fight');
+  ok(fights.length >= 1, 'your buddy fights wild sprites as your steps add up');
+  ok(fights.every((m: any) => ['stone', 'toxic'].includes(require('../src/game/species').SPECIES_BY_ID[m.speciesId].element)), 'trail fights use that trail\'s wild sprites');
+  ok(HP.hpPct(w.pets.find((p) => p.id === pid)) === (fights[fights.length - 1] as any).hpAfter, 'your buddy keeps the HP it ends on');
+  ok(W.advanceWalk(w, true, now).state === w, 'running again changes nothing (no re-rolls)');
+  ok((w.walkFinds!.forks ?? []).length === 2 && TF.openFork(w)?.n === 2 && w.walkFinds!.forks!.find((f: any) => f.n === 1)?.choice === 'safe', 'forks open at stops 1 and 2; one already walked past counts as safe');
+  const c0 = w.coins;
+  let ws = TF.chooseFork(w, 2, 'safe');
+  ok(ws.coins === c0 + TF.FORK_SAFE_COINS && !TF.openFork(ws), 'the safe path pays 40 coins');
+  ok(TF.chooseFork(ws, 2, 'risky') === ws, 'a fork can only be picked once');
+  const wa = W.advanceWalk(w, true, now + TF.FORK_AUTO_MS + 1).state;
+  ok(wa.walkFinds!.forks!.find((f: any) => f.n === 2)?.choice === 'safe' && wa.walkFinds!.forks!.find((f: any) => f.n === 2)?.auto, 'an unpicked fork goes safe after an hour');
+  const wr = W.advanceWalk(TF.chooseFork(w, 2, 'risky'), true, now).state;
+  const before = (w.walkFinds!.log ?? []).filter((m: any) => m.kind === 'fight').length;
+  const after = (wr.walkFinds!.log ?? []).filter((m: any) => m.kind === 'fight').length;
+  ok(after >= before, 'risky path fights run once the steps reach them');
+  // Knocked out: no more fights today.
+  let ko = { ...w, pets: w.pets.map((p) => (p.id === pid ? { ...p, hpPct: 0 } : p)) };
+  ko = A.addSteps(ko, 4000);
+  const kr = W.advanceWalk(ko, true, now).state;
+  ok((kr.walkFinds!.log ?? []).filter((m: any) => m.kind === 'fight').length === before, 'a knocked-out buddy doesn\'t fight');
+  // Guardian at 10,000.
+  let gd = W.advanceWalk(A.addSteps(w, 4000), true, now).state;
+  const gu = TF.guardianToday(gd);
+  ok(!!gu && !gu.won, 'the Trail Guardian waits at 10,000 steps');
+  const ch = gd.chests.length;
+  gd = TF.winGuardian(gd);
+  ok(gd.chests.length === ch + 1 && gd.chests[gd.chests.length - 1].kind === 'gold' && TF.guardianToday(gd).won, 'beating the Guardian gives a Gold chest');
+  ok(TF.winGuardian(gd) === gd, 'the Guardian pays once a day');
+  // Harder trails need account levels.
+  const low = { ...t, xp: 0, days: {} } as GameState;
+  ok(!Tr.trailOpen(low, 'shrine') && Tr.setTrail(low, 'mountain') === low && Tr.trailOpen(low, 'beach'), 'Sakura Shrine and Moon Mountain open with account level');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

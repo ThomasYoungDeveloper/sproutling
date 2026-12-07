@@ -11,7 +11,10 @@ import PotionIcon from './PotionIcon';
 import Coin from './Coin';
 import SnackIcon from './SnackIcon';
 import { WalkPanel, FlagIcon } from './WalkPanel';
-import { TRAILS, trailToday } from '../game/trails';
+import { TRAILS, trailToday, type TrailId } from '../game/trails';
+import TrailBackdrop from './TrailBackdrop';
+import { AdventureCalls, AdventureTrack, BuddyHpPill } from './TrailAdventure';
+import { Glow } from './Spotlight';
 import { buddyOf } from '../game/friendship';
 import { Icon } from './Icon';
 import { Button, FitSheet } from './ui';
@@ -31,7 +34,7 @@ const isWeb = typeof document !== 'undefined';
 
 /* ---------------- Trail scene: your sprite strolling along today's path ---------------- */
 
-export function TrailScene({ height, walker = 60, label, moments }: { height: number; walker?: number; label?: string; moments: Moment[] }) {
+export function TrailScene({ height, walker = 60, label, moments, trail }: { height: number; walker?: number; label?: string; moments: Moment[]; trail?: TrailId }) {
   const { state } = useGame();
   const pet = buddyOf(state);
   const sp = pet ? SPECIES_BY_ID[pet.speciesId] : undefined;
@@ -55,28 +58,23 @@ export function TrailScene({ height, walker = 60, label, moments }: { height: nu
     };
   }, []);
   const props = moments.filter((m) => m.kind === 'chest' || m.kind === 'wild' || m.kind === 'egg').slice(0, 3);
-  const ground = height * 0.6;
-  const t = TRAILS[trailToday(state)];
+  // The scenery's path sits about three quarters of the way down: feet go there.
+  const feet = height * 0.8;
+  const id = trail ?? trailToday(state);
+  const t = TRAILS[id];
   return (
     <View style={[styles.scene, { height, backgroundColor: t.sky }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-      <View style={[styles.cloud, { left: 18, top: height * 0.12 }]} />
-      <View style={[styles.cloud, { left: '62%', top: height * 0.2, width: 44 }]} />
-      <View style={[styles.grass, { top: ground, backgroundColor: t.ground }]} />
-      <View style={[styles.path, { top: ground + height * 0.08, height: height * 0.16, backgroundColor: t.path }]} />
-      {[0.06, 0.32, 0.78, 0.9].map((x) => (
-        <View key={x} style={[styles.bush, { left: `${x * 100}%`, top: ground - 22 }]} />
-      ))}
+      <TrailBackdrop trail={id} width={w} height={height} />
       {props.map((m, i) => {
-        const left = w * (0.45 + i * 0.18);
-        const top = ground - 14;
+        const left = w * (0.5 + i * 0.14);
         return (
-          <View key={`${m.kind}${m.at}`} style={{ position: 'absolute', left, top }}>
+          <View key={`${m.kind}${m.at}`} style={{ position: 'absolute', left, top: feet - 30 }}>
             {m.kind === 'chest' ? <ChestIcon kind={m.chest} size={28} /> : m.kind === 'egg' ? <EggSprite rarity={m.rarity} size={26} /> : SPECIES_BY_ID[m.speciesId] ? <PetSprite species={SPECIES_BY_ID[m.speciesId]} stage="adult" size={34} noShadow rays={false} /> : null}
           </View>
         );
       })}
       {sp && pet ? (
-        <Animated.View style={{ position: 'absolute', top: ground - walker * 0.75, left: 0, transform: [{ translateX: walk.interpolate({ inputRange: [0, 1], outputRange: [w * 0.06, w * 0.5] }) }, { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }}>
+        <Animated.View style={{ position: 'absolute', top: feet - walker * 0.95, left: 0, transform: [{ translateX: walk.interpolate({ inputRange: [0, 1], outputRange: [w * 0.18, w * 0.42] }) }, { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }}>
           <PetSprite species={sp} stage={stageFor(pet.xp)} size={walker} shiny={pet.shiny} skin={pet.skin} noShadow rays={false} />
         </Animated.View>
       ) : null}
@@ -94,6 +92,8 @@ function MomentIcon({ m }: { m: Moment }) {
   if (m.kind === 'coins') return <Coin size={24} />;
   if (m.kind === 'snack') return <SnackIcon name={m.item} size={30} />;
   if (m.kind === 'stop') return m.chest ? <ChestIcon kind={m.chest} size={30} /> : <FlagIcon />;
+  if (m.kind === 'fight' || m.kind === 'guardian') return SPECIES_BY_ID[m.speciesId] ? <PetSprite species={SPECIES_BY_ID[m.speciesId]} stage="adult" size={34} noShadow rays={false} /> : null;
+  if (m.kind === 'fork') return <FlagIcon />;
   if (m.kind === 'wild') return SPECIES_BY_ID[m.speciesId] ? <PetSprite species={SPECIES_BY_ID[m.speciesId]} stage="adult" size={34} noShadow rays={false} /> : null;
   return <Icon name="bowl" size={22} color="#E8803C" />;
 }
@@ -214,21 +214,27 @@ export function AdventureCard() {
   const overlay = useOverlay();
   const today = momentsToday(state);
   const all = [...olderWild(state, today), ...today];
-  const finds = today.length;
   const open = () => overlay.open(<AdventureScreen onClose={overlay.close} />);
   return (
     <View style={styles.card}>
       <Pressable onPress={open} style={styles.rowBetween} accessibilityRole="button" accessibilityLabel="Open today's adventure">
         <Text style={styles.cardTitle}>Today's adventure</Text>
-        <Text style={styles.seeAll}>See all ›</Text>
+        <Text style={styles.seeAll}>Trail and buddy ›</Text>
       </Pressable>
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Open today's adventure">
-        <TrailScene height={112} walker={56} moments={today} label={`${TRAILS[trailToday(state)].label} · ${finds ? `${finds} find${finds === 1 ? '' : 's'} today` : 'walk to find things'}`} />
-      </Pressable>
+      <Glow id="trips">
+        <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Open today's adventure">
+          <View>
+            <TrailScene height={132} walker={60} moments={today} />
+            <BuddyHpPill />
+          </View>
+        </Pressable>
+      </Glow>
+      <AdventureTrack />
+      <AdventureCalls />
       {all.length ? (
-        all.slice(0, 2).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)
+        <View style={{ marginTop: 6 }}>{all.slice(0, 3).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)}</View>
       ) : (
-        <Text style={[font.small, { marginTop: 10 }]}>Every 1,000 steps, {A.activePet(state)?.nickname ?? 'your sprite'} might find a chest, an egg, a snack, coins or a wild sprite to battle.</Text>
+        <Text style={[font.small, { marginTop: 10 }]}>{buddyOf(state)?.nickname ?? 'Your buddy'} walks today&apos;s trail with you: it fights wild sprites, finds things every 1,000 steps and reaches a stop every 2,500. The Trail Guardian waits at 10,000.</Text>
       )}
     </View>
   );
@@ -262,6 +268,10 @@ export function AdventureScreen({ onClose }: { onClose: () => void }) {
         </View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: insets.bottom + 24 }}>
+        <View style={styles.card}>
+          <AdventureTrack />
+          <AdventureCalls />
+        </View>
         <WalkPanel />
         <View style={styles.card}>
           <Text style={styles.cardTitle}>What happened</Text>
@@ -296,7 +306,7 @@ export function WalkRecap({ moments, steps, onClose }: { moments: Moment[]; step
       <PopIn from={0.9}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
           <Text style={styles.recapKicker}>WELCOME BACK</Text>
-          <Text style={styles.recapTitle}>While you walked {steps.toLocaleString()} steps…</Text>
+          <Text style={styles.recapTitle}>{steps > 0 ? `While you walked ${steps.toLocaleString()} steps…` : 'On the trail…'}</Text>
           <TrailScene height={140} walker={72} moments={moments} label={`${pet?.nickname ?? 'Your sprite'} went exploring`} />
           <View>{moments.slice(0, 5).map((m) => <MomentRow key={`${m.kind}${m.at}`} m={m} onBefore={onClose} />)}</View>
           <Button primary label="Collect all" onPress={() => { buzz('success', 'chest'); onClose(); }} />
@@ -329,10 +339,6 @@ const styles = StyleSheet.create({
   hatchBtn: { backgroundColor: '#E8590C', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   hatchBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   scene: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#CDEBFA' },
-  cloud: { position: 'absolute', width: 60, height: 16, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.85)' },
-  grass: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#B5DDBE' },
-  path: { position: 'absolute', left: '-10%', right: '-10%', borderRadius: 999, backgroundColor: '#E9D9B4' },
-  bush: { position: 'absolute', width: 22, height: 28, borderTopLeftRadius: 11, borderTopRightRadius: 11, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: '#6FBF73' },
   sceneLabel: { position: 'absolute', left: 10, bottom: 8, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   sceneLabelText: { fontSize: 11, fontWeight: '900', color: colors.ink },
   moment: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.line },

@@ -8,7 +8,10 @@ import { SPECIES } from './species';
 import { levelFor } from './scoring';
 import { toMoment } from './adventure';
 import { SPECIES_BY_ID } from './species';
-import { TRAIL_MODS, STOP_EVERY, STOP_REWARDS, stopsReached, trailToday } from './trails';
+import { TRAIL_MODS, STOP_EVERY, STOP_REWARDS, SHRINE_COSMETIC_CHANCE, stopsReached, trailToday } from './trails';
+import { grantCosmetic, rollChestCosmetic } from './cosmetics';
+import { autoForks, openMilestones, runTrailFights } from './trailFights';
+import type { Moment } from './adventure';
 import { addFriendship, buddyOf, friendLevel, WALK_FRIEND } from './friendship';
 import { archiveDay } from './journal';
 import { FAVORITE_TREAT } from './bond';
@@ -146,9 +149,18 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
     }
     // Trail stops every 2,500 steps.
     while (stops < stopsReached(k * FIND_EVERY)) {
-      const r = STOP_REWARDS[stops];
+      const base = STOP_REWARDS[stops];
+      // Moon Mountain's last stop is a Gold chest instead of Silver.
+      const r = base.chest && trailToday(s) === 'mountain' ? { ...base, chest: 'gold' as ChestKind } : base;
       stops++;
       if (r.chest) next = A.grantChest(next, r.chest, 'End of the trail', brng);
+      // Reaching the end of a trail counts as finishing it (badges, achievements, guild quests).
+      if (stops === 4) next = A.bump(next, 'expeditions');
+      // Sakura Shrine: an outfit can be waiting at a stop.
+      if (trailToday(s) === 'shrine' && brng() * 100 < SHRINE_COSMETIC_CHANCE) {
+        const c = rollChestCosmetic(next, 'gold', () => 0);
+        if (c) next = grantCosmetic(next, c);
+      }
       if (r.coins) next = { ...next, coins: next.coins + r.coins };
       finds.push({ kind: 'stop', n: stops, at: stops * STOP_EVERY, ...(r.coins ? { coins: r.coins } : {}), ...(r.chest ? { chest: r.chest } : {}) });
     }
@@ -172,4 +184,19 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
   const before = s.walkFinds?.day === day ? (s.walkFinds.log ?? []) : [];
   const log = [...before, ...finds.map(toMoment)];
   return { state: { ...next, walkFinds: { day, checked: target, found, foraged, potions, wild, eggs, coins, snacks, stops, log } }, finds };
+}
+
+/**
+ * Everything a step update does: walking finds and stops (above), then forks, the Guardian and
+ * your buddy's trail fights (trailFights.ts). Safe to call any time; nothing is rolled twice.
+ */
+export function advanceWalk(s: GameState, verified: boolean, now = Date.now()): { state: GameState; finds: WalkFind[]; fights: Moment[] } {
+  const r = rollWalkFinds(s, verified);
+  let next = r.state;
+  if (!next.walkFinds || next.walkFinds.day !== A.todayKey(next)) return { state: next, finds: r.finds, fights: [] };
+  next = openMilestones(next, next.walkFinds.stops ?? 0, now);
+  next = autoForks(next, now);
+  const f = runTrailFights(next);
+  const changed = JSON.stringify(f.state.walkFinds) !== JSON.stringify(s.walkFinds) || f.state.coins !== s.coins;
+  return { state: changed || r.finds.length ? f.state : s, finds: r.finds, fights: f.moments };
 }
