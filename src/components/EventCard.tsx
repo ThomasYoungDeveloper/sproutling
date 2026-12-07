@@ -235,7 +235,7 @@ export default function EventCard() {
                       apply(() => r.state);
                       buzz('success', 'win');
                       setParty((p) => p + 1);
-                      setMsg(m.item ? `${Ev.milestoneLabel(m)} added to your wardrobe!` : m.egg ? 'A Harvest Egg is in your Eggs tab. It always hatches with the Harvest look!' : m.chest ? 'Chest and dye added! Open the chest on the Chests tab; the dye is in your Bag.' : 'Festival Dye added to your Bag. Use it to give a pet the Harvest look for good.');
+                      setMsg(m.item ? `${Ev.milestoneLabel(m)} added to your wardrobe!` : m.egg ? 'A Harvest Egg is in your Eggs tab. It always hatches with the Harvest look!' : m.chest ? 'Chest and dye added! Open the chest under Eggs › Chests; the dye is in your Bag.' : 'Festival Dye added to your Bag. Use it to give a pet the Harvest look for good.');
                     }}
                   />
                 </PopIn>

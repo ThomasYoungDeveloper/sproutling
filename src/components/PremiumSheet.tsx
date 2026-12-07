@@ -90,7 +90,7 @@ export default function PremiumSheet({ onClose }: { onClose: () => void }) {
               </View>
             </View>
           ))}
-          <Text style={[font.tiny, { textAlign: 'center' }]}>Chests are earned by playing and can’t be bought with money. Their odds are shown on the Chests tab.</Text>
+          <Text style={[font.tiny, { textAlign: 'center' }]}>Chests are earned by playing and can’t be bought with money. Their odds are shown under Eggs › Chests.</Text>
           <Button label="Maybe later" onPress={onClose} />
         </ScrollView>
       </View>

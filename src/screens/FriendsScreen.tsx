@@ -5,8 +5,6 @@ import { Glow, useSpotlight } from '../components/Spotlight';
 import React, { useEffect, useState } from 'react';
 import { ChatList, GuildChatRow, useFriendUnread } from '../components/Chat';
 import { useChat } from '../state/ChatContext';
-import { TowerCard } from '../components/TowerScreen';
-import WildCard from '../components/WildCard';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../components/ScaledText';
 import { useFriends, type Friend, type Trainer } from '../state/FriendsContext';
@@ -20,11 +18,7 @@ import { SPECIES_BY_ID } from '../game/species';
 import { levelFor, stageFor } from '../game/scoring';
 import { GIFTS_PER_DAY, GIFT_COINS } from '../game/actions';
 import { activeToday, copyText, lastSeen, shareInvite } from './friendsShared';
-import TypeChart from '../components/TypeChart';
-import { ELEMENT_COLOR } from '../game/battle';
-import { ArenaCard, LiveBattlesCard, BattleTiles, TradesCard } from '../components/SocialPanels';
-import { useLive } from '../state/LiveBattleContext';
-import RankedCard from '../components/RankedCard';
+import { TradesCard } from '../components/SocialPanels';
 import TeamCard from '../components/TeamCard';
 import RanksCard from '../components/RanksCard';
 import RankTag from '../components/RankTag';
@@ -35,25 +29,18 @@ import FashionShow from '../components/FashionShow';
 import { HIDDEN } from '../game/features';
 import { SocialIcon } from '../components/SocialIcons';
 import { Icon, IconTile } from '../components/Icon';
-import { LockedCard } from '../components/Unlocks';
-import { useGame } from '../state/GameContext';
-import * as U from '../game/unlocks';
 
 const SECTIONS = [
   { id: 'friends', label: 'Friends' },
-  { id: 'chat', label: 'Chat' },
   { id: 'team', label: 'Guild' },
+  { id: 'chat', label: 'Chat' },
   { id: 'ranks', label: 'Ranks' },
-  { id: 'battle', label: 'Battle' },
   { id: 'show', label: 'Show' },
 ] as const;
 const VISIBLE_SECTIONS = SECTIONS.filter((x) => !(x.id === 'show' && HIDDEN.fashionShow));
 
 export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGuild, onUsedInitialGuild }: { initialAdd?: string | null; onUsedInitialAdd?: () => void; initialGuild?: string | null; onUsedInitialGuild?: () => void }) {
-  const { waiting: liveWaiting } = useLive();
-  const { state } = useGame();
   const resetIn = useResetIn();
-  const battlesOpen = U.unlocked(state, 'battles');
   const { unread: chatUnread } = useChat();
   const friendUnread = useFriendUnread();
   const { myCode, friends, incoming, outgoing, loading, error, addFriend, respond, remove, gift, giftsLeft, refresh, tradesForMe } = useFriends();
@@ -67,7 +54,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
   const newChat = useIsNew('groups');
   const newGuild = useIsNew('guild');
   const newRanks = useIsNew('ranks');
-  const [section, setSection] = useState<'friends' | 'chat' | 'team' | 'ranks' | 'battle' | 'show'>(initialGuild ? 'team' : 'friends');
+  const [section, setSection] = useState<'friends' | 'chat' | 'team' | 'ranks' | 'show'>(initialGuild ? 'team' : 'friends');
   // After an unlock's Try it now, jump to the section that holds it.
   const spot = useSpotlight();
   useEffect(() => {
@@ -75,7 +62,6 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
     else if (spot?.id === 'groups' || spot?.id === 'plaza') setSection('chat');
     else if (spot?.id === 'level') setSection('friends');
     else if (spot?.id === 'ranks') setSection('ranks');
-    else if (spot?.id === 'battles' || spot?.id === 'tower') setSection('battle');
   }, [spot?.id]);
 
   useEffect(() => {
@@ -170,8 +156,7 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
           <Pressable key={sec.id} onPress={() => { setSection(sec.id); if (sec.id === 'team') markSeenNew('guild'); if (sec.id === 'ranks') markSeenNew('ranks'); }} style={[styles.seg, section === sec.id && styles.segOn]} accessibilityRole="tab" accessibilityState={{ selected: section === sec.id }} accessibilityLabel={sec.label}>
             <SocialIcon name={sec.id} color={section === sec.id ? colors.ink : colors.muted} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.segText, section === sec.id && { color: colors.ink }]}>{sec.label}</Text>
-            {sec.id === 'friends' && incoming.length + tradesForMe + liveWaiting > 0 ? <View style={styles.segDot} /> : null}
-            {sec.id === 'battle' && liveWaiting > 0 ? <View style={styles.segDot} /> : null}
+            {sec.id === 'friends' && incoming.length + tradesForMe > 0 ? <View style={styles.segDot} /> : null}
             {sec.id === 'chat' && chatUnread > 0 ? <View style={styles.segDot} /> : null}
             {(sec.id === 'chat' && !chatUnread && newChat) || (sec.id === 'team' && newGuild) || (sec.id === 'ranks' && newRanks) ? <View style={[styles.segDot, { backgroundColor: '#FF8A5C' }]} /> : null}
           </Pressable>
@@ -180,26 +165,6 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
       {section === 'chat' && <ChatList />}
       {section === 'team' && <GuildChatRow />}
       {section === 'team' && <Glow id="guild"><TeamCard initialJoin={initialGuild} onUsedInitialJoin={onUsedInitialGuild} /></Glow>}
-      {section === 'battle' && !battlesOpen && <LockedCard feature="battles" />}
-      {section === 'battle' && battlesOpen && <Glow id="battles"><WildCard /></Glow>}
-      {section === 'battle' && battlesOpen && (
-        <>
-          <View style={styles.playHead}>
-            <Text style={font.h2}>Play</Text>
-            <Pressable onPress={() => overlay.open(<TypeChart onClose={overlay.close} />)} style={({ pressed }) => [styles.typeBtn, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel="Open the type chart">
-              <View style={{ flexDirection: 'row' }}>
-                {(['flower', 'tide', 'ember', 'moon'] as const).map((e, i) => <View key={e} style={[styles.typeDot, { backgroundColor: ELEMENT_COLOR[e], marginLeft: i ? -4 : 0 }]} />)}
-              </View>
-              <Text style={styles.typeBtnText}>Type chart</Text>
-            </Pressable>
-          </View>
-          <ArenaCard />
-          <BattleTiles tower={U.unlocked(state, 'tower') ? <View style={{ flex: 1 }}><Glow id="tower"><TowerCard /></Glow></View> : <View style={{ flex: 1 }}><LockedCard feature="tower" compact /></View>} onFriends={() => setSection('friends')} />
-          <LiveBattlesCard />
-          <SectionHead title="Ranked" />
-          <RankedCard />
-        </>
-      )}
       {section === 'ranks' && <RanksCard />}
       {section === 'show' && !HIDDEN.fashionShow && <FashionShow />}
       {section === 'friends' && (
@@ -229,7 +194,6 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
         </View>
       ))}
 
-      <LiveBattlesCard />
       <TradesCard />
 
       <Card>

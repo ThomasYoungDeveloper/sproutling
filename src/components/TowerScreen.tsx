@@ -110,7 +110,7 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
               const r = T.finishFloor(H.saveTeamHp(s, b, ids), won);
               if (won) {
                 lines = [{ label: 'Coins', value: `+${r.coins}`, color: '#B8860B' }];
-                if (r.chest) lines.push({ label: `${r.chest[0].toUpperCase() + r.chest.slice(1)} chest`, value: 'Chests tab', color: '#8A4FD8' });
+                if (r.chest) lines.push({ label: `${r.chest[0].toUpperCase() + r.chest.slice(1)} chest`, value: 'Eggs tab › Chests', color: '#8A4FD8' });
                 if (r.crystals) lines.push({ label: 'Training Crystals', value: `+${r.crystals}`, color: '#4A8FE0' });
                 supabase.rpc('tower_report', { p_week: r.state.tower!.week, p_floor: r.cleared }).then(() => {});
               }

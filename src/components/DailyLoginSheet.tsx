@@ -82,7 +82,7 @@ export default function DailyLoginSheet({ onClose }: { onClose: () => void }) {
                 <PotionIcon kind="small" size={26} />
                 <Text style={[font.small, { fontWeight: '800' }]}>Plus your daily Small Potion</Text>
               </View>
-              {got.reward.chest ? <Text style={font.small}>Open it on the Chests tab.</Text> : null}
+              {got.reward.chest ? <Text style={font.small}>Open it under Eggs › Chests.</Text> : null}
               {got.reward.coins && !doubled ? <AdBonusButton title={`Double today’s coins: ${got.reward.coins * 2}`} onReward={addCoins(got.reward.coins)} onDone={() => setDoubled(true)} /> : null}
               {doubled ? <PopIn from={0.4}><Text style={styles.doubled}>2× DOUBLED! +{got.reward.coins} more coins</Text></PopIn> : null}
             </View>

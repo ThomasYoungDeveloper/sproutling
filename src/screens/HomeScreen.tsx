@@ -22,7 +22,7 @@ import * as C from '../game/care';
 import * as U from '../game/unlocks';
 import { LockedSheet, UnlockCard } from '../components/Unlocks';
 
-type Tab = 'eggs' | 'chests' | 'friends' | 'dex';
+type Tab = 'eggs' | 'chests' | 'battle' | 'friends' | 'dex';
 
 /** Reminders that get a chip. Everything else already shows up on Home (tray, Today card, event and expedition rows). */
 const CHIP_IDS = ['eggwait', 'chests', 'badges'];

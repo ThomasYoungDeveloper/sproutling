@@ -105,7 +105,7 @@ export default function DexScreen() {
       <View style={styles.tabs} accessibilityRole="tablist">
         {(['team', 'dex', 'nursery'] as const).map((t) => (
           <Pressable key={t} onPress={() => setSection(t)} style={[styles.tab, section === t && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: section === t }}>
-            <Text style={[styles.tabText, section === t && { color: colors.ink }]}>{t === 'team' ? 'Team' : t === 'dex' ? 'Pet-dex' : 'Nursery'}</Text>
+            <Text style={[styles.tabText, section === t && { color: colors.ink }]}>{t === 'team' ? 'Team' : t === 'dex' ? 'Sprite-dex' : 'Nursery'}</Text>
           </Pressable>
         ))}
       </View>
@@ -113,7 +113,7 @@ export default function DexScreen() {
       {section === 'team' ? <Glow id="badges"><BadgeBanner /></Glow> : null}
       {section === 'team' ? (
       <Card>
-        <SectionHead title="Your team" meta={`${state.pets.length} pets`} />
+        <SectionHead title="Your team" meta={`${state.pets.length} sprite${state.pets.length === 1 ? '' : 's'}`} />
         {mergeable > 0 ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['all', 'merge'] as const).map((f) => (
@@ -160,7 +160,7 @@ export default function DexScreen() {
 
       {section === 'dex' ? (
       <Card>
-        <SectionHead title="Pet-dex" meta={filter === 'all' ? `${found} of ${SPECIES.length} found` : `${filtered.length} of ${SPECIES.length} ${FILTER_LABEL[filter]}`} />
+        <SectionHead title="Sprite-dex" meta={filter === 'all' ? `${found} of ${SPECIES.length} found` : `${filtered.length} of ${SPECIES.length} ${FILTER_LABEL[filter]}`} />
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Show style">
           {(() => {
             const countOf = (f: DexFilter) => (f === 'all' ? found : f === 'shiny' ? shinyIds.length : SPECIES.filter((sp) => state.skinDex?.[skinKey(sp.id, f)]).length);

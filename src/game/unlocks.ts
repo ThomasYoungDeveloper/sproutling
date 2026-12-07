@@ -25,16 +25,16 @@ export interface FeatureInfo {
   /** The one-line pointer shown on the feature after Try it now. */
   hint?: string;
   /** Where to find it, for the card's button. */
-  go: 'home' | 'friends' | 'dex' | 'shop';
+  go: 'home' | 'friends' | 'battle' | 'dex' | 'shop';
 }
 
 export const FEATURES: FeatureInfo[] = [
   { id: 'shop', level: 2, name: 'Shops', title: 'The shops are open!', text: 'Two shops just opened their doors. Go see what’s on the shelves.', tease: () => 'Two shops just opened their doors. Go see what’s on the shelves.', soon: 'Spend your coins on new looks', go: 'shop' },
   { id: 'trips', hint: 'Tap here and pick a pet to start your first trip', level: 2, name: 'Trips', title: 'Trips are open!', text: 'Send a pet into the wild. Who knows what it’ll bring home?', tease: (p) => `Send ${p} into the wild. Who knows what it’ll bring home?`, soon: 'Send your pet off exploring', go: 'home' },
-  { id: 'battles', hint: 'Wild sprites, practice and friend battles live here', level: 3, name: 'Battles', title: 'Battles are open!', text: 'Something’s rustling out there. Is your pet ready?', tease: (p) => `Something’s rustling out there. Is ${p} ready?`, soon: 'Something’s rustling out there', go: 'friends' },
+  { id: 'battles', hint: 'Wild sprites, practice and friend battles live in the Battle tab', level: 3, name: 'Battles', title: 'Battles are open!', text: 'Something’s rustling out there. Is your pet ready?', tease: (p) => `Something’s rustling out there. Is ${p} ready?`, soon: 'Something’s rustling out there', go: 'battle' },
   { id: 'group', hint: 'Find or start a group under Chat', level: 3, name: 'Start a group', title: 'You can start a group!', text: 'Make a group for your walking club, coworkers or neighbors, and chat together.', tease: () => 'Make a group for your walking club, coworkers or neighbors, and chat together.', soon: 'Start your own group', go: 'friends' },
   { id: 'guild', hint: 'Start your own guild here', level: 5, name: 'Start a guild', title: 'You can start a guild!', text: 'Make your own guild with its own crest for 500 coins.', tease: () => 'Make your own guild with its own crest for 500 coins.', soon: 'Start your own guild', go: 'friends' },
-  { id: 'tower', hint: 'Climb the Sky Tower here', level: 5, name: 'Sky Tower', title: 'The Sky Tower is open!', text: 'A tower has appeared in the clouds. How high can you climb?', tease: () => 'A tower has appeared in the clouds. How high can you climb?', soon: 'Something is up in the clouds', go: 'friends' },
+  { id: 'tower', hint: 'Climb the Sky Tower here', level: 5, name: 'Sky Tower', title: 'The Sky Tower is open!', text: 'A tower has appeared in the clouds. How high can you climb?', tease: () => 'A tower has appeared in the clouds. How high can you climb?', soon: 'Something is up in the clouds', go: 'battle' },
   { id: 'breeding', hint: 'Pick two pets to make an egg', level: 7, name: 'The Nursery', title: 'The Nursery is open!', text: 'Two pets, one egg… what will hatch?', tease: () => 'Two pets, one egg… what will hatch?', soon: 'Breed stronger pets', go: 'dex' },
 ];
 export const FEATURE_BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f])) as Record<Feature, FeatureInfo>;

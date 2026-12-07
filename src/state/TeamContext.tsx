@@ -190,7 +190,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       if (data !== 'ok') return { ok: false, text: MESSAGES[data as string] ?? 'Something went wrong.' };
       apply((s) => A.grantChest(s, tier === 'super' ? 'gold' : 'silver', tier === 'super' ? 'Guild super goal' : 'Guild weekly goal'));
       await refresh();
-      return { ok: true, text: tier === 'super' ? 'Gold chest added! Open it on the Chests tab.' : 'Silver chest added! Open it on the Chests tab.' };
+      return { ok: true, text: tier === 'super' ? 'Gold chest added! Open it under Eggs › Chests.' : 'Silver chest added! Open it under Eggs › Chests.' };
     },
     [refresh, apply],
   );

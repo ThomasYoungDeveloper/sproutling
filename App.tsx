@@ -23,6 +23,8 @@ import ChestsScreen from './src/screens/ChestsScreen';
 import DexScreen from './src/screens/DexScreen';
 import StarterScreen from './src/screens/StarterScreen';
 import FriendsScreen from './src/screens/FriendsScreen';
+import BattleTab from './src/screens/BattleTab';
+import EggsChestsSwitch from './src/components/EggsChestsSwitch';
 import DailyLoginSheet from './src/components/DailyLoginSheet';
 import WhatsNewTour, { shouldShowTour, type TourGo } from './src/components/WhatsNewTour';
 import { FriendsProvider, useFriends } from './src/state/FriendsContext';
@@ -67,21 +69,23 @@ import * as A from './src/game/actions';
 
 const COIN_PILE = require('./assets/items/coin_pile.png');
 
-type Tab = 'home' | 'eggs' | 'chests' | 'dex' | 'friends';
+/** 'chests' is the Chests side of the Eggs tab. */
+type Tab = 'home' | 'eggs' | 'chests' | 'battle' | 'dex' | 'friends';
 /** Page title and a short line under it, for every tab but Home. */
 const PAGE: Record<Tab, { title: string; sub: (s: ReturnType<typeof useGame>['state']) => string }> = {
   home: { title: 'Home', sub: () => '' },
   eggs: { title: 'Eggs', sub: (s) => `${s.eggs.filter((e) => e.incubating).length} of ${s.incubatorSlots} incubators in use` },
-  chests: { title: 'Chests', sub: (s) => (s.chests.length ? `${s.chests.length} waiting to be opened` : 'Earn more by being active') },
-  dex: { title: 'Pets', sub: (s) => `${s.pets.length} pets · ${Object.keys(s.dex).length} in the Pet-dex` },
-  friends: { title: 'Social', sub: () => 'Friends, guild, battles and trades' },
+  chests: { title: 'Eggs', sub: (s) => (s.chests.length ? `${s.chests.length} waiting to be opened` : 'Earn more by being active') },
+  battle: { title: 'Battle', sub: () => 'Wild battles, the Sky Tower, friends and Ranked' },
+  dex: { title: 'Sprites', sub: (s) => `${s.pets.length} sprites · ${Object.keys(s.dex).length} in the Sprite-dex` },
+  friends: { title: 'Social', sub: () => 'Friends, guild and chat' },
 };
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'eggs', label: 'Eggs' },
-  { id: 'chests', label: 'Chests' },
-  { id: 'dex', label: 'Pets' },
+  { id: 'battle', label: 'Battle' },
+  { id: 'dex', label: 'Sprites' },
   { id: 'friends', label: 'Social' },
 ];
 
@@ -169,7 +173,7 @@ function Shell() {
     });
   }, [user?.id]);
   useEffect(() => onPushTap((t) => {
-    if (t === 'home' || t === 'eggs' || t === 'chests' || t === 'dex' || t === 'friends') setTab(t);
+    if (t === 'home' || t === 'eggs' || t === 'chests' || t === 'battle' || t === 'dex' || t === 'friends') setTab(t);
     if (t === 'chat') setTab('friends');
   }), []);
 
@@ -370,8 +374,10 @@ function Shell() {
             account={{ initial: (username ?? (user ? 'T' : '?'))[0].toUpperCase(), label: user ? `Account: ${username ?? 'you'}${sync === 'error' ? ', offline' : ''}` : 'Sign in to save your pets', warn: sync === 'error' || !user }}
           />
         )}
+        {(tab === 'eggs' || tab === 'chests') && <EggsChestsSwitch on={tab} chests={state.chests.length} readyEggs={readyEggs} onPick={setTab} />}
         {tab === 'eggs' && <EggsScreen />}
         {tab === 'chests' && <ChestsScreen />}
+        {tab === 'battle' && <BattleTab onFriends={() => setTab('friends')} />}
         {tab === 'dex' && <DexScreen />}
         {tab === 'friends' && <FriendsScreen initialAdd={invite} onUsedInitialAdd={() => setInvite(null)} initialGuild={guildInvite} onUsedInitialGuild={() => setGuildInvite(null)} />}
             </View>
@@ -381,9 +387,9 @@ function Shell() {
       {!starter && (
         <TabBar
           tabs={TABS}
-          active={tab}
+          active={tab === 'chests' ? 'eggs' : tab}
           onPick={setTab}
-          badges={{ eggs: readyEggs, chests: state.chests.length, friends: incoming.length + tradesForMe + liveWaiting + chatUnread, dex: Ach.claimable(state).length ? -1 : 0 }}
+          badges={{ eggs: readyEggs + state.chests.length, battle: liveWaiting, friends: incoming.length + tradesForMe + chatUnread, dex: Ach.claimable(state).length ? -1 : 0 }}
         />
       )}
       {/* Pop-ups and toasts fill the app's area; SideSafe already keeps it clear of side cut-outs. */}

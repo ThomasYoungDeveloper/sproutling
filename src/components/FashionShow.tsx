@@ -149,7 +149,7 @@ export default function FashionShow() {
       return n;
     });
     setParty((n) => n + 1);
-    setMsg(`${p.label}!${p.chest ? ' Open your chest on the Chests tab.' : ''}`);
+    setMsg(`${p.label}!${p.chest ? ' Open your chest under Eggs › Chests.' : ''}`);
     load();
   };
 

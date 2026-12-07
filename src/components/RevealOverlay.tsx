@@ -209,7 +209,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
           </PopIn>
           {r.isNew && (
             <PopIn delay={650}>
-              <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Pet-dex</Text></View>
+              <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Sprite-dex</Text></View>
             </PopIn>
           )}
           {!r.isNew ? <DuplicateChoice pet={r.pet} onDone={onClose} /> : null}
@@ -316,7 +316,7 @@ function TradeReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'trade' }>; on
           </PopIn>
           {r.isNew && (
             <PopIn delay={600}>
-              <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Pet-dex</Text></View>
+              <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Sprite-dex</Text></View>
             </PopIn>
           )}
           <PopIn delay={750}>

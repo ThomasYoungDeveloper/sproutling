@@ -4,26 +4,28 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from './ScaledText';
 import { Button } from './ui';
 import { PopIn } from './fx';
-import LevelBadge from './LevelBadge';
-import CrestArt from './CrestArt';
-import BadgeMedal from './BadgeMedal';
-import { DEFAULT_CREST } from '../game/crest';
+import { TabIcon } from './TabBar';
 import { colors } from '../theme';
 
 /**
  * After an update: one card per big new feature, with Show me to jump straight there. Shown once per tour
  * version to players who already played (new players learn things as they unlock). Reopen from the account.
  */
-export const TOUR_VERSION = 16;
+export const TOUR_VERSION = 17;
 const KEY = 'sproutling/tour-seen';
 
-export type TourGo = { tab: 'home' | 'eggs' | 'chests' | 'dex' | 'friends'; spot?: string; hint?: string };
+export type TourGo = { tab: 'home' | 'eggs' | 'chests' | 'battle' | 'dex' | 'friends'; spot?: string; hint?: string };
+/** The tab icon in a round tile, for the "things moved" cards. */
+const TabArt = ({ id, bg }: { id: string; bg: string }) => (
+  <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#FFFFFF' }}>
+    <TabIcon id={id} color="#FFFFFF" size={46} />
+  </View>
+);
 const CARDS: { title: string; text: string; art: React.ReactNode; go: TourGo }[] = [
-  { title: 'Your own account level', text: 'Walking, logging water and sleep, hatching and battling now level you up. Every level pays coins and opens something new.', art: <LevelBadge level={7} size={96} />, go: { tab: 'friends', spot: 'level', hint: 'Tap your level to see your level road' } },
-  { title: 'Guilds got crests', text: 'Join a guild, beat the weekly boss together, and level your guild up for better crest borders.', art: <CrestArt crest={{ ...DEFAULT_CREST, c1: '#B8452E', c2: '#F08A4B', symbol: 'heart', trim: 'bronze' }} size={96} id="tour" />, go: { tab: 'friends', spot: 'guild', hint: 'Find a guild or make your crest here' } },
-  { title: 'Guild quests', text: 'Every week your guild gets 3 quests to do together. Finish them for guild chests and guild XP.', art: <CrestArt crest={{ ...DEFAULT_CREST, c1: '#3B3F9E', c2: '#6C72E0', pattern: 'chevron', symbol: 'star', trim: 'silver' }} size={96} id="tour2" />, go: { tab: 'friends', spot: 'guild', hint: 'This week’s quests are in your guild' } },
-  { title: 'Groups', text: 'Join groups for cafes, walking clubs, work or pets. Chat and see who walked the most this week.', art: <View style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: '#FFFFFF', backgroundColor: '#C98042' }} />, go: { tab: 'friends', spot: 'groups', hint: 'Find groups here' } },
-  { title: 'Badges with tiers', text: '16 badges, each going Wooden, Bronze, Silver, Gold and Rainbow. Show your best 3 on your profile.', art: <BadgeMedal icon="walk" tier={4} size={96} id="tour" />, go: { tab: 'dex', spot: 'badges', hint: 'Your badges are here' } },
+  { title: 'Battles have their own tab', text: 'Wild battles, the Sky Tower, friend battles and Ranked moved out of Social into the new Battle tab.', art: <TabArt id="battle" bg="#E0674F" />, go: { tab: 'battle' } },
+  { title: 'Chests live with Eggs now', text: 'Chests are where most eggs come from, so they moved into the Eggs tab. Use the switch at the top.', art: <TabArt id="chests" bg="#E3A81E" />, go: { tab: 'chests' } },
+  { title: 'Pets are now Sprites', text: 'Same tab, new name: your team, the Sprite-dex and the Nursery. Social is just friends, guild and chat.', art: <TabArt id="dex" bg="#2FB58A" />, go: { tab: 'dex' } },
+  { title: 'Odds, Featured and Hatch all', text: 'See every chance before you hatch, three Featured sprites each week at 3x, and hatch all your ready eggs at once.', art: <TabArt id="eggs" bg="#8A56D6" />, go: { tab: 'eggs' } },
 ];
 
 export async function shouldShowTour(played: boolean): Promise<boolean> {

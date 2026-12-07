@@ -119,7 +119,7 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
           <View style={styles.stats}>
             <Stat label="Streak" value={`${card?.streak ?? 0}`} bg="#FFE7DA" ink="#B4532A" />
             <Stat label="Pets" value={`${card?.pets ?? 0}`} bg="#DCEBFB" ink="#245C94" />
-            <Stat label="Pet-dex" value={`${card?.dex ?? 0}/${SPECIES.length}`} bg="#E8E1FA" ink="#4F3A9E" />
+            <Stat label="Sprite-dex" value={`${card?.dex ?? 0}/${SPECIES.length}`} bg="#E8E1FA" ink="#4F3A9E" />
             <Stat label="Badge tiers" value={`${card?.badges ?? 0}`} bg="#FFF4CC" ink="#7A5900" />
           </View>
 

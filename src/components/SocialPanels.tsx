@@ -364,7 +364,7 @@ export function ArenaCard() {
       </View>
       <Button
         primary
-        label="Battle a wild pet"
+        label="Battle a wild sprite"
         onPress={() => {
           const levels = B.defaultTeam(state).map((id) => levelFor(state.pets.find((p) => p.id === id)!.xp));
           battle({ name: 'Wild pets', team: B.wildTeam(levels) });
