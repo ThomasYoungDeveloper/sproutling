@@ -102,7 +102,7 @@ export default function MergeScreen({ speciesId, mainId: startMain, onClose }: {
           })}
           <View style={styles.tip}>
             <Text style={styles.tipText}>
-              Your main {sp?.name} keeps the higher number of each stat from both, plus +1 on its lowest stat. Nothing is picked for you. Sprites with a skin or shine stay locked; you can unlock one on its own screen.
+              Each stat where the copy is stronger than your main {sp?.name} goes up by 1. Stronger copies help more. Nothing is picked for you. Sprites with a skin or shine stay locked; you can unlock one on its own screen.
             </Text>
           </View>
         </ScrollView>
@@ -172,7 +172,7 @@ export default function MergeScreen({ speciesId, mainId: startMain, onClose }: {
                   </View>
                 );
               })}
-              <Text style={styles.small}>Light green is what the merge adds{prev.bonus ? `, including +1 ${St.STAT_INFO[prev.bonus].short} as a bonus` : ''}.</Text>
+              <Text style={styles.small}>{prev.bonus ? `This copy isn't stronger anywhere, so ${St.STAT_INFO[prev.bonus].short} goes up by 1.` : 'Each stat where this copy is stronger goes up by 1 (light green).'}</Text>
             </View>
             {special ? (
               <>

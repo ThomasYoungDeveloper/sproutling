@@ -5,8 +5,9 @@ import { type Rng, defaultRng } from './random';
 /**
  * Two ways to raise a pet's grade after it hatches:
  * - Training Crystals: spend one to add +1 to a stat (up to 15).
- * - Combine duplicates: a spare copy of the same species joins your pet, which keeps the higher
- *   value of each stat plus a +1 bonus on one stat.
+ * - Merge duplicates: a spare copy of the same species joins your pet. Each stat where the spare
+ *   is stronger goes up by 1. If the spare isn't stronger anywhere, the lowest stat goes up by 1.
+ *   A slow grind on purpose: about 17 merges to take a typical sprite to 90%.
  */
 
 export const CRYSTAL = 'Training Crystal';
@@ -97,14 +98,21 @@ export function canCombine(s: GameState, keepId: string, spareId: string, busyId
   return { ok: true };
 }
 
-/** What combining would do, without doing it (for the preview). The bonus stat is the lowest one left. */
+/** What merging would do, without doing it (for the preview). bonus is set when the spare isn't stronger anywhere. */
 export function combinePreview(keep: OwnedPet, spare: OwnedPet): { before: Record<Stat, number>; after: Record<Stat, number>; bonus: Stat | null } {
   const a = ivsOf(keep);
   const b = ivsOf(spare);
-  const after = {} as Record<Stat, number>;
-  for (const k of STATS) after[k] = Math.max(a[k], b[k]);
-  const open = STATS.filter((k) => after[k] < IV_MAX);
-  const bonus = open.length ? open.reduce((lo, k) => (after[k] < after[lo] ? k : lo), open[0]) : null;
+  const after = { ...a } as Record<Stat, number>;
+  let gained = false;
+  for (const k of STATS) {
+    if (b[k] > a[k] && a[k] < IV_MAX) {
+      after[k] = a[k] + 1;
+      gained = true;
+    }
+  }
+  if (gained) return { before: a, after, bonus: null };
+  const open = STATS.filter((k) => a[k] < IV_MAX);
+  const bonus = open.length ? open.reduce((lo, k) => (a[k] < a[lo] ? k : lo), open[0]) : null;
   if (bonus) after[bonus] += 1;
   return { before: a, after, bonus };
 }

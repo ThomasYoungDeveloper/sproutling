@@ -584,9 +584,13 @@ ok(A.applyShields(shielded.state).used === 0, 'shields are not used twice');
   ok(St.ivsOf(g.pets[0]).def === 9 && Pw.crystalsOf(g) === 0, 'a crystal adds +1 to the chosen stat');
   ok(!Pw.canUseCrystal(Pw.addCrystals(g, 1), 'c', 'hp').ok, 'a maxed stat cannot go higher');
   const prev = Pw.combinePreview(g.pets[0], g.pets[1]);
-  ok(prev.after.hp === 11 && prev.after.atk === 12 && prev.bonus === 'def' && prev.after.def === 11, 'combining keeps the higher of each stat, bonus on the lowest');
-  const total = (o: Record<string, number>) => Object.values(o).reduce((x, y) => x + y, 0);
-  ok(total(prev.after) === 11 + 12 + 10 + 12 + 1, 'combining adds a +1 bonus');
+  {
+    const A = St.ivsOf(g.pets[0]), B = St.ivsOf(g.pets[1]);
+    const want = St.STATS.every((k) => prev.after[k] === (B[k] > A[k] && A[k] < St.IV_MAX ? A[k] + 1 : A[k]));
+    ok(St.STATS.some((k) => B[k] > A[k]) ? want && prev.bonus === null : prev.bonus !== null, 'merging adds +1 to each stat the spare beats, nothing more');
+    const lo = Pw.combinePreview({ ...g.pets[0], ivs: { hp: 10, atk: 10, def: 4, spd: 10 } } as any, { ...g.pets[1], ivs: { hp: 1, atk: 1, def: 1, spd: 1 } } as any);
+    ok(lo.bonus === 'def' && lo.after.def === 5 && lo.after.hp === 10, 'a weaker spare still gives +1 to the lowest stat');
+  }
   ok(!Pw.canCombine(g, 'b', 'a').ok, 'your active pet can’t be used up as a spare');
   const g2 = Pw.combinePets(g, 'a', 'b');
   ok(g2.pets.length === 2 && !g2.pets.some((p) => p.id === 'b') && St.gradeOf(g2.pets[0]) > St.gradeOf(g.pets[0]), 'combining removes the spare and raises the grade');
