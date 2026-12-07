@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Marker, Path, Text as SvgText } from 'react-native-svg';
 import { Text } from './ScaledText';
+import { FitSheet } from './ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as B from '../game/battle';
 import type { Element } from '../game/types';
@@ -116,7 +117,7 @@ export default function TypeChart({ onClose, initial = null }: { onClose: () => 
   const pick = (e: Element) => setSel((s) => (s === e ? null : e));
   return (
     <View style={styles.backdrop}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <FitSheet onClose={onClose}>
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={styles.grab} />
         <View style={styles.top}>
@@ -150,6 +151,7 @@ export default function TypeChart({ onClose, initial = null }: { onClose: () => 
           ))}
         </View>
       </View>
+      </FitSheet>
     </View>
   );
 }

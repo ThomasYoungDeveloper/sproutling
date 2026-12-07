@@ -3,6 +3,7 @@ import { useResetIn } from '../lib/useResetIn';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
+import { FitSheet } from './ui';
 import { Icon, type IconName } from './Icon';
 import { useGame } from '../state/GameContext';
 import * as A from '../game/actions';
@@ -141,7 +142,7 @@ export function NeedsSheet({ name, needs, onClose, onFeed, onPlay }: { name: str
   ] as { icon: IconName; label: string; v: number; fill: string; track: string; action: string; onPress?: () => void }[]).filter((r) => !HIDDEN.healthHabits || (r.label !== 'Water' && r.label !== 'Energy'));
   return (
     <View style={styles.backdrop}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <FitSheet onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <Text style={font.title}>How {name} feels</Text>
@@ -166,6 +167,7 @@ export function NeedsSheet({ name, needs, onClose, onFeed, onPlay }: { name: str
           <Text style={styles.closeText}>Done</Text>
         </Pressable>
       </View>
+      </FitSheet>
     </View>
   );
 }

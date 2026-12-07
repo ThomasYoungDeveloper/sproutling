@@ -13,7 +13,7 @@ import AchievementsSheet from '../components/AchievementsSheet';
 import PetSheet from '../components/PetSheet';
 import ChestIcon from '../components/ChestIcon';
 import EggSprite from '../components/EggSprite';
-import { Button } from '../components/ui';
+import { Button, FitSheet } from '../components/ui';
 import { buzz, PopIn } from '../components/fx';
 import { colors, font, space } from '../theme';
 import { RARITY_INFO } from '../game/rarity';
@@ -147,7 +147,7 @@ function HatchCard({ rarity, count, onPress }: { rarity: Parameters<typeof EggSp
 function TodoSheet({ items, onPick, onClose }: { items: C.Reminder[]; onPick: (r: C.Reminder) => void; onClose: () => void }) {
   return (
     <View style={styles.dim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <FitSheet onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.grab} />
         <Text style={font.title}>To do</Text>
@@ -160,6 +160,7 @@ function TodoSheet({ items, onPick, onClose }: { items: C.Reminder[]; onPick: (r
         ))}
         <Button label="Close" onPress={onClose} />
       </View>
+      </FitSheet>
     </View>
   );
 }

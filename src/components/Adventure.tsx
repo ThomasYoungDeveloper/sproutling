@@ -14,7 +14,7 @@ import { WalkPanel, FlagIcon } from './WalkPanel';
 import { TRAILS, trailToday } from '../game/trails';
 import { buddyOf } from '../game/friendship';
 import { Icon } from './Icon';
-import { Button } from './ui';
+import { Button, FitSheet } from './ui';
 import { buzz, PopIn } from './fx';
 import { LogSheet } from './TodayCard';
 import { useWild } from './WildCard';
@@ -188,7 +188,7 @@ function QuestsSheet({ onClose }: { onClose: () => void }) {
   const quests = dailyQuests(A.today(state));
   return (
     <View style={styles.dim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <FitSheet onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.grab} />
         <Text style={font.title}>Today's quests</Text>
@@ -202,6 +202,7 @@ function QuestsSheet({ onClose }: { onClose: () => void }) {
         ))}
         <Button label="Close" onPress={onClose} />
       </View>
+      </FitSheet>
     </View>
   );
 }
@@ -291,7 +292,7 @@ export function WalkRecap({ moments, steps, onClose }: { moments: Moment[]; step
   const hasWild = moments.some((m) => m.kind === 'wild');
   return (
     <View style={styles.dim}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      <FitSheet onClose={onClose}>
       <PopIn from={0.9}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
           <Text style={styles.recapKicker}>WELCOME BACK</Text>
@@ -302,6 +303,7 @@ export function WalkRecap({ moments, steps, onClose }: { moments: Moment[]; step
           {hasWild ? <Text style={[font.small, { textAlign: 'center' }]}>{HIDDEN.catching ? 'Wild sprites wait in your yard until you battle them.' : 'Wild sprites wait in your yard until you befriend them.'}</Text> : null}
         </View>
       </PopIn>
+      </FitSheet>
     </View>
   );
 }

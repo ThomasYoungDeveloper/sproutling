@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 import { useGame } from '../state/GameContext';
 import * as A from '../game/actions';
 import { PET_IMAGES } from './petImages';
-import { Button } from './ui';
+import { Button, FitSheet } from './ui';
 import { PopIn } from './fx';
 import { colors, font, space } from '../theme';
 import { play } from '../lib/sound';
@@ -81,6 +81,7 @@ export default function Tutorial() {
 
   return (
     <View style={styles.backdrop}>
+      <FitSheet center>
       <View style={styles.card}>
         {!last ? (
           <Pressable onPress={finish} style={styles.skip} accessibilityRole="button" accessibilityLabel="Skip tutorial">
@@ -128,6 +129,7 @@ export default function Tutorial() {
           </View>
         )}
       </View>
+      </FitSheet>
     </View>
   );
 }

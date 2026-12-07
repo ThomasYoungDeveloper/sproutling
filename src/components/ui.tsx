@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
 
 /**
  * Wraps a pop-up card so it scrolls when it's taller than the screen (big accessibility text sizes).
- * Tapping the empty space above it closes it, like before.
+ * Tapping the empty space around it closes it when onClose is given.
  */
-export function FitSheet({ onClose, center, children }: { onClose: () => void; center?: boolean; children: React.ReactNode }) {
+export function FitSheet({ onClose, center, children }: { onClose?: () => void; center?: boolean; children: React.ReactNode }) {
   return (
     <ScrollView
       style={{ flex: 1, alignSelf: 'stretch' }}
@@ -115,9 +115,9 @@ export function FitSheet({ onClose, center, children }: { onClose: () => void; c
       showsVerticalScrollIndicator={false}
       bounces={false}
     >
-      <Pressable style={{ flexGrow: 1, minHeight: 24 }} onPress={onClose} accessibilityLabel="Close" />
+      {onClose ? <Pressable style={{ flexGrow: 1, minHeight: 24 }} onPress={onClose} accessibilityLabel="Close" /> : <View style={{ flexGrow: 1, minHeight: 24 }} />}
       {children}
-      {center ? <Pressable style={{ flexGrow: 1, minHeight: 24 }} onPress={onClose} accessible={false} /> : null}
+      {center ? (onClose ? <Pressable style={{ flexGrow: 1, minHeight: 24 }} onPress={onClose} accessible={false} /> : <View style={{ flexGrow: 1, minHeight: 24 }} />) : null}
     </ScrollView>
   );
 }

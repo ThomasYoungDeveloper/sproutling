@@ -170,16 +170,19 @@ function Walker({ speciesId, xp, hat, pct }: { speciesId: string; xp: number; ha
 function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const sp = SPECIES_BY_ID[loot.speciesId];
+  // Shorter phones (SE, mini, big text): a smaller scene so the button stays close.
+  const short = height < 760;
   return (
     <View style={styles.backdrop}>
       {loot.knockedOut ? null : <Confetti amount={60} width={width} height={height} />}
+      <FitSheet center>
       <View style={styles.sheet}>
         <Text style={[font.title, { textAlign: 'center' }]}>{loot.knockedOut ? `${loot.petName} was knocked out` : `Welcome home, ${loot.petName}!`}</Text>
-        <PlaceHeader placeId={loot.placeId}>
-          {loot.knockedOut ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Rays color={colors.gold} size={240} /></View>}
+        <PlaceHeader placeId={loot.placeId} height={short ? 124 : 170}>
+          {loot.knockedOut ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Rays color={colors.gold} size={short ? 180 : 240} /></View>}
           <PopIn from={0.2}>
             <View style={loot.knockedOut ? { opacity: 0.6 } : undefined}>
-              <PetSprite species={sp} stage="adult" size={loot.knockedOut ? 120 : 140} skin={loot.skin} shiny={loot.shiny} mood={loot.knockedOut ? 'sleepy' : 'joy'} />
+              <PetSprite species={sp} stage="adult" size={(loot.knockedOut ? 120 : 140) * (short ? 0.75 : 1)} skin={loot.skin} shiny={loot.shiny} mood={loot.knockedOut ? 'sleepy' : 'joy'} />
             </View>
           </PopIn>
         </PlaceHeader>
@@ -192,7 +195,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
             {loot.fights.map((f, i) => (
               <View key={i} style={styles.fightRow}>
                 <Text style={styles.fightName}>Fight {i + 1} · {f.name}</Text>
-                <Text style={[styles.fightRes, { color: f.won ? colors.mintDark : '#C4562F' }]}>{f.won ? `Won · ${f.hpAfter}% HP left` : 'Knocked out'}</Text>
+                <Text style={[styles.fightRes, { color: f.won ? colors.mintDark : '#C4562F' }]}>{f.won ? `Won · ${f.hpAfter}% HP` : 'Knocked out'}</Text>
               </View>
             ))}
           </View>
@@ -225,6 +228,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
         {loot.knockedOut ? <Text style={[font.small, { textAlign: 'center' }]}>{loot.petName} is resting. Its HP comes back by itself over the next few hours.</Text> : null}
         <Button primary label={loot.knockedOut ? 'OK' : 'Yay!'} onPress={onClose} />
       </View>
+      </FitSheet>
     </View>
   );
 }
@@ -635,8 +639,8 @@ const styles = StyleSheet.create({
   fights: { alignSelf: 'stretch', backgroundColor: '#F6F1E7', borderRadius: 14, padding: 10, gap: 6 },
   fightsHead: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, color: colors.muted },
   fightRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  fightName: { fontSize: 14, fontWeight: '700', color: colors.ink, flexShrink: 1 },
-  fightRes: { fontSize: 13, fontWeight: '600' },
+  fightName: { fontSize: 14, fontWeight: '700', color: colors.ink, flex: 1 },
+  fightRes: { fontSize: 13, fontWeight: '700', flexShrink: 0, textAlign: 'right' },
   story: { fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'center', lineHeight: 22 },
   lootRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginVertical: space.xs },
   loot: { backgroundColor: '#FFF6DD', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1.5, borderColor: colors.gold },

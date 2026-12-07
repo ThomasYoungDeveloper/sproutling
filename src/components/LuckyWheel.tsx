@@ -6,7 +6,7 @@ const COIN_PILE = require('../../assets/items/coin_pile.png');
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
-import { Button } from './ui';
+import { Button, FitSheet } from './ui';
 import { buzz, Confetti, PopIn } from './fx';
 import { colors, space } from '../theme';
 import { ItemIcon } from './Cosmetics';
@@ -134,6 +134,7 @@ export function WheelSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.backdrop}>
+      <FitSheet center>
       {prize && t ? (
         <View style={[styles.full, rare && { backgroundColor: '#2A1F5C' }]}>
           {rare ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Confetti amount={70} width={420} height={800} /></View> : null}
@@ -176,6 +177,7 @@ export function WheelSheet({ onClose }: { onClose: () => void }) {
           {showOdds ? <Text style={styles.odds}>Coins 60% (jackpot 1%) · outfit 10% · potion 12% · crystal 9% · dye 6% · egg 3%. Dye and egg rarity are rolled after the spin.</Text> : null}
         </View>
       )}
+      </FitSheet>
     </View>
   );
 }

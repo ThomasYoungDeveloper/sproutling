@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from './ScaledText';
-import { Button } from './ui';
+import { Button, FitSheet } from './ui';
 import { PopIn } from './fx';
 import { TabIcon } from './TabBar';
 import { colors } from '../theme';
@@ -48,6 +48,7 @@ export default function WhatsNewTour({ onGo, onClose }: { onGo: (g: TourGo) => v
   const last = i === CARDS.length - 1;
   return (
     <View style={styles.backdrop}>
+      <FitSheet center>
       <PopIn key={i} from={0.9}>
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.kicker}>NEW · {i + 1} OF {CARDS.length}</Text>
@@ -70,6 +71,7 @@ export default function WhatsNewTour({ onGo, onClose }: { onGo: (g: TourGo) => v
           ) : null}
         </View>
       </PopIn>
+      </FitSheet>
     </View>
   );
 }

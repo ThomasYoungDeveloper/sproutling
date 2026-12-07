@@ -359,7 +359,8 @@ export function BadgeTierUp() {
   return (
     <View style={styles.backdrop}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}><Confetti key={key} amount={80} width={width} height={760} colors={next === 5 ? ['#FF6B9A', '#FFC53D', '#4CD7A0', '#4FA3FF', '#A06BFF'] : undefined} /></View>
-      <PopIn>
+
+      <FitSheet center>      <PopIn>
         <View style={styles.lvCard} accessibilityViewIsModal>
           <Text style={[styles.lvTag, { zIndex: 2 }]}>BADGE UPGRADED</Text>
           <View style={{ width: 220, height: 170, alignItems: 'center', justifyContent: 'center' }}>
@@ -380,6 +381,7 @@ export function BadgeTierUp() {
           <Button label="Nice!" primary onPress={close} style={{ alignSelf: 'stretch', marginTop: 6 }} />
         </View>
       </PopIn>
+      </FitSheet>
     </View>
   );
 }
