@@ -1370,4 +1370,11 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const low = { ...t, xp: 0, days: {} } as GameState;
   ok(!Tr.trailOpen(low, 'shrine') && Tr.setTrail(low, 'mountain') === low && Tr.trailOpen(low, 'beach'), 'Sakura Shrine and Moon Mountain open with account level');
 }
+{
+  const st: any = { pets: [{ id: 'a', speciesId: 'p65', xp: 100, shiny: false }, { id: 'b', speciesId: 'p65', xp: 900, shiny: false, skin: 'gold' }, { id: 'c', speciesId: 'p02', xp: 1, shiny: true }], skinDex: { 'p65:gold': true, 'p65:moonlit': true } };
+  const ds = Sk.dexStyles(st, 'p65');
+  const found = ds.filter((d) => d.found).map((d) => d.key);
+  ok(found.join() === 'normal,gold,moonlit' && ds.length === 18 && ds[1].owned[0].id === 'b' && ds[2].owned.length === 0 && !ds.find((d) => d.key === 'shiny')!.found, 'Sprites close-up lists found styles first, with the ones you own now');
+  ok(Sk.dexStyles(st, 'p02').filter((d) => d.found).map((d) => d.key).join() === 'normal,shiny', 'a shiny you own counts as a found style');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

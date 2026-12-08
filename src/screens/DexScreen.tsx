@@ -15,7 +15,7 @@ import { RARITIES, RARITY_INFO } from '../game/rarity';
 import { levelFor, stageFor } from '../game/scoring';
 import { gradeOf } from '../game/stats';
 import * as Ach from '../game/achievements';
-import { SKINS, SKIN_INFO, skinDexCount, skinKey } from '../game/skins';
+import { SKINS, SKIN_INFO, dexStyles, skinDexCount, skinKey } from '../game/skins';
 import { useOverlay } from '../components/Overlay';
 import AchievementsSheet from '../components/AchievementsSheet';
 import BadgeMedal from '../components/BadgeMedal';
@@ -23,7 +23,7 @@ import { markSeenNew, useIsNew } from '../lib/newDots';
 import NurseryCard from '../components/NurseryCard';
 import PetSheet from '../components/PetSheet';
 import CopiesSheet from '../components/CopiesSheet';
-import PetZoom from '../components/PetZoom';
+import DexZoom from '../components/DexZoom';
 import { pointsLeft } from '../game/stats';
 import * as A from '../game/actions';
 import type { Skin } from '../game/types';
@@ -197,18 +197,20 @@ export default function DexScreen() {
                   {SPECIES.filter((s) => s.rarity === r).map((s) => {
                     const seen = !!state.dex[s.id];
                     return (
-                      <Pressable key={s.id} disabled={!seen} onPress={() => overlay.open(<PetZoom dex pet={{ speciesId: s.id, nickname: s.name, xp: 99999, shiny: false }} onClose={overlay.close} />)} style={({ pressed }) => [styles.dexTile, { backgroundColor: seen ? RARITY_TINT[s.rarity] : '#E6ECEA' }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole={seen ? 'button' : undefined} accessibilityLabel={seen ? `See ${s.name} up close` : 'Not found yet'}>
+                      <Pressable key={s.id} disabled={!seen} onPress={() => overlay.open(<DexZoom speciesId={s.id} onClose={overlay.close} />)} style={({ pressed }) => [styles.dexTile, { backgroundColor: seen ? RARITY_TINT[s.rarity] : '#E6ECEA' }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole={seen ? 'button' : undefined} accessibilityLabel={seen ? `See ${s.name} up close` : 'Not found yet'}>
                         <PetSprite species={s} stage="adult" size={54} silhouette={!seen} />
                         {seen ? <Text style={styles.dexName} numberOfLines={1}>{s.name}</Text> : null}
                         {(() => {
                           // One colored dot per skin you've collected for this pet (none until you have one).
                           const got = SKINS.filter((k) => state.skinDex?.[skinKey(s.id, k)]);
                           if (!seen || !got.length) return null;
-                          return (
+                          const n = dexStyles(state, s.id).filter((st) => st.found).length;
+                          return (<>
+                            {n > 1 ? <View style={styles.stylesTag} pointerEvents="none"><Text style={styles.stylesTagTxt}>{n} styles</Text></View> : null}
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, maxWidth: 90 }} accessibilityLabel={`${got.length} skin${got.length === 1 ? '' : 's'} collected`}>
                               {got.map((k) => <View key={k} style={[styles.skinDot, { backgroundColor: SKIN_INFO[k].color }]} />)}
                             </View>
-                          );
+                          </>);
                         })()}
                       </Pressable>
                     );
@@ -226,7 +228,7 @@ export default function DexScreen() {
             {filtered.length ? (
               <View style={styles.grid}>
                 {filtered.map((s) => (
-                  <Pressable key={s.id} onPress={() => overlay.open(<PetZoom dex pet={{ speciesId: s.id, nickname: s.name, xp: 99999, shiny: filter === 'shiny', skin: filter === 'shiny' ? undefined : filter }} onClose={overlay.close} />)} style={({ pressed }) => [styles.tile, { borderColor: 'transparent', backgroundColor: RARITY_TINT[s.rarity] }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button" accessibilityLabel={`See ${s.name} up close`}>
+                  <Pressable key={s.id} onPress={() => overlay.open(<DexZoom speciesId={s.id} start={filter} onClose={overlay.close} />)} style={({ pressed }) => [styles.tile, { borderColor: 'transparent', backgroundColor: RARITY_TINT[s.rarity] }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button" accessibilityLabel={`See ${s.name} up close`}>
                     <PetSprite species={s} stage="adult" size={76} skin={filter === 'shiny' ? undefined : filter} shiny={filter === 'shiny'} />
                     <Text style={styles.name} numberOfLines={1}>{s.name}</Text>
                     <View style={[styles.styleTag, { backgroundColor: FILTER_TAG[filter] }]}><Text style={styles.styleTagText}>{FILTER_LABEL[filter]}</Text></View>
@@ -274,6 +276,8 @@ const styles = StyleSheet.create({
   skinRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   skinLegend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   skinDot: { width: 9, height: 9, borderRadius: 5 },
+  stylesTag: { position: 'absolute', top: 4, right: 4, backgroundColor: '#24323A', borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1 },
+  stylesTagTxt: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' },
   skinEmpty: { borderWidth: 1.5, borderColor: '#C9D3D0' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 2, borderColor: colors.line, backgroundColor: '#FFFFFF' },

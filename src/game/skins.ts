@@ -57,3 +57,28 @@ export function noteSkin(s: GameState, pet: Pick<OwnedPet, 'speciesId' | 'skin'>
 
 export const skinDexCount = (s: GameState) => Object.keys(s.skinDex ?? {}).length;
 export const ownsSkin = (s: GameState, skin: Skin) => Object.keys(s.skinDex ?? {}).some((k) => k.endsWith(':' + skin));
+
+export type StyleKey = 'normal' | 'shiny' | Skin;
+export interface DexStyle {
+  key: StyleKey;
+  found: boolean;
+  /** Pets of this species in this style that you have right now. */
+  owned: OwnedPet[];
+}
+
+/**
+ * Every style a sprite can come in, for the Sprites close-up: Normal, Shiny, then each skin.
+ * A style is found if you have one now or the Skin-dex has it. Found ones come first, in that order.
+ */
+export function dexStyles(s: GameState, speciesId: string): DexStyle[] {
+  const mine = s.pets.filter((p) => p.speciesId === speciesId);
+  const all: DexStyle[] = ([
+    { key: 'normal' as StyleKey, owned: mine.filter((p) => !p.skin && !p.shiny), found: true },
+    { key: 'shiny' as StyleKey, owned: mine.filter((p) => p.shiny), found: false },
+    ...SKINS.map((k) => ({ key: k as StyleKey, owned: mine.filter((p) => p.skin === k), found: !!s.skinDex?.[skinKey(speciesId, k)] })),
+  ] as DexStyle[]).map((st) => ({ ...st, found: st.found || st.owned.length > 0 }));
+  return [...all.filter((st) => st.found), ...all.filter((st) => !st.found)];
+}
+
+export const styleLabel = (k: StyleKey) => (k === 'normal' ? 'Normal' : k === 'shiny' ? 'Shiny' : SKIN_INFO[k].label);
+export const styleColor = (k: StyleKey) => (k === 'normal' ? '#5B6B70' : k === 'shiny' ? '#C99212' : SKIN_INFO[k].color);
