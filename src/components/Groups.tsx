@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PlayerCard from './PlayerCard';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -302,6 +303,7 @@ function CreateGroup({ onDone, onCancel }: { onDone: (id: string) => void; onCan
 
 /** A group's page: cover, pinned note, and Chat / Steps this week / About. */
 export function GroupScreen({ id, onClose }: { id: string; onClose: () => void }) {
+  const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const pad = useSidePad();
   const openChat = useOpenChat();
@@ -373,13 +375,13 @@ export function GroupScreen({ id, onClose }: { id: string; onClose: () => void }
                 const c = readCard(m.card);
                 const sp = c?.active ? SPECIES_BY_ID[c.active.speciesId] : undefined;
                 return (
-                  <View key={m.id} style={styles.boardRow}>
+                  <Pressable key={m.id} onPress={() => overlay.setTop(<PlayerCard userId={m.id} onClose={() => overlay.setTop(null)} />)} style={styles.boardRow} accessibilityRole="button" accessibilityHint="Opens their player card">
                     <Text style={styles.rank}>{i + 1}</Text>
                     <View style={styles.av}>{sp && c?.active ? <PetSprite species={sp} stage={stageFor(c.active.xp)} size={34} skin={c.active.skin} /> : null}</View>
                     <Text style={[styles.gname, { flex: 1 }]} numberOfLines={1}>{m.username}</Text>
                     <PlayerLevel userId={m.id} size={18} />
                     <Text style={styles.steps}>{m.steps.toLocaleString()}</Text>
-                  </View>
+                  </Pressable>
                 );
               })}
               <Text style={font.tiny}>Apple Health steps · resets Monday</Text>

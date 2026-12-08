@@ -10,6 +10,7 @@ import { useTeam } from '../state/TeamContext';
 import { useAuth } from '../state/AuthContext';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
+import PlayerCard, { PlayerQuickMenu } from './PlayerCard';
 import PetSprite from './PetSprite';
 import { FitSheet, Button, useSidePad } from './ui';
 import { buzz } from './fx';
@@ -214,6 +215,7 @@ function ChatSegs({ tab, onTab, counts }: { tab: ChatTab; onTab: (t: ChatTab) =>
 }
 
 function ChatRoomScreen({ room, title, otherId, onClose }: { room: string; title: string; otherId?: string; onClose: () => void }) {
+  const overlay = useOverlay();
   const insets = useSafeAreaInsets();
   const chat = useChat();
   const { state } = useGame();
@@ -288,7 +290,7 @@ function ChatRoomScreen({ room, title, otherId, onClose }: { room: string; title
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[styles.headTitle, isTeam && { color: '#fff' }]} numberOfLines={1}>{title}</Text>
-          <Text style={[font.tiny, isTeam && { color: '#C9D3FF' }]}>{isTeam ? 'Guild chat' : isPlaza ? 'Be kind · hold a message to report' : 'Friend chat'}</Text>
+          <Text style={[font.tiny, isTeam && { color: '#C9D3FF' }]}>{isTeam ? 'Guild chat · tap a name to see their card' : isPlaza ? 'Be kind · hold a message to report' : room.startsWith('group:') ? 'Group chat · tap a name to see their card' : 'Friend chat'}</Text>
         </View>
       </View>
 
@@ -328,7 +330,16 @@ function ChatRoomScreen({ room, title, otherId, onClose }: { room: string; title
             <Pressable key={m.id} onLongPress={() => setMenu(m)} delayLongPress={350} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }} accessibilityHint={mine ? 'Press and hold to react' : 'Press and hold to react, report or block'}>
               {(isTeam || isPlaza || room.startsWith('group:')) && !mine ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Text style={styles.who}>{chat.nameOf(m.sender)}</Text>
+                  <Pressable
+                    onPress={() => { buzz('light'); overlay.setTop(<PlayerCard userId={m.sender ?? ''} onClose={() => overlay.setTop(null)} />); }}
+                    onLongPress={() => { buzz('medium'); overlay.setTop(<PlayerQuickMenu userId={m.sender ?? ''} onClose={() => overlay.setTop(null)} onReport={() => setMenu(m)} />); }}
+                    delayLongPress={350}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${chat.nameOf(m.sender)}. Tap to see their card, hold for quick actions`}
+                  >
+                    <Text style={[styles.who, styles.whoTap]}>{chat.nameOf(m.sender)}</Text>
+                  </Pressable>
                   {!isTeam ? <GuildTag userId={m.sender} small /> : null}
                   <RankTag userId={m.sender} small />
                 </View>
@@ -686,6 +697,7 @@ const styles = StyleSheet.create({
   headTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
   sys: { alignSelf: 'stretch', backgroundColor: '#2A3366', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   sysText: { color: '#fff', fontWeight: '600', fontSize: 13 },
+  whoTap: { fontWeight: '800', textDecorationLine: 'underline' },
   who: { fontSize: 12, fontWeight: '600', color: '#4A8FE0', marginLeft: 6, marginBottom: 2 },
   bubble: { borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9 },
   mine: { backgroundColor: '#2EB88A', borderBottomRightRadius: 4 },

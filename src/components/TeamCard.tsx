@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PlayerCard from './PlayerCard';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
@@ -70,8 +71,9 @@ function HealthChip({ userId }: { userId: string }) {
 function MemberRow({ m, top }: { m: TeamMember; top: number }) {
   const p = m.card?.active;
   const sp = p ? SPECIES_BY_ID[p.speciesId] : undefined;
+  const overlay = useOverlay();
   return (
-    <View style={styles.member}>
+    <Pressable disabled={m.me} onPress={() => overlay.setTop(<PlayerCard userId={m.id} onClose={() => overlay.setTop(null)} />)} style={styles.member} accessibilityRole={m.me ? undefined : 'button'} accessibilityHint={m.me ? undefined : 'Opens their player card'}>
       <View style={styles.avatar}>
         {sp && p ? <PetSprite species={sp} stage={stageFor(p.xp)} size={40} shiny={p.shiny} skin={p.skin} hat={p.hat} aura={p.aura} /> : <Icon name="egg" size={20} color={colors.muted} />}
       </View>
@@ -89,7 +91,7 @@ function MemberRow({ m, top }: { m: TeamMember; top: number }) {
         </View>
         <ProgressBar value={top ? m.steps / top : 0} height={6} color={m.me ? colors.mint : '#8FC9F0'} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 

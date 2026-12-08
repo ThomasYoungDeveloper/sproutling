@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PlayerCard from './PlayerCard';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './ScaledText';
 import { Button, Card, FitSheet } from './ui';
@@ -116,8 +117,10 @@ function Row({ r }: { r: Board['rows'][number] }) {
   const pet = r.card?.active;
   const sp = pet ? SPECIES_BY_ID[pet.speciesId] : null;
   const medal = MEDAL[r.place];
+  const overlay = useOverlay();
+  const tappable = !r.me && r.id !== 'me';
   return (
-    <View style={[styles.row, r.me && { backgroundColor: '#E3F5EC' }]}>
+    <Pressable disabled={!tappable} onPress={() => overlay.setTop(<PlayerCard userId={r.id} onClose={() => overlay.setTop(null)} />)} style={[styles.row, r.me && { backgroundColor: '#E3F5EC' }]} accessibilityRole={tappable ? 'button' : undefined} accessibilityHint={tappable ? 'Opens their player card' : undefined}>
       {medal ? (
         <View style={[styles.medal, { backgroundColor: medal.bg }]}>
           <Text style={[styles.medalText, { color: medal.fg }]}>{r.place}</Text>
@@ -135,7 +138,7 @@ function Row({ r }: { r: Board['rows'][number] }) {
         {r.id !== 'me' ? <RankTag userId={r.id} small /> : null}
       </View>
       <Text style={styles.steps}>{r.steps.toLocaleString()}</Text>
-    </View>
+    </Pressable>
   );
 }
 
