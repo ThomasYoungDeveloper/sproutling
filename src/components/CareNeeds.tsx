@@ -5,6 +5,7 @@ import { POOP_ART } from './homeArt';
 import { Text } from './ScaledText';
 import Coin from './Coin';
 import { FitSheet } from './ui';
+import { play } from '../lib/sound';
 import * as CN from '../game/careNeeds';
 import type { GameState } from '../game/types';
 
@@ -208,12 +209,16 @@ export function BathSheet({ children, onDone, onClose }: { children: React.React
   const [p, setP] = useState(0);
   const [foam, setFoam] = useState<{ x: number; y: number; r: number; k: number }[]>([]);
   const [pan] = useState(() => {
-    const st = { p: 0, done: false };
+    const st = { p: 0, done: false, sound: 0 };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (e, g) => {
         if (st.done) return;
+        if (Date.now() - st.sound > 1500) {
+          st.sound = Date.now();
+          play('bubbles');
+        }
         const step = Math.min(3, (Math.abs(g.vx) + Math.abs(g.vy)) * 2.2 + 0.4);
         st.p = Math.min(100, st.p + step);
         setP(st.p);

@@ -2,13 +2,18 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Little synthesized sound effects. The browser builds them live with the Web Audio API;
- * the phone app plays the same recipes pre-rendered to tiny WAV files (scripts/make-sounds.mjs).
+ * Sound effects. The app plays small recorded files (src/lib/soundFiles.ts) on phones and on the web;
+ * if a file can't play in a browser, it falls back to a little synthesized version (Web Audio).
  */
 
 export type SoundName =
   | 'tap' | 'pop' | 'thud' | 'chime' | 'coin' | 'crack' | 'hatch' | 'chest' | 'levelup'
-  | 'hit' | 'special' | 'guard' | 'win' | 'lose' | 'munch' | 'squeak' | 'bubbles' | 'notes' | 'whoosh';
+  | 'hit' | 'special' | 'guard' | 'win' | 'lose' | 'munch' | 'squeak' | 'bubbles' | 'notes' | 'whoosh'
+  | 'purr' | 'burp' | 'splash' | 'chirp';
+
+/** A sprite's chirp picks one of a few little voices, so it doesn't repeat every time. */
+const CHIRPS = ['chirp1', 'chirp2', 'chirp3', 'chirp4'] as const;
+type FileName = Exclude<SoundName, 'chirp'> | (typeof CHIRPS)[number];
 
 const MUTE_KEY = 'sproutling/muted';
 let muted = false;
@@ -77,9 +82,9 @@ function noise(a: any, at: number, dur: number, opts: { vol?: number; freq?: num
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, A5 = 880, D5 = 587.33, F5 = 698.46;
 
 /** Phone app: one preloaded player per sound, created on first use. */
-const players: Partial<Record<SoundName, any>> = {};
+const players: Partial<Record<FileName, any>> = {};
 let nativeReady = false;
-function playNative(name: SoundName) {
+function playFile(name: FileName): boolean {
   try {
     const { createAudioPlayer, setAudioModeAsync } = require('expo-audio');
     const { SOUND_FILES } = require('./soundFiles');
@@ -92,12 +97,16 @@ function playNative(name: SoundName) {
     if (!p) p = players[name] = createAudioPlayer(SOUND_FILES[name]);
     p.seekTo(0);
     p.play();
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function play(name: SoundName) {
   if (muted) return;
-  if (Platform.OS !== 'web') return playNative(name);
+  const file: FileName = name === 'chirp' ? CHIRPS[Math.floor(Math.random() * CHIRPS.length)] : name;
+  if (playFile(file) || Platform.OS !== 'web') return;
   const a = audio();
   if (!a) return;
   const t = a.currentTime + 0.005;
@@ -132,6 +141,10 @@ export function play(name: SoundName) {
       case 'bubbles': [0, 0.08, 0.15, 0.24].forEach((d, i) => tone(a, t + d, 500 + i * 180, 0.08, { type: 'sine', vol: 0.12, slideTo: 1100 + i * 200 })); break;
       case 'notes': [C5, E5, G5, A5, G5].forEach((f, i) => tone(a, t + i * 0.13, f, 0.22, { type: 'sine', vol: 0.15 })); break;
       case 'whoosh': noise(a, t, 0.35, { freq: 1200, vol: 0.2, q: 0.6 }); break;
+      case 'purr': [0, 0.25, 0.5].forEach((d) => tone(a, t + d, 90, 0.22, { type: 'sawtooth', vol: 0.06 })); break;
+      case 'burp': tone(a, t, 180, 0.25, { type: 'sawtooth', vol: 0.1, slideTo: 110 }); break;
+      case 'splash': noise(a, t, 0.4, { freq: 2200, vol: 0.3, q: 0.5 }); break;
+      case 'chirp': tone(a, t, 1500, 0.08, { type: 'sine', vol: 0.15, slideTo: 2200 }); tone(a, t + 0.1, 1700, 0.08, { type: 'sine', vol: 0.15, slideTo: 2400 }); break;
     }
   } catch {}
 }

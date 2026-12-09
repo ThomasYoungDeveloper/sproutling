@@ -1,3 +1,4 @@
+// NOTE: the app now uses recorded sounds (see src/lib/soundFiles.ts). Running this would overwrite them with the old synthesized ones.
 // Renders the game's synthesized sound effects to small WAV files for the phone app.
 // Files are 3.5x louder than the live web mix because phone speakers are quieter.
 // The web version plays the same recipes live with Web Audio (src/lib/sound.ts).

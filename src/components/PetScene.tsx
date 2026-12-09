@@ -13,6 +13,7 @@ import { useGame } from '../state/GameContext';
 import PetSprite from './PetSprite';
 import { ProgressBar, RarityBadge } from './ui';
 import { buzz, PopIn, RollingNumber } from './fx';
+import { play } from '../lib/sound';
 import { SKIN_INFO } from '../game/skins';
 import * as W from '../game/wishes';
 import * as Fr from '../game/friendship';
@@ -485,7 +486,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   const doPlay = () => {
     // A rub ends with a lift of the finger; don't count that as a play.
     if (Date.now() - lastRubRef.current < 700) return;
-    buzz('light', 'pop');
+    buzz('light', 'chirp');
     setBurst((b) => b + 1);
     hopOnce();
     apply(C.play);
@@ -634,6 +635,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       const f = F.FOOD_BY_ID[foodId];
       buzz('success', 'munch');
       munch();
+      if (Math.random() < 0.35) setTimeout(() => play('burp'), 1100);
       const mult = f ? F.tasteMult(pet, f.id) : 1;
       const first = f && !pet.tasted?.includes(f.id);
       setBurstSet(mult > 1 ? ['💖', '💖', '✨'] : f ? [f.emoji, '✨', '💪'] : ['😋', '✨', '💛']);
@@ -688,7 +690,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     if (k === 'hungry') return goBowl(true);
     if (k === 'bored') return goBall();
     if (k === 'pet') {
-      buzz('success');
+      buzz('success', 'purr');
       setBurstSet(['💖', '💗', '💖']);
       setBurst((b) => b + 1);
       hopOnce(0.5);
@@ -705,7 +707,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           onClose={overlay.close}
           onDone={() => {
             overlay.close();
-            buzz('success', 'bubbles');
+            buzz('success', 'splash');
             setBurstSet(['✨', '🫧', '✨', '🫧']);
             setBurst((b) => b + 1);
             hopOnce(0.6);
@@ -812,7 +814,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     lastRub.current = Date.now();
     setBurstSet(undefined);
     setBurst((b) => b + 1);
-    buzz('light');
+    buzz('light', 'purr');
     const left = Fr.pettingLeft(state);
     apply((s) => CN.completeNeed(Fr.petPet(s), 'pet'));
     setPetLine(left > 0 ? `${pet.nickname} loves that!` : `${pet.nickname} is all cuddled out today`);
