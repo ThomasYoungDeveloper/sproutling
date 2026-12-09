@@ -11,6 +11,7 @@ import { useAuth } from '../state/AuthContext';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import PlayerCard, { PlayerQuickMenu } from './PlayerCard';
+import PetZoom from './PetZoom';
 import PetSprite from './PetSprite';
 import { FitSheet, Button, useSidePad } from './ui';
 import { buzz } from './fx';
@@ -303,10 +304,30 @@ function ChatRoomScreen({ room, title, otherId, onClose }: { room: string; title
             const who = m.sender === me ? 'You' : chat.nameOf(m.sender);
             return (
               <Pressable key={m.id} onLongPress={() => setMenu(m)} delayLongPress={350} style={[styles.moment, rare && styles.momentRare]} accessibilityLabel={`${who} ${momentText(m.sticker.type, m.sticker.speciesId, m.sticker.skin, m.sticker.shiny)}`}>
-                {sp ? <View style={styles.momentArt}><PetSprite species={sp} stage="baby" size={84} skin={m.sticker.skin as any} shiny={m.sticker.shiny} mood="joy" /></View> : null}
+                {sp ? (
+                  <Pressable
+                    onPress={() => { buzz('light'); overlay.setTop(<PetZoom dex pet={{ speciesId: sp.id, nickname: sp.name, xp: 99999, shiny: !!m.sticker!.shiny, skin: m.sticker!.skin as any }} onClose={() => overlay.setTop(null)} />); }}
+                    style={({ pressed }) => [styles.momentArt, pressed && { opacity: 0.8 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`See ${sp.name} up close`}
+                  >
+                    <PetSprite species={sp} stage="baby" size={84} skin={m.sticker.skin as any} shiny={m.sticker.shiny} mood="joy" />
+                  </Pressable>
+                ) : null}
                 <View style={{ flex: 1, gap: 5 }}>
                   <Text style={styles.momentText}>
-                    <Text style={{ fontWeight: '800' }}>{who}</Text> {(() => {
+                    {m.sender === me ? (
+                      <Text style={{ fontWeight: '800' }}>{who}</Text>
+                    ) : (
+                      <Text
+                        style={styles.whoTap}
+                        onPress={() => { buzz('light'); overlay.setTop(<PlayerCard userId={m.sender ?? ''} onClose={() => overlay.setTop(null)} />); }}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${who}, open player card`}
+                      >
+                        {who}
+                      </Text>
+                    )} {(() => {
                       const mp = momentParts(m.sticker.type, m.sticker.speciesId, m.sticker.skin, m.sticker.shiny);
                       return <>{mp.before}{mp.skin ? <SkinWord skin={mp.skin} /> : null}{mp.after}</>;
                     })()}
