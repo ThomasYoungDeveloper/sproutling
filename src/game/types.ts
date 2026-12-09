@@ -57,6 +57,8 @@ export interface DayCare {
   funAt?: number;
   /** Stat-boosting foods eaten today (Pellets don't count). */
   boosts?: number;
+  /** Care needs filled today (each adds to the XP boost, up to three). */
+  needs?: number;
 }
 
 export interface OwnedPet {
@@ -139,6 +141,8 @@ export interface GameState {
   chests: Chest[];
   incubatorSlots: number;
   items: Record<string, number>;
+  /** Care needs: bubbles over the sprite, naps, and today's count. */
+  careNeeds?: import('./careNeeds').CareNeedState;
   /** Species ids the player has ever hatched. */
   dex: Record<string, true>;
   days: Record<string, DayLog>;

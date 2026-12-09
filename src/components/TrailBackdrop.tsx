@@ -31,7 +31,7 @@ function useLoop(duration: number, delay = 0) {
   return v;
 }
 
-function Cloud({ top, width, dur, from }: { top: number; width: number; dur: number; from: number }) {
+export function Cloud({ top, width, dur, from }: { top: number; width: number; dur: number; from: number }) {
   const t = useLoop(dur);
   const x = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 18, 0] });
   return (
@@ -43,7 +43,7 @@ function Cloud({ top, width, dur, from }: { top: number; width: number; dur: num
 }
 
 /** Something that falls slowly and fades (petals, leaves). */
-function Faller({ left, color, dur, delay, h, w = 6 }: { left: number; color: string; dur: number; delay: number; h: number; w?: number }) {
+export function Faller({ left, color, dur, delay, h, w = 6 }: { left: number; color: string; dur: number; delay: number; h: number; w?: number }) {
   const t = useLoop(dur, delay);
   const y = t.interpolate({ inputRange: [0, 1], outputRange: [-10, h * 0.75] });
   const x = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 14, 4] });
@@ -52,7 +52,7 @@ function Faller({ left, color, dur, delay, h, w = 6 }: { left: number; color: st
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: `${left}%`, top: 0, width: w, height: w * 0.6, borderRadius: w, backgroundColor: color, opacity: o, transform: [{ translateX: x }, { translateY: y }, { rotate: r }] }} />;
 }
 
-function Twinkle({ left, top, color, dur, delay, size = 4 }: { left: number; top: number; color: string; dur: number; delay: number; size?: number }) {
+export function Twinkle({ left, top, color, dur, delay, size = 4 }: { left: number; top: number; color: string; dur: number; delay: number; size?: number }) {
   const t = useLoop(dur, delay);
   const o = t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.15, 1, 0.15] });
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: `${left}%`, top: `${top}%`, width: size, height: size, borderRadius: size, backgroundColor: color, opacity: o }} />;
@@ -78,7 +78,7 @@ function Ambient({ trail, height }: { trail: string; height: number }) {
   return null;
 }
 
-function Tint({ tod }: { tod: TimeOfDay }) {
+export function Tint({ tod }: { tod: TimeOfDay }) {
   if (tod === 'day') return null;
   if (tod === 'morning') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFE3C2', opacity: 0.16 }]} />;
   if (tod === 'sunset') {

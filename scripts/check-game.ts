@@ -14,6 +14,7 @@ import * as Team from '../src/game/team';
 import * as Ex from '../src/game/expedition';
 import * as Ach from '../src/game/achievements';
 import * as Sk from '../src/game/skins';
+import * as CN from '../src/game/careNeeds';
 import * as Br from '../src/game/breeding';
 import * as St from '../src/game/stats';
 import { levelFor, levelProgress, stageFor, scoreDay, STAGE_XP, STAGE_LEVEL } from '../src/game/scoring';
@@ -1376,5 +1377,54 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const found = ds.filter((d) => d.found).map((d) => d.key);
   ok(found.join() === 'normal,gold,moonlit' && ds.length === 18 && ds[1].owned[0].id === 'b' && ds[2].owned.length === 0 && !ds.find((d) => d.key === 'shiny')!.found, 'Sprites close-up lists found styles first, with the ones you own now');
   ok(Sk.dexStyles(st, 'p02').filter((d) => d.found).map((d) => d.key).join() === 'normal,shiny', 'a shiny you own counts as a found style');
+}
+{
+  // Care needs
+  const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
+  let s: any = newGame();
+  s = { ...s, coins: 0 };
+  const t0 = at(10);
+  s = CN.tickNeeds(s, t0);
+  const c0 = CN.careOf(s);
+  ok(c0.needs.length === 1 && s.items[CN.MEDICINE] === 2, 'first look at the yard pops a need and gives 2 starter medicine');
+  s = CN.tickNeeds(s, t0 + 5 * 60_000);
+  ok(CN.careOf(s).needs.length === 1, 'no second need before the gap');
+  s = CN.tickNeeds(s, CN.careOf(s).nextAt + 1);
+  ok(CN.careOf(s).needs.length === 2, 'a second need pops up after the gap');
+  s = CN.tickNeeds(s, CN.careOf(s).nextAt + 1);
+  ok(CN.careOf(s).needs.length === 2, 'never more than two needs at once');
+  const night = CN.tickNeeds({ ...newGame(), careNeeds: undefined } as any, at(23, 30));
+  ok(CN.careOf(night).needs.length === 0, 'no needs pop up at night');
+  // fill one
+  const k = CN.careOf(s).needs.find((n) => n.kind !== 'walk')!.kind;
+  const s2 = CN.completeNeed(s, k, t0 + 3_600_000);
+  ok(s2.coins === CN.NEED_COINS && CN.careOf(s2).done === 1 && !CN.hasNeed(s2, k), 'filling a need pays coins and clears it');
+  ok(C.careMultiplier(A.today(s2)) >= 1.1, 'filled needs count toward the care XP boost');
+  // daily coin limit
+  let lim: any = { ...s2, careNeeds: { ...CN.careOf(s2), paid: CN.PAID_PER_DAY, needs: [{ kind: 'pet', at: t0 }] } };
+  const before = lim.coins;
+  lim = CN.completeNeed(lim, 'pet', t0 + 60_000);
+  ok(lim.coins === before, 'coins stop after the daily limit, care still counts');
+  // walk need finishes from real steps
+  let w: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'walk', at: t0, base: A.today(s2).steps }] } };
+  w = A.updateToday(w, (d: any) => ({ ...d, steps: d.steps + CN.WALK_STEPS }));
+  const c1 = w.coins;
+  w = CN.tickNeeds(w, t0 + 60_000);
+  ok(!CN.hasNeed(w, 'walk') && w.coins === c1 + CN.WALK_COINS && CN.careOf(w).last?.kind === 'walk' && CN.statusOf({ ...w, careNeeds: { ...CN.careOf(w), needs: [] } }, t0 + 61_000) === 'proud', 'walking 500 steps fills the walk need and shows Proud');
+  // sick: medicine or nap
+  let sk: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'sick', at: t0 }] } };
+  const med = CN.giveMedicine(sk, t0 + 1000);
+  ok(!CN.hasNeed(med, 'sick') && med.items[CN.MEDICINE] === sk.items[CN.MEDICINE] - 1, 'medicine cures Sick right away');
+  let nap = CN.startNap(sk, t0 + 1000);
+  ok(CN.statusOf(nap, t0 + 2000) === 'napping', 'tucked in shows Napping');
+  nap = CN.tickNeeds(nap, t0 + 1000 + CN.NAP_MS + 1);
+  ok(!CN.hasNeed(nap, 'sick') && !CN.careOf(nap).napUntil, 'a 5-minute nap cures Sick for free');
+  // mad after 3 waking hours, not overnight
+  const waiting: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'hungry', at: at(9) }] } };
+  ok(CN.statusOf(waiting, at(11)) === 'hungry' && CN.statusOf(waiting, at(12, 30)) === 'mad', 'a need left 3 hours shows Mad');
+  ok(CN.wokeWait(at(21, 30), at(21, 30) + 10 * 3_600_000) <= 30 * 60_000 + 15 * 60_000, 'Mad pauses overnight');
+  ok(CN.statusOf(CN.completeNeed(waiting, 'hungry', at(12, 30)), at(12, 31)) === 'happy', 'helping clears Mad and shows Happy');
+  // buying medicine
+  ok(CN.buyMedicine({ ...s2, coins: CN.MEDICINE_PRICE } as any).items[CN.MEDICINE] === s2.items[CN.MEDICINE] + 1, 'medicine can be bought');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

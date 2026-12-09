@@ -34,7 +34,8 @@ export function careTasks(d: DayLog): CareTask[] {
 
 /** 1.0× with no care, up to 1.3× with all three care tasks done. */
 export function careMultiplier(d: DayLog): number {
-  return 1 + careTasks(d).filter((t) => t.done).length * CARE_BONUS;
+  const done = Math.max(careTasks(d).filter((t) => t.done).length, Math.min(3, d.care?.needs ?? 0));
+  return 1 + done * CARE_BONUS;
 }
 
 /** Today's XP after the care boost. This is what pets and coins actually receive. */

@@ -6,7 +6,9 @@ import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet,
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import { useCoinTarget } from './CoinFly';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop, SvgXml } from 'react-native-svg';
+import { HOME_ART, HOME_ITEMS } from './homeArt';
+import { Cloud as SkyCloud, Faller, Twinkle, Tint, timeOfDay } from './TrailBackdrop';
 import { useGame } from '../state/GameContext';
 import PetSprite from './PetSprite';
 import { ProgressBar, RarityBadge } from './ui';
@@ -20,6 +22,8 @@ import { SPECIES_BY_ID } from '../game/species';
 import { levelProgress, stageFor } from '../game/scoring';
 import * as A from '../game/actions';
 import * as C from '../game/care';
+import * as CN from '../game/careNeeds';
+import { BathSheet, CarePill, CareTodaySheet, NapPill, NeedBubbles, SickSheet, StatusFx, WalkSheet } from './CareNeeds';
 import type { Element } from '../game/types';
 import { SCENES } from './Cosmetics';
 import PowerGlow from './PowerGlow';
@@ -332,121 +336,79 @@ const FLOOR_BOTTOM = 372;
 const HOME_FEET = 340;
 const PET_SIZE = 170;
 
+/** Top sky colour, ground colour and whether it's a night scene, for each home background. */
+const HOME_SCENE: Record<string, { top: string; ground: string; dark?: boolean; tint?: boolean }> = {
+  meadow: { top: '#9FD6F5', ground: '#8FCB8A', tint: true },
+  beach: { top: '#7FD0F5', ground: '#EBCB8E', tint: true },
+  snow: { top: '#A9D4F0', ground: '#E2EEF7', tint: true },
+  sakura: { top: '#F9C9D4', ground: '#9DCB8C', tint: true },
+  candy: { top: '#C9B6FF', ground: '#F9B6CF', tint: true },
+  space: { top: '#1A1446', ground: '#8E86B8', dark: true },
+  aurora: { top: '#0E1B3C', ground: '#B6D6E2', dark: true },
+  autumn: { top: '#FFC48A', ground: '#A9BC66', tint: true },
+  winterfest: { top: '#2A3E7A', ground: '#DCE6F4', dark: true },
+};
+const homeScene = (scene?: string) => (scene && HOME_ART[scene] ? scene : 'meadow');
+
 /** The color at the very top of the home yard's sky (for the strip behind the phone's status bar), or whether it's a dark sky. */
 export function yardSkyTop(s: { scene?: string }, wantDark?: false): string;
 export function yardSkyTop(s: { scene?: string }, wantDark: true): boolean;
 export function yardSkyTop(s: { scene?: string }, wantDark = false): string | boolean {
-  const theme = s.scene ? SCENES[s.scene] : undefined;
-  const sky = skyNow();
-  if (wantDark) return theme ? !!theme.dark : sky === 'night';
-  return theme ? theme.sky[0] : SKY[sky][0];
+  const info = HOME_SCENE[homeScene(s.scene)];
+  const night = !!info.tint && timeOfDay() === 'night';
+  if (wantDark) return !!info.dark || night;
+  return night ? '#1C2550' : info.top;
 }
 
-/** The home yard, drawn from a tilted top-down view: sky and fence at the back, a lawn floor the pet walks on. */
-export function YardBackdrop({ element, sky, scene }: { element: Element; sky: Sky; scene?: string }) {
+/** Gentle motion on top of each home background. */
+function HomeAmbient({ scene, h }: { scene: string; h: number }) {
+  if (scene === 'meadow' || scene === 'beach' || scene === 'candy' || scene === 'autumn' || scene === 'sakura' || scene === 'snow') {
+    const clouds = <><SkyCloud top={24} width={54} dur={24000} from={6} /><SkyCloud top={62} width={38} dur={32000} from={56} /></>;
+    if (scene === 'sakura') return <>{clouds}{[14, 34, 52, 70, 86].map((l, i) => <Faller key={l} left={l} color="#F7B8CF" dur={7000 + i * 900} delay={i * 1300} h={h} />)}</>;
+    if (scene === 'autumn') return <>{clouds}{[20, 46, 74].map((l, i) => <Faller key={l} left={l} color={['#E8603C', '#F7B05A', '#D9502F'][i]} dur={8000 + i * 1200} delay={i * 1800} h={h} w={8} />)}</>;
+    if (scene === 'snow') return <>{clouds}{[10, 26, 42, 58, 74, 90].map((l, i) => <Faller key={l} left={l} color="#FFFFFF" dur={6500 + i * 700} delay={i * 900} h={h} w={5} />)}</>;
+    if (scene === 'candy') return <>{[[12, 14], [40, 8], [66, 18], [88, 10]].map(([l, t], i) => <Twinkle key={l} left={l} top={t} color="#FFE27A" dur={2400 + i * 500} delay={i * 400} size={5} />)}</>;
+    return clouds;
+  }
+  if (scene === 'winterfest') return <>{[8, 22, 36, 50, 64, 78, 92].map((l, i) => <Faller key={l} left={l} color="#FFFFFF" dur={6000 + i * 600} delay={i * 800} h={h} w={5} />)}</>;
+  return <>{[[10, 6], [28, 14], [46, 4], [64, 12], [82, 7], [92, 18]].map(([l, t], i) => <Twinkle key={l} left={l} top={t} color="#FFFFFF" dur={2600 + i * 500} delay={i * 450} size={3} />)}</>;
+}
+
+/** The home yard: one drawn scene per home background, with the sky at the back and open ground in front. */
+export function YardBackdrop({ scene }: { element?: Element; sky?: Sky; scene?: string }) {
   const [box, setBox] = React.useState({ w: 0, h: 0 });
-  const theme = scene ? SCENES[scene] : undefined;
-  const [top, bottom] = theme ? theme.sky : SKY[sky];
-  const [h1, h2, h3] = theme ? theme.hills : HILLS[element];
-  const night = theme ? !!theme.dark : sky === 'night';
+  const id = homeScene(scene);
+  const info = HOME_SCENE[id];
   const { w, h } = box;
   return (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: h1 }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: info.ground }]}
       onLayout={(e) => {
         const nw = Math.ceil(e.nativeEvent.layout.width), nh = Math.ceil(e.nativeEvent.layout.height);
         if (nw !== box.w || nh !== box.h) setBox({ w: nw, h: nh });
       }}
     >
-      {w > 0 ? (
-        <Svg width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }}>
-          <Defs>
-            <LinearGradient id={`ysky-${scene ?? sky}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={top} />
-              <Stop offset="1" stopColor={bottom} />
-            </LinearGradient>
-            <LinearGradient id={`ylawn-${scene ?? element}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={h1} />
-              <Stop offset="1" stopColor={h2} />
-            </LinearGradient>
-          </Defs>
-          <Rect x={0} y={0} width={w} height={210} fill={`url(#ysky-${scene ?? sky})`} />
-          {night ? (
-            <>
-              <Circle cx={w * 0.8} cy={70} r={22} fill="#FFF6D6" />
-              {[0.1, 0.25, 0.4, 0.55, 0.92].map((x, i) => <Circle key={i} cx={w * x} cy={30 + (i % 3) * 28} r={2} fill="#FFFFFF" opacity={0.8} />)}
-            </>
-          ) : (
-            <Circle cx={w * 0.82} cy={96} r={34} fill="#FFF3B8" opacity={0.85} />
-          )}
-          <Path d={`M0 150 Q${w * 0.15} 118 ${w * 0.32} 140 T${w * 0.64} 134 T${w} 140 V210 H0z`} fill={h3} opacity={0.9} />
-          <Rect x={0} y={170} width={w} height={38} fill={night ? '#8C7A9E' : '#E8C79A'} />
-          {Array.from({ length: Math.ceil(w / 32) + 1 }, (_, i) => (
-            <Rect key={i} x={i * 32 + 8} y={170} width={3} height={38} fill={night ? '#6E5E82' : '#B98B55'} />
-          ))}
-          <Rect x={0} y={180} width={w} height={3} fill={night ? '#6E5E82' : '#B98B55'} />
-          <Rect x={0} y={197} width={w} height={3} fill={night ? '#6E5E82' : '#B98B55'} />
-          <Rect x={0} y={206} width={w} height={h - 206} fill={`url(#ylawn-${scene ?? element})`} />
-          {[250, 300, 360, 430].map((y) => <Rect key={y} x={0} y={y} width={w} height={2} fill="#FFFFFF" opacity={0.16} />)}
-          {[-0.35, -0.12, 0.12, 0.35].map((k) => (
-            <Path key={k} d={`M${w / 2 + k * w * 0.55} 206 L${w / 2 + k * w * 1.9} ${h}`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth={2} />
-          ))}
-          <Ellipse cx={w / 2} cy={330} rx={Math.min(130, w * 0.32)} ry={34} fill="#FFFFFF" opacity={0.28} />
-          <Ellipse cx={w / 2} cy={330} rx={Math.min(112, w * 0.28)} ry={26} fill="none" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={3} strokeDasharray="6 6" />
-          {[
-            [0.08, 236], [0.11, 240], [0.9, 250], [0.78, 452], [0.2, 470],
-          ].map(([x, y], i) => (
-            <Path key={i} d={`M${w * x} ${y}c4-12 9-12 12 0`} stroke={h3} strokeWidth={3} fill="none" strokeLinecap="round" />
-          ))}
-        </Svg>
-      ) : null}
+      {w > 0 ? <SvgXml xml={HOME_ART[id]} width={w} height={600} style={{ position: 'absolute', top: 0, left: 0 }} /> : null}
+      {w > 0 ? <HomeAmbient scene={id} h={Math.min(h, 600)} /> : null}
+      {info.tint ? <Tint tod={timeOfDay()} /> : null}
     </View>
   );
 }
 
+const ItemArt = ({ k, w, h }: { k: keyof typeof HOME_ITEMS; w: number; h: number }) => <SvgXml xml={HOME_ITEMS[k]} width={w} height={h} />;
+
 function Bed() {
-  return (
-    <Svg width={96} height={62} viewBox="0 0 96 62">
-      <Ellipse cx={48} cy={54} rx={44} ry={7} fill="#000" opacity={0.15} />
-      <Ellipse cx={48} cy={38} rx={44} ry={18} fill="#C46A8E" stroke="#5A2A3A" strokeWidth={3} />
-      <Ellipse cx={48} cy={34} rx={34} ry={11} fill="#F7B6CC" />
-      <Ellipse cx={32} cy={30} rx={12} ry={7} fill="#FFFFFF" stroke="#5A2A3A" strokeWidth={2} />
-    </Svg>
-  );
+  return <ItemArt k="bed" w={96} h={48} />;
 }
-function Bowl({ full }: { full: boolean }) {
-  return (
-    <Svg width={64} height={44} viewBox="0 0 64 44">
-      <Ellipse cx={32} cy={38} rx={28} ry={5} fill="#000" opacity={0.15} />
-      <Path d="M6 18h52l-6 18H12z" fill="#4A8FE0" stroke="#1F3F6A" strokeWidth={3} strokeLinejoin="round" />
-      <Ellipse cx={32} cy={18} rx={26} ry={7} fill={full ? '#F2B04A' : '#D6E4F2'} stroke="#1F3F6A" strokeWidth={3} />
-      {full ? (
-        <>
-          <Circle cx={24} cy={15} r={3} fill="#C9772A" />
-          <Circle cx={36} cy={14} r={3} fill="#C9772A" />
-        </>
-      ) : null}
-    </Svg>
-  );
+function Bowl({ full: _full }: { full: boolean }) {
+  return <ItemArt k="bowl" w={64} h={34} />;
 }
 function Ball() {
-  return (
-    <Svg width={44} height={44} viewBox="0 0 44 44">
-      <Ellipse cx={22} cy={40} rx={14} ry={3} fill="#000" opacity={0.15} />
-      <Circle cx={22} cy={22} r={16} fill="#FF6B5B" stroke="#5A1A1A" strokeWidth={3} />
-      <Path d="M8 18c8 4 20 4 28 0" fill="none" stroke="#FFFFFF" strokeWidth={4} />
-    </Svg>
-  );
+  return <ItemArt k="ball" w={40} h={42} />;
 }
 function Plant() {
-  return (
-    <Svg width={46} height={60} viewBox="0 0 46 60">
-      <Ellipse cx={23} cy={56} rx={16} ry={3} fill="#000" opacity={0.15} />
-      <Path d="M9 34h28l-4 22H13z" fill="#D9774A" stroke="#5A2A1A" strokeWidth={3} strokeLinejoin="round" />
-      <Path d="M23 34c-10-6-16-18-10-26 4 8 8 12 10 26zM23 34c8-8 18-14 18-24-8 4-14 10-18 24z" fill="#5CC27A" stroke="#2E6B3E" strokeWidth={2.5} strokeLinejoin="round" />
-    </Svg>
-  );
+  return <ItemArt k="plant" w={50} h={56} />;
 }
 
 export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount, account }: { onTrinketsEmpty?: () => void; onDressUp?: () => void; onShop?: (store?: 'food' | 'general') => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean } }) {
@@ -473,6 +435,28 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   const [width, setWidth] = useState(0);
   const [showToys, setShowToys] = useState(false);
   const streak = A.streak(state);
+
+  // Care needs: check for new needs, finished walks and naps every half minute.
+  const [nowT, setNowT] = useState(() => Date.now());
+  useEffect(() => {
+    apply((s) => CN.tickNeeds(s));
+    const t = setInterval(() => {
+      setNowT(Date.now());
+      apply((s) => CN.tickNeeds(s));
+    }, 30000);
+    return () => clearInterval(t);
+  }, []);
+  const care = CN.careOf(state);
+  const status = CN.statusOf(state, nowT);
+  const napping = !!care.napUntil && nowT < care.napUntil;
+  const napRef = useRef(napping);
+  useEffect(() => { napRef.current = napping; }, [napping]);
+  // While napping, the sprite stays curled up on its bed.
+  useEffect(() => {
+    if (napping && width) walkTo(20 + 48 - width / 2, FLOOR_TOP);
+    // Only when a nap starts or the yard is measured.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [napping, width]);
 
   // Idle: gentle bob and breathing. Tapping makes the pet hop.
   const bob = useRef(new Animated.Value(0)).current;
@@ -593,7 +577,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   useEffect(() => {
     if (!width) return;
     const t = setInterval(() => {
-      if (busy.current || Date.now() - lastAct.current < 3500) return;
+      if (busy.current || napRef.current || Date.now() - lastAct.current < 3500) return;
       const fun = placedRef.current.filter((p) => COSMETIC_BY_ID[p.id]?.reaction !== 'munch');
       if (fun.length && Math.random() < 0.5) return playWith(fun[Math.floor(Math.random() * fun.length)].key, false);
       if (Math.random() < (mood === 'sleepy' ? 0.7 : 0.3)) return;
@@ -657,7 +641,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       const gain = f ? F.boostFor(pet, f, A.today(state)) : 0;
       const boost = gain > 0 ? ` ${F.pct(gain)} ${F.statLabel(f!.stat)}!` : '';
       say(!f ? 'Crunchy pellets, thanks!' : mult > 1 ? `${first ? 'My favorite!' : 'My favorite, again!'}${boost}` : mult < 1 ? `Hmm, not my favorite.${boost}` : gain > 0 ? `Yum!${boost}` : `Yum, ${f.name}!`);
-      apply((s) => C.feed(s, foodId));
+      apply((s) => CN.completeNeed(C.feed(s, foodId), 'hungry'));
     });
   };
   /** Feed opens the food picker. */
@@ -694,7 +678,74 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     walkTo(ball.x + 60 - width / 2, ball.y + 40, () => {
       say('Again! Again!');
       doPlay();
+      apply((s) => CN.completeNeed(s, 'bored'));
     });
+  };
+
+  /** Tap a need bubble. */
+  const onNeed = (k: CN.NeedKind) => {
+    lastAct.current = Date.now();
+    if (k === 'hungry') return goBowl(true);
+    if (k === 'bored') return goBall();
+    if (k === 'pet') {
+      buzz('success');
+      setBurstSet(['💖', '💗', '💖']);
+      setBurst((b) => b + 1);
+      hopOnce(0.5);
+      say(`${pet.nickname} loves you!`);
+      return apply((s) => CN.completeNeed(s, 'pet'));
+    }
+    if (k === 'walk') {
+      const w = CN.walkProgress(state);
+      return overlay.open(<WalkSheet name={pet.nickname} done={w?.done ?? 0} goal={w?.goal ?? CN.WALK_STEPS} onClose={overlay.close} />);
+    }
+    if (k === 'stinky') {
+      return overlay.open(
+        <BathSheet
+          onClose={overlay.close}
+          onDone={() => {
+            overlay.close();
+            buzz('success', 'bubbles');
+            setBurstSet(['✨', '🫧', '✨', '🫧']);
+            setBurst((b) => b + 1);
+            hopOnce(0.6);
+            say('Sparkly clean!');
+            apply((s) => CN.completeNeed(s, 'stinky'));
+          }}
+        >
+          <PetSprite noShadow rays={false} species={sp} stage={stage} size={150} shiny={pet.shiny} skin={pet.skin} mood="joy" hat={pet.look?.hat} />
+        </BathSheet>,
+      );
+    }
+    const nap = () => {
+      apply((s) => CN.startNap(s));
+      setNowT(Date.now());
+      walkTo(bed.x + 48 - width / 2, FLOOR_TOP, () => say('Zzz…'));
+    };
+    if (k === 'sleepy') return nap();
+    if (k === 'sick') {
+      return overlay.open(
+        <SickSheet
+          name={pet.nickname}
+          medicine={state.items[CN.MEDICINE] ?? 0}
+          coins={state.coins}
+          onClose={overlay.close}
+          onMedicine={() => {
+            overlay.close();
+            buzz('success');
+            setBurstSet(['✨', '💛', '✨']);
+            setBurst((b) => b + 1);
+            say('All better!');
+            apply((s) => CN.giveMedicine(s));
+          }}
+          onBuy={() => apply((s) => CN.buyMedicine(s))}
+          onNap={() => {
+            overlay.close();
+            nap();
+          }}
+        />,
+      );
+    }
   };
 
   // Drop test: is the finger over the pet?
@@ -763,7 +814,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     setBurst((b) => b + 1);
     buzz('light');
     const left = Fr.pettingLeft(state);
-    apply(Fr.petPet);
+    apply((s) => CN.completeNeed(Fr.petPet(s), 'pet'));
     setPetLine(left > 0 ? `${pet.nickname} loves that!` : `${pet.nickname} is all cuddled out today`);
     setTimeout(() => setPetLine(null), 1600);
   };
@@ -800,13 +851,11 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     { scaleY: Animated.add(bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }), squash.interpolate({ inputRange: [0, 1], outputRange: [0, -0.14] })) },
     { scaleX: Animated.add(bob.interpolate({ inputRange: [0, 1], outputRange: [1, 0.985] }), squash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] })) },
   ];
-  const night = state.scene && SCENES[state.scene] ? !!SCENES[state.scene].dark : sky === 'night';
+  const night = yardSkyTop(state, true);
 
   return (
     <View style={styles.scene} ref={sceneBox} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <YardBackdrop element={sp.element} sky={sky} scene={state.scene} />
-      <Cloud width={width} top={22} duration={38000} delay={0} scale={1} />
-      <Cloud width={width} top={70} duration={52000} delay={9000} scale={0.7} />
 
       <Pressable onPress={goBed} style={[styles.decor, { left: bed.x, top: bed.y }]} accessibilityRole="button" accessibilityLabel={`${pet.nickname}'s bed`}>
         <Bed />
@@ -829,8 +878,15 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           </Pressable>
           </View>
           <Hearts burst={burst} set={burstSet} />
+          <StatusFx status={status} size={PET_SIZE} />
+          {napping ? null : <NeedBubbles needs={care.needs} onTap={onNeed} size={PET_SIZE} />}
         </Animated.View>
       </Animated.View>
+      {napping ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#1C2550', opacity: 0.18 }]} /> : null}
+      {napping && care.napUntil ? <NapPill until={care.napUntil} onWake={() => { apply(CN.wakeUp); setNowT(Date.now()); }} onEnd={() => { apply((s) => CN.tickNeeds(s)); setNowT(Date.now()); }} /> : null}
+      <View style={{ position: 'absolute', left: 12, top: 176 }}>
+        <CarePill s={state} onPress={() => overlay.open(<CareTodaySheet s={state} onClose={overlay.close} />)} />
+      </View>
 
       <Pressable onPress={goBall} style={[styles.decor, { left: ball.x, top: ball.y }]} accessibilityRole="button" accessibilityLabel="Ball">
         <Ball />
@@ -866,7 +922,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           </View>
           <Pressable onPress={openNeeds} hitSlop={6} style={styles.moodRow} accessibilityRole="button" accessibilityLabel={`${pet.nickname} feels ${mi.label}. Food ${needs.food}%, fun ${needs.fun}%. Tap for details`}>
             <View style={[styles.moodDot, { backgroundColor: mi.color }]} />
-            <Text style={[styles.sub, { color: mi.color }]} numberOfLines={1}>{mi.label}</Text>
+            <Text style={[styles.sub, { color: mi.color }]} numberOfLines={1}>{status ? CN.STATUS_LABEL[status] : mi.label}</Text>
           </Pressable>
           <FriendHearts pet={pet} size={12} />
         </View>

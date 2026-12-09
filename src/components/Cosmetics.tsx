@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import { SvgXml } from 'react-native-svg';
+import { HOME_ART } from './homeArt';
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import type { Element } from '../game/types';
 
@@ -546,6 +548,8 @@ export const ARENA: Record<Element, string> = { flower: 'sakura', tide: 'beach',
 
 /** A small swatch of a scene, for shop and wardrobe tiles. */
 export function SceneSwatch({ id, size }: { id: string; size: number }) {
+  const art = HOME_ART[id];
+  if (art) return <SvgXml xml={art.replace('viewBox="0 0 390 600" preserveAspectRatio="none"', 'viewBox="0 40 390 290" preserveAspectRatio="xMidYMid slice"')} width={size} height={size} />;
   const p = SCENES[id];
   const sky: [string, string] = p ? p.sky : ['#8FD3FF', '#E6F6FF'];
   const hills: [string, string, string] = p ? p.hills : ['#A6DE94', '#7CC97A', '#5DB563'];
