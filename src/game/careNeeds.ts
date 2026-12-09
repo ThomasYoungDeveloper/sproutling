@@ -36,6 +36,22 @@ export interface CareNeedState {
   last?: { kind: NeedKind; at: number };
   /** Starter medicine has been handed out. */
   starter?: boolean;
+  /** Poops in the yard, poops on the way after a meal, and poops popped for coins today. */
+  poops?: Poop[];
+  poopsDue?: number[];
+  poopsPaid?: number;
+}
+
+export type PoopKind = 'plain' | 'gold' | 'diamond';
+export interface Poop {
+  id: string;
+  kind: PoopKind;
+  at: number;
+  /** Where in the yard, 0..1 across and down the lawn. */
+  x: number;
+  y: number;
+  /** Already made the sprite Sick once. */
+  sickened?: boolean;
 }
 
 export const NEED_COINS = 5;
@@ -51,6 +67,15 @@ export const MEDICINE_PRICE = 15;
 /** Needs only pop up while people are usually awake (local time). */
 export const WAKE_HOUR = 8;
 export const SLEEP_HOUR = 22;
+
+export const MAX_POOPS = 8;
+export const POOPS_PAID_PER_DAY = 12;
+export const POOP_LIFE_MS = 24 * 60 * 60_000;
+export const POOP_FLIES_MS = 3 * 60 * 60_000;
+export const POOP_SICK_MS = 5 * 60 * 60_000;
+export const GOLD_CHANCE = 1 / 50;
+export const DIAMOND_CHANCE = 1 / 100;
+const POOP_RANGE: Record<PoopKind, [number, number]> = { plain: [4, 9], gold: [250, 500], diamond: [500, 1000] };
 
 const GAP_MIN = 30 * 60_000;
 const GAP_MAX = 45 * 60_000;
@@ -84,7 +109,7 @@ export function careOf(s: GameState): CareNeedState {
   const day = A.todayKey(s);
   const c = s.careNeeds;
   if (!c) return { needs: [], nextAt: 0, day, paid: 0, done: 0 };
-  return c.day === day ? c : { ...c, day, paid: 0, done: 0, earned: 0 };
+  return c.day === day ? c : { ...c, day, paid: 0, done: 0, earned: 0, poopsPaid: 0 };
 }
 
 const put = (s: GameState, c: CareNeedState): GameState => ({ ...s, careNeeds: c });
@@ -123,6 +148,7 @@ export function tickNeeds(s: GameState, now = Date.now()): GameState {
     for (const k of ['sleepy', 'sick'] as const) if (careOf(next).needs.some((n) => n.kind === k)) next = completeNeed(next, k, now);
     c = careOf(next);
   }
+  c = tickPoops(c, now);
   if (now >= c.nextAt && c.needs.length < MAX_NEEDS && awake(now) && !c.napUntil) {
     const kind = pick(c, now);
     const need: Need = kind === 'walk' ? { kind, at: now, base: steps } : { kind, at: now };
@@ -217,3 +243,57 @@ export const STATUS_LABEL: Record<Status, string> = {
   hungry: 'Hungry', stinky: 'Stinky', sleepy: 'Sleepy', bored: 'Bored', pet: 'Wants a pet', walk: 'Wants a walk', sick: 'Sick',
   mad: 'Mad', napping: 'Napping', happy: 'Happy', loved: 'Loved', proud: 'Proud',
 };
+
+/* ---------- Poops ---------- */
+
+/** After a meal: 1 or 2 poops show up over the next couple of hours. */
+export function afterMeal(s: GameState, now = Date.now()): GameState {
+  const c = careOf(s);
+  const n = rand(now + 11) < 0.5 ? 1 : 2;
+  const due = Array.from({ length: n }, (_, i) => now + (30 + rand(now + 23 + i) * 120) * 60_000);
+  return put(s, { ...c, poopsDue: [...(c.poopsDue ?? []), ...due].slice(-6) });
+}
+
+export function poopKindFor(seed: number): PoopKind {
+  const r = rand(seed + 101);
+  return r < DIAMOND_CHANCE ? 'diamond' : r < DIAMOND_CHANCE + GOLD_CHANCE ? 'gold' : 'plain';
+}
+
+/** How many coins a poop is worth (decided when it appears, so it can't be re-rolled). */
+export function poopValue(p: Poop): number {
+  const [lo, hi] = POOP_RANGE[p.kind];
+  return lo + Math.floor(rand(p.at + Number(p.id.replace(/\D/g, '').slice(-6) || 0)) * (hi - lo + 1));
+}
+
+/** Drop due poops into the yard (oldest goes when full), fade ones older than a day, and make the sprite Sick from one left too long. */
+export function tickPoops(c: CareNeedState, now: number): CareNeedState {
+  let poops = (c.poops ?? []).filter((p) => now - p.at < POOP_LIFE_MS);
+  const due = (c.poopsDue ?? []).filter((t) => t <= now).sort((a, b) => a - b);
+  for (const t of due) {
+    const id = `p${Math.floor(t)}`;
+    poops = [...poops, { id, kind: poopKindFor(t), at: t, x: rand(t + 3), y: rand(t + 5) }];
+    if (poops.length > MAX_POOPS) poops = poops.slice(poops.length - MAX_POOPS);
+  }
+  let needs = c.needs;
+  const stale = poops.find((p) => !p.sickened && wokeWait(p.at, now) >= POOP_SICK_MS);
+  if (stale && !needs.some((n) => n.kind === 'sick')) {
+    needs = [...needs, { kind: 'sick', at: now }];
+    poops = poops.map((p) => (p.id === stale.id ? { ...p, sickened: true } : p));
+  }
+  return { ...c, poops, needs, poopsDue: (c.poopsDue ?? []).filter((t) => t > now) };
+}
+
+/** Pop a poop: coins (up to the daily limit) and it's gone. */
+export function popPoop(s: GameState, id: string): { state: GameState; coins: number } {
+  const c = careOf(s);
+  const p = (c.poops ?? []).find((q) => q.id === id);
+  if (!p) return { state: s, coins: 0 };
+  const paidSoFar = c.poopsPaid ?? 0;
+  const coins = paidSoFar < POOPS_PAID_PER_DAY ? poopValue(p) : 0;
+  const next = put({ ...s, coins: s.coins + coins }, { ...c, poops: (c.poops ?? []).filter((q) => q.id !== id), poopsPaid: paidSoFar + (coins ? 1 : 0) });
+  return { state: next, coins };
+}
+
+/** Flies and stink once a poop has sat a few waking hours; faded near the end of its day. */
+export const poopFlies = (p: Poop, now: number) => wokeWait(p.at, now) >= POOP_FLIES_MS;
+export const poopFading = (p: Poop, now: number) => now - p.at >= POOP_LIFE_MS - 4 * 60 * 60_000;

@@ -1,3 +1,4 @@
+import { afterMeal } from '../game/careNeeds';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View, Platform } from 'react-native';
 import { Text } from './ScaledText';
@@ -71,7 +72,7 @@ export default function TodayCard() {
   const tiles: { id: string; icon: IconName; color: string; tint: string; frac: number; done: boolean; shown: string; label: string; a11y: string; onPress: () => void }[] = stepsOnly
     ? [
         { id: 'steps', icon: 'steps', color: INFO.steps.color, tint: TINT.steps, frac: Math.min(1, d.steps / goalOf.steps), done: done.steps, shown: shown.steps, label: label.steps, a11y: `Steps: ${shown.steps} ${label.steps}`, onPress: () => overlay.open(<LogSheet habit="steps" onClose={overlay.close} />) },
-        { id: 'feed', icon: 'bowl', color: '#E8803C', tint: '#FDEBDD', frac: fed ? 1 : 0, done: fed, shown: fed ? 'Fed' : 'Feed', label: name, a11y: fed ? `${name} is fed` : `Feed ${name}`, onPress: () => !fed && apply((s) => C.feed(s)) },
+        { id: 'feed', icon: 'bowl', color: '#E8803C', tint: '#FDEBDD', frac: fed ? 1 : 0, done: fed, shown: fed ? 'Fed' : 'Feed', label: name, a11y: fed ? `${name} is fed` : `Feed ${name}`, onPress: () => !fed && apply((s) => afterMeal(C.feed(s))) },
         { id: 'play', icon: 'ball', color: '#3D8FD6', tint: '#DCEBFB', frac: plays / C.PLAYS_NEEDED, done: plays >= C.PLAYS_NEEDED, shown: `${plays} / ${C.PLAYS_NEEDED}`, label: 'plays', a11y: `Played ${plays} of ${C.PLAYS_NEEDED} times. Tap to play`, onPress: () => apply((s) => C.play(s)) },
       ]
     : (['steps', 'water', 'sleep'] as Habit[]).map((h) => ({ id: h, icon: INFO[h].icon, color: INFO[h].color, tint: TINT[h], frac: Math.min(1, value[h] / goalOf[h]), done: done[h], shown: shown[h], label: label[h], a11y: `${INFO[h].label}: ${shown[h]}${done[h] ? ', done' : ''}. Tap to log`, onPress: () => overlay.open(<LogSheet habit={h} onClose={overlay.close} />) }));

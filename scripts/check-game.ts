@@ -1427,4 +1427,45 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   // buying medicine
   ok(CN.buyMedicine({ ...s2, coins: CN.MEDICINE_PRICE } as any).items[CN.MEDICINE] === s2.items[CN.MEDICINE] + 1, 'medicine can be bought');
 }
+{
+  // Poops
+  const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const t0 = at(9);
+  let s: any = CN.tickNeeds(newGame(), t0);
+  s = CN.afterMeal(s, t0);
+  const due = CN.careOf(s).poopsDue!;
+  ok(due.length >= 1 && due.length <= 2 && due.every((t) => t >= t0 + 30 * 60_000 && t <= t0 + 150 * 60_000), 'a meal schedules 1 or 2 poops within a couple of hours');
+  s = CN.tickNeeds(s, t0 + 151 * 60_000);
+  ok(CN.careOf(s).poops!.length === due.length && !CN.careOf(s).poopsDue!.length, 'due poops drop into the yard');
+  const p0 = CN.careOf(s).poops![0];
+  const c0 = s.coins;
+  const r = CN.popPoop(s, p0.id);
+  ok(r.coins === CN.poopValue(p0) && r.state.coins === c0 + r.coins && CN.careOf(r.state).poops!.length === due.length - 1, 'popping a poop pays its coins and removes it');
+  const vals = Array.from({ length: 400 }, (_, i) => CN.poopValue({ id: 'p' + i, kind: 'plain', at: t0 + i * 997, x: 0, y: 0 }));
+  ok(Math.min(...vals) >= 4 && Math.max(...vals) <= 9 && new Set(vals).size > 3, 'regular poops pay a varied 4 to 9 coins');
+  const g = Array.from({ length: 200 }, (_, i) => CN.poopValue({ id: 'g' + i, kind: 'gold', at: t0 + i * 991, x: 0, y: 0 }));
+  const dm = Array.from({ length: 200 }, (_, i) => CN.poopValue({ id: 'd' + i, kind: 'diamond', at: t0 + i * 983, x: 0, y: 0 }));
+  ok(Math.min(...g) >= 250 && Math.max(...g) <= 500 && Math.min(...dm) >= 500 && Math.max(...dm) <= 1000, 'golden pays 250 to 500, diamond 500 to 1,000');
+  const kinds = Array.from({ length: 20000 }, (_, i) => CN.poopKindFor(t0 + i * 7919));
+  const gold = kinds.filter((k) => k === 'gold').length / kinds.length, dia = kinds.filter((k) => k === 'diamond').length / kinds.length;
+  ok(gold > 0.012 && gold < 0.03 && dia > 0.005 && dia < 0.016, 'golden is about 1 in 50, diamond about 1 in 100');
+  // full yard: oldest goes
+  let full: any = { ...s, careNeeds: { ...CN.careOf(s), poops: Array.from({ length: 8 }, (_, i) => ({ id: 'q' + i, kind: 'plain', at: t0 + i, x: 0, y: 0 })), poopsDue: [t0 + 100] } };
+  full = CN.tickNeeds(full, t0 + 200);
+  const fp = CN.careOf(full).poops!;
+  ok(fp.length === CN.MAX_POOPS && !fp.some((p: any) => p.id === 'q0'), 'when 8 poops are out, a new one replaces the oldest');
+  // fade after a day
+  const old: any = CN.tickNeeds({ ...s, careNeeds: { ...CN.careOf(s), poops: [{ id: 'z1', kind: 'diamond', at: t0 - CN.POOP_LIFE_MS - 1, x: 0, y: 0 }] } }, t0 + 1000);
+  ok(!CN.careOf(old).poops!.length, 'poops fade away after 24 hours, rare ones too');
+  // left too long: sick once
+  let sick: any = { ...s, careNeeds: { ...CN.careOf(s), needs: [], poops: [{ id: 'y1', kind: 'plain', at: at(9), x: 0, y: 0 }], nextAt: at(23) } };
+  sick = CN.tickNeeds(sick, at(14, 30));
+  ok(CN.hasNeed(sick, 'sick') && !!CN.careOf(sick).poops![0].sickened, 'a poop left 5 waking hours makes the sprite Sick');
+  sick = CN.giveMedicine(sick, at(14, 31));
+  sick = CN.tickNeeds(sick, at(14, 40));
+  ok(!CN.hasNeed(sick, 'sick'), 'the same poop does not make it Sick again right after a cure');
+  // daily coin limit
+  const lim: any = { ...s, careNeeds: { ...CN.careOf(s), poopsPaid: CN.POOPS_PAID_PER_DAY } };
+  ok(CN.popPoop(lim, CN.careOf(lim).poops![0].id).coins === 0, 'poop coins stop after 12 a day');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

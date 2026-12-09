@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect, SvgXml, Text as SvgText } from 'react-native-svg';
+import { POOP_ART } from './homeArt';
 import { Text } from './ScaledText';
 import Coin from './Coin';
 import { FitSheet } from './ui';
@@ -374,3 +375,66 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   pillTxt: { fontWeight: '900', fontSize: 12, color: '#24323A' },
 });
+
+/* ---------- Poops in the yard ---------- */
+
+function PoopItem({ p, left, top, now, onPop }: { p: CN.Poop; left: number; top: number; now: number; onPop: (id: string) => number }) {
+  const [popped, setPopped] = useState<number | null>(null);
+  const [t] = useState(() => new Animated.Value(0));
+  const flies = CN.poopFlies(p, now);
+  const fading = CN.poopFading(p, now);
+  const buzzT = useFloat(1400);
+  const pop = () => {
+    if (popped !== null) return;
+    const coins = onPop(p.id);
+    setPopped(coins);
+    Animated.timing(t, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  };
+  const rise = t.interpolate({ inputRange: [0, 1], outputRange: [0, -46] });
+  const fade = t.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] });
+  const puff = t.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0.4, 1.2, 1.4] });
+  const fx = buzzT.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 6, 0, -6, 0] });
+  return (
+    <View style={{ position: 'absolute', left, top, width: 54, height: 46 }}>
+      {popped === null ? (
+        <Pressable onPress={pop} hitSlop={10} accessibilityRole="button" accessibilityLabel="Poop. Tap to clean up and collect coins" style={{ opacity: fading ? 0.5 : 1 }}>
+          <SvgXml xml={POOP_ART[p.kind]} width={60} height={50} />
+          {flies ? (
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: -18, transform: [{ translateX: fx }] }}>
+              <Svg width={44} height={26} viewBox="0 0 44 26">
+                <Path d="M12 26 q-4 -5 0 -10 q4 -5 0 -10 M32 26 q-4 -5 0 -10 q4 -5 0 -10" stroke="#9C8F2E" strokeWidth={2.6} fill="none" strokeLinecap="round" />
+                <G transform="translate(22,6)"><Ellipse cx={-3} cy={-2} rx={3} ry={2} fill="#FFFFFF" stroke="#2A2F3E" strokeWidth={1} /><Ellipse cx={3} cy={-2} rx={3} ry={2} fill="#FFFFFF" stroke="#2A2F3E" strokeWidth={1} /><Circle r={2.4} fill="#2A2F3E" /></G>
+              </Svg>
+            </Animated.View>
+          ) : null}
+        </Pressable>
+      ) : (
+        <View pointerEvents="none" style={{ alignItems: 'center' }}>
+          <Animated.View style={{ position: 'absolute', top: 6, opacity: fade, transform: [{ scale: puff }] }}>
+            <Svg width={54} height={40} viewBox="0 0 54 40">
+              {[[14, 22, 10], [27, 14, 12], [40, 22, 9], [33, 30, 8], [19, 31, 7]].map(([x, y, r]) => <Circle key={x * 100 + y} cx={x} cy={y} r={r} fill="#FFFFFF" opacity={0.92} />)}
+            </Svg>
+          </Animated.View>
+          {popped > 0 ? (
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, opacity: fade, transform: [{ translateY: rise }], backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Coin size={14} />
+              <Text style={{ fontWeight: '900', color: '#B5830B', fontSize: popped >= 250 ? 17 : 13 }}>{popped.toLocaleString()}</Text>
+            </Animated.View>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** All poops on the lawn. Tap one to pop it for coins. */
+export function PoopLayer({ poops, width, now, onPop }: { poops: CN.Poop[]; width: number; now: number; onPop: (id: string) => number }) {
+  if (!width) return null;
+  return (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      {poops.map((p) => (
+        <PoopItem key={p.id} p={p} now={now} left={18 + p.x * Math.max(0, width - 90)} top={236 + p.y * 110} onPop={onPop} />
+      ))}
+    </View>
+  );
+}

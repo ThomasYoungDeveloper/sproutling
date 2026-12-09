@@ -1,3 +1,4 @@
+import { afterMeal } from './careNeeds';
 import type { GameState } from './types';
 import * as A from './actions';
 import * as C from './care';
@@ -94,7 +95,7 @@ export type WatchAction = { id: string; kind: 'feed' | 'play' | 'water' };
 
 /** Applies a button pressed on the watch: free Pellets, a play, or (older watch apps) one glass of water. */
 export function applyWatchAction(s: GameState, a: WatchAction): GameState {
-  if (a.kind === 'feed') return C.feed(s);
+  if (a.kind === 'feed') return afterMeal(C.feed(s));
   if (a.kind === 'play') return C.play(s);
   if (a.kind === 'water') {
     const glass = (s.goals?.glass ?? 8) / OZ_PER_GLASS;

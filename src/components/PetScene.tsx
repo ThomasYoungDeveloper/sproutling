@@ -23,7 +23,7 @@ import { levelProgress, stageFor } from '../game/scoring';
 import * as A from '../game/actions';
 import * as C from '../game/care';
 import * as CN from '../game/careNeeds';
-import { BathSheet, CarePill, CareTodaySheet, NapPill, NeedBubbles, SickSheet, StatusFx, WalkSheet } from './CareNeeds';
+import { BathSheet, CarePill, PoopLayer, CareTodaySheet, NapPill, NeedBubbles, SickSheet, StatusFx, WalkSheet } from './CareNeeds';
 import type { Element } from '../game/types';
 import { SCENES } from './Cosmetics';
 import PowerGlow from './PowerGlow';
@@ -641,7 +641,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       const gain = f ? F.boostFor(pet, f, A.today(state)) : 0;
       const boost = gain > 0 ? ` ${F.pct(gain)} ${F.statLabel(f!.stat)}!` : '';
       say(!f ? 'Crunchy pellets, thanks!' : mult > 1 ? `${first ? 'My favorite!' : 'My favorite, again!'}${boost}` : mult < 1 ? `Hmm, not my favorite.${boost}` : gain > 0 ? `Yum!${boost}` : `Yum, ${f.name}!`);
-      apply((s) => CN.completeNeed(C.feed(s, foodId), 'hungry'));
+      apply((s) => CN.afterMeal(CN.completeNeed(C.feed(s, foodId), 'hungry')));
     });
   };
   /** Feed opens the food picker. */
@@ -864,6 +864,17 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         <Plant />
       </View>
 
+      <PoopLayer
+        poops={care.poops ?? []}
+        width={width}
+        now={nowT}
+        onPop={(id) => {
+          const r = CN.popPoop(state, id);
+          buzz(r.coins >= 250 ? 'success' : 'light', 'pop');
+          setTimeout(() => apply((s) => CN.popPoop(s, id).state), 700);
+          return r.coins;
+        }}
+      />
       <Animated.View pointerEvents="box-none" style={[styles.petSpot, { left: width / 2 - PET_SIZE / 2, top: HOME_FEET - PET_SIZE - 6, transform: placeTransform }]}>
         <Animated.View pointerEvents="box-none" style={{ transform: [{ scale: depth }] }}>
           <View style={styles.petShadow} />
