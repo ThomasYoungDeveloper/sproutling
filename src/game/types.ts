@@ -176,6 +176,8 @@ export interface GameState {
   expedition?: { petId: string; placeId: string; startedAt: number; startSteps: number; fights?: import('./expedition').TripFight[]; koAt?: number; planned?: import('./expedition').PlannedLoot };
   /** Cosmetics you own. */
   wardrobe?: Record<string, true>;
+  /** What stands on each of the yard's garden lots (decoration ids, null for empty). See game/yard.ts. */
+  yardLots?: (string | null)[];
   /** The scene behind your pet (cosmetic id); the home meadow when unset. */
   scene?: string;
   /** Completed trades already swapped into this save. */

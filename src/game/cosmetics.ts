@@ -7,7 +7,7 @@ import * as A from './actions';
  * Items are owned in your wardrobe and can be put on any of your pets. Trading a pet never trades its outfit.
  */
 
-export type Slot = 'hat' | 'aura' | 'scene' | 'toy';
+export type Slot = 'hat' | 'aura' | 'scene' | 'toy' | 'decor';
 
 /** How a pet reacts when you drop a toy on it. */
 export type ToyReaction = 'hop' | 'munch' | 'spin' | 'bubbles' | 'notes' | 'rocket';
@@ -71,6 +71,18 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'autumn', name: 'Harvest Grove', slot: 'scene', rarity: 'epic', price: 0, special: true, event: 'harvest' },
   { id: 'winterfest', name: 'Winter Festival', slot: 'scene', rarity: 'epic', price: 0, special: true, event: 'winter' },
 
+  // Garden decorations: each fills one of the yard's lots (see game/yard.ts).
+  { id: 'bonsai', name: 'Bonsai', slot: 'decor', rarity: 'common', price: 300 },
+  { id: 'lantern', name: 'Stone Lantern', slot: 'decor', rarity: 'common', price: 300 },
+  { id: 'azalea', name: 'Azalea Bush', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'teaset', name: 'Tea Set', slot: 'decor', rarity: 'common', price: 300 },
+  { id: 'luckycat', name: 'Lucky Cat', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'koi', name: 'Koi Pond', slot: 'decor', rarity: 'rare', price: 700 },
+  { id: 'bridge', name: 'Red Bridge', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'maple', name: 'Maple Tree', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'sakura_tree', name: 'Sakura Tree', slot: 'decor', rarity: 'epic', price: 1000 },
+  { id: 'fountain', name: 'Bamboo Fountain', slot: 'decor', rarity: 'epic', price: 1000 },
+
   { id: 'ball', name: 'Bouncy Ball', slot: 'toy', rarity: 'common', price: 0, emoji: '⚽', reaction: 'hop', line: 'Bounce bounce! Again!' },
   { id: 'cookie', name: 'Cookie', slot: 'toy', rarity: 'common', price: 50, emoji: '🍪', reaction: 'munch', line: 'Nom nom nom!' },
   { id: 'strawberry', name: 'Strawberry', slot: 'toy', rarity: 'common', price: 50, emoji: '🍓', reaction: 'munch', line: 'So juicy!' },
@@ -88,8 +100,8 @@ export const COSMETICS: Cosmetic[] = [
 export const COSMETIC_BY_ID: Record<string, Cosmetic> = Object.fromEntries(COSMETICS.map((c) => [c.id, c]));
 export const ITEM_RARITY_COLOR: Record<ItemRarity, string> = { common: '#6B9E86', rare: '#3D8FD6', epic: '#9C5FD8' };
 
-/** Everyone starts with the home meadow and a bouncy ball. */
-export const owns = (s: GameState, id: string) => id === 'meadow' || id === 'ball' || !!s.wardrobe?.[id];
+/** Everyone starts with the home meadow, a bouncy ball and a bonsai for the garden. */
+export const owns = (s: GameState, id: string) => id === 'meadow' || id === 'ball' || id === 'bonsai' || !!s.wardrobe?.[id];
 
 /** Items that can come from the shop and chests. */
 const SELLABLE = COSMETICS.filter((c) => c.price > 0 && !c.premium && !c.special && c.slot !== 'toy');
@@ -100,14 +112,14 @@ function hash(str: string): number {
   return h >>> 0;
 }
 
-export const SHOP_SIZE = 5;
+export const SHOP_SIZE = 6;
 
-/** Today's shop: the same items for everyone on a given day, always with hats, an aura and a scene. Toys aren't sold (the free ball stays). */
+/** Today's shop: the same items for everyone on a given day, always with hats, an aura, a scene and a garden decoration. Toys aren't sold (the free ball stays). */
 export function shopToday(s: GameState): Cosmetic[] {
   const day = A.todayKey(s);
   const ranked = [...SELLABLE].sort((a, b) => hash(day + a.id) - hash(day + b.id));
   const pick: Cosmetic[] = [];
-  (['hat', 'hat', 'aura', 'scene'] as Slot[]).forEach((slot) => {
+  (['hat', 'hat', 'aura', 'scene', 'decor'] as Slot[]).forEach((slot) => {
     const c = ranked.find((x) => x.slot === slot && !pick.includes(x));
     if (c) pick.push(c);
   });
@@ -115,7 +127,7 @@ export function shopToday(s: GameState): Cosmetic[] {
     if (pick.length >= SHOP_SIZE) break;
     if (!pick.includes(c)) pick.push(c);
   }
-  const order: Slot[] = ['toy', 'hat', 'aura', 'scene'];
+  const order: Slot[] = ['toy', 'hat', 'aura', 'scene', 'decor'];
   return pick.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
 }
 
@@ -146,7 +158,7 @@ export function grantCosmetic(s: GameState, id: string): GameState {
 /** Puts an item on a pet (hats and auras) or sets your scene. Pass null to take it off. */
 export function equip(s: GameState, slot: Slot, id: string | null, petId?: string): GameState {
   if (id && (!owns(s, id) || COSMETIC_BY_ID[id]?.slot !== slot)) return s;
-  if (slot === 'toy') return s;
+  if (slot === 'toy' || slot === 'decor') return s;
   if (slot === 'scene') return { ...s, scene: id && id !== 'meadow' ? id : undefined };
   const target = petId ?? s.activePetId;
   return { ...s, pets: s.pets.map((p) => (p.id === target ? { ...p, look: { ...p.look, [slot]: id ?? undefined } } : p)) };

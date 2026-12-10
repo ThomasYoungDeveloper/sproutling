@@ -30,9 +30,10 @@ import type { Cosmetic, Slot } from '../game/cosmetics';
 import CrystalIcon from './CrystalIcon';
 import { shortNumber } from '../lib/shortNumber';
 
-const SLOT_TITLE: Record<Slot, string> = { toy: 'Toys', hat: 'Hats', aura: 'Auras', scene: 'Scenes' };
+const SLOT_TITLE: Record<Slot, string> = { toy: 'Toys', hat: 'Hats', aura: 'Auras', scene: 'Scenes', decor: 'Garden' };
 const SLOT_HINT: Record<Slot, string> = {
   toy: 'Drag toys onto your pet to play.',
+  decor: 'Decorations go on your garden lots. Tap Decorate at home to place them.',
   hat: 'Hats go on your active pet.',
   aura: 'Auras float around your active pet.',
   scene: 'Scenes change the world behind your pet.',
@@ -148,7 +149,7 @@ function LookTile({ c, onPress }: { c: Cosmetic; onPress: () => void }) {
   );
 }
 
-const LOOK_TINT: Record<Slot, string> = { toy: '#E8F6EE', hat: '#EFE7FA', aura: '#FFF8DA', scene: '#FDEBF1' };
+const LOOK_TINT: Record<Slot, string> = { toy: '#E8F6EE', hat: '#EFE7FA', aura: '#FFF8DA', scene: '#FDEBF1', decor: '#EAF6EF' };
 
 /** Try a look on the active pet before buying it. */
 function TryOn({ c, onBack }: { c: Cosmetic; onBack: () => void }) {
@@ -165,7 +166,7 @@ function TryOn({ c, onBack }: { c: Cosmetic; onBack: () => void }) {
     }
     buzz('success', 'coin');
     apply(() => K.equip(r.state, c.slot, c.id));
-    setMsg(c.slot === 'scene' ? `${c.name} is your new yard!` : `${pet?.nickname ?? 'Your pet'} is wearing the ${c.name}!`);
+    setMsg(c.slot === 'decor' ? `${c.name} is yours! Tap Decorate at home to place it.` : c.slot === 'scene' ? `${c.name} is your new yard!` : `${pet?.nickname ?? 'Your pet'} is wearing the ${c.name}!`);
   };
   return (
     <View style={{ gap: space.sm, alignItems: 'center' }}>
@@ -174,18 +175,20 @@ function TryOn({ c, onBack }: { c: Cosmetic; onBack: () => void }) {
         {c.slot === 'scene' ? (
           <View style={StyleSheet.absoluteFill}><Backdrop scene={c.id} sky={skyNow()} element={(sp?.element ?? 'flower') as never} /></View>
         ) : null}
-        {pet && sp ? (
+        {pet && sp && c.slot !== 'decor' ? (
           <PetSprite species={sp} stage={stageFor(pet.xp)} size={150} skin={pet.skin} hat={c.slot === 'hat' ? c.id : pet.look?.hat} aura={c.slot === 'aura' ? c.id : pet.look?.aura} noShadow />
         ) : (
           <ItemIcon id={c.id} size={120} />
         )}
       </View>
       <Text style={styles.tryName}>{c.name}</Text>
-      <Text style={[font.small, { textAlign: 'center' }]}>{c.slot === 'scene' ? 'A new yard behind your pet.' : `Here it is on ${pet?.nickname ?? 'your pet'}.`} Looks are just for fun and don’t change stats.</Text>
+      <Text style={[font.small, { textAlign: 'center' }]}>{c.slot === 'decor' ? 'A decoration for one of your garden lots.' : c.slot === 'scene' ? 'A new yard behind your pet.' : `Here it is on ${pet?.nickname ?? 'your pet'}.`} Looks are just for fun and don’t change stats.</Text>
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
       <View style={[styles.row, { alignSelf: 'stretch' }]}>
         <Button label={owned || msg ? 'Back' : 'Not now'} onPress={onBack} style={{ flex: 1 }} />
-        {owned ? (
+        {owned && c.slot === 'decor' ? (
+          <Button primary label="Owned" disabled onPress={() => {}} style={{ flex: 1.6 }} />
+        ) : owned ? (
           <Button primary label={c.slot === 'scene' ? 'Use it' : 'Wear it'} onPress={() => { apply((s) => K.equip(s, c.slot, c.id)); buzz('success'); setMsg('Done!'); }} style={{ flex: 1.6 }} />
         ) : (
           <Button primary label={`Buy for ${shortNumber(c.price)}`} onPress={buy} disabled={state.coins < c.price} style={{ flex: 1.6 }} />
@@ -252,7 +255,7 @@ function FeaturedLook({ c, onPress }: { c: Cosmetic; onPress: () => void }) {
     <Pressable onPress={onPress} style={({ pressed }) => [styles.featured, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel={`Featured look: ${c.name}. Tap to try it on.`}>
       <View style={styles.featTag}><Text style={styles.featTagText}>TODAY ONLY</Text></View>
       <View style={styles.featArt}>
-        {pet && sp && c.slot !== 'scene' ? (
+        {pet && sp && c.slot !== 'scene' && c.slot !== 'decor' ? (
           <PetSprite species={sp} stage={stageFor(pet.xp)} size={86} skin={pet.skin} hat={c.slot === 'hat' ? c.id : pet.look?.hat} aura={c.slot === 'aura' ? c.id : pet.look?.aura} noShadow />
         ) : (
           <ItemIcon id={c.id} size={72} />
@@ -261,7 +264,7 @@ function FeaturedLook({ c, onPress }: { c: Cosmetic; onPress: () => void }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.featKicker}>FEATURED LOOK</Text>
         <Text style={styles.featName}>{c.name}</Text>
-        <Text style={styles.featBody}>{c.rarity[0].toUpperCase() + c.rarity.slice(1)} {c.slot === 'scene' ? 'yard' : c.slot}. Tap to try it on.</Text>
+        <Text style={styles.featBody}>{c.rarity[0].toUpperCase() + c.rarity.slice(1)} {c.slot === 'scene' ? 'yard' : c.slot === 'decor' ? 'garden decoration' : c.slot}. Tap to {c.slot === 'decor' ? 'see it' : 'try it on'}.</Text>
         <View style={styles.featPrice}>{owned ? <Text style={styles.featPriceText}>Owned</Text> : <CoinText style={styles.featPriceText}>{c.price.toLocaleString()}</CoinText>}</View>
       </View>
     </Pressable>
@@ -332,7 +335,7 @@ export function WardrobeSheet({ onClose, onShop }: { onClose: () => void; onShop
   const sp = SPECIES_BY_ID[pet.speciesId];
   const all = K.COSMETICS.filter((c) => c.slot === tab && !c.premium && !c.special);
   const owned = K.COSMETICS.filter((c) => c.slot === tab && K.owns(state, c.id));
-  const current = tab === 'scene' ? state.scene ?? 'meadow' : tab === 'toy' ? null : pet.look?.[tab];
+  const current = tab === 'scene' ? state.scene ?? 'meadow' : tab === 'toy' || tab === 'decor' ? null : pet.look?.[tab];
 
   return (
     <View style={styles.backdrop}>

@@ -7,7 +7,9 @@ import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import { useCoinTarget } from './CoinFly';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop, SvgXml } from 'react-native-svg';
-import { HOME_ART, HOME_ITEMS } from './homeArt';
+import { HOME_ART, HOME_ITEMS, TUB_ART } from './homeArt';
+import { LotOutlines, LotSheet, YardDecor } from './YardLots';
+import * as Y from '../game/yard';
 import { Cloud as SkyCloud, Faller, Twinkle, Tint, timeOfDay } from './TrailBackdrop';
 import { useGame } from '../state/GameContext';
 import PetSprite from './PetSprite';
@@ -201,7 +203,7 @@ function XpFloat({ amount, id }: { amount: number; id: number }) {
 }
 
 /** A toy you drag from the tray and drop on your pet (like Toca Boca). */
-function DraggableToy({ toy, onDrop, onTap, onGrab, small }: { toy: Cosmetic; onDrop: (x: number, y: number) => boolean; onTap: () => void; onGrab: () => void; small?: boolean }) {
+function DraggableToy({ toy, onDrop, onTap, onGrab, small, count, hint }: { toy: { id: string; name: string; emoji?: string }; onDrop: (x: number, y: number, vx: number, vy: number) => boolean; onTap: () => void; onGrab: () => void; small?: boolean; count?: number; hint?: string }) {
   const pos = useRef(new Animated.ValueXY()).current;
   const lift = useRef(new Animated.Value(0)).current;
   const moved = useRef(false);
@@ -228,7 +230,7 @@ function DraggableToy({ toy, onDrop, onTap, onGrab, small }: { toy: Cosmetic; on
           cb.current.onTap();
           return;
         }
-        if (cb.current.onDrop(g.moveX, g.moveY)) {
+        if (cb.current.onDrop(g.moveX, g.moveY, g.vx, g.vy)) {
           // Eaten or played with: vanish, then pop back into the tray.
           lift.setValue(0);
           pos.setValue({ x: 0, y: 0 });
@@ -241,7 +243,7 @@ function DraggableToy({ toy, onDrop, onTap, onGrab, small }: { toy: Cosmetic; on
   return (
     <Animated.View
       {...pan.panHandlers}
-      accessibilityLabel={`${toy.name}: drag onto your pet`}
+      accessibilityLabel={`${toy.name}${count !== undefined ? `, ${count} left` : ''}: ${hint ?? 'drag onto the grass or flick to throw'}`}
       style={[
         styles.toy,
         small && { width: 34, height: 34, borderRadius: 11 },
@@ -250,6 +252,7 @@ function DraggableToy({ toy, onDrop, onTap, onGrab, small }: { toy: Cosmetic; on
       ]}
     >
       <Text style={[styles.toyEmoji, small && { fontSize: 19 }]} selectable={false}>{toy.emoji}</Text>
+      {count !== undefined ? <View style={styles.toyCount}><Text style={styles.toyCountText}>{count > 99 ? '99+' : count}</Text></View> : null}
     </Animated.View>
   );
 }
@@ -259,21 +262,51 @@ const AUTO_LINES = ['I love my {toy}!', 'Watch this!', 'Hehe, so fun!', 'Play wi
 /** Top of a toy resting on the ground, measured from the top of the scene. */
 const GROUND_TOP = 318;
 
-/** A toy sitting in the scene. Drag it around, drag it back to the tray, or tap it to make your pet play. */
-function PlacedToy({ toy, x, fromY, bounce, onMove, onTap }: { toy: Cosmetic; x: number; fromY: number; bounce: number; onMove: (dx: number, upToTray: boolean) => void; onTap: () => void }) {
+/** Round toys roll when thrown; tall ones can tip over onto their side. */
+const ROUND_TOYS = new Set(['ball', 'yarn', 'cookie', 'strawberry', 'pie']);
+const TALL_TOYS = new Set(['rocket', 'kite', 'bubblewand', 'musicbox', 'snowman']);
+
+/** A toy sitting in the scene. Drag it around, flick to throw it, drag it back to the tray, or tap it to make your pet play. */
+function PlacedToy({ toy, x, fromY, bounce, throwVX = 0, onMove, onTap }: { toy: Cosmetic; x: number; fromY: number; bounce: number; throwVX?: number; onMove: (dx: number, upToTray: boolean) => void; onTap: () => void }) {
   const drop = useRef(new Animated.Value(fromY - GROUND_TOP)).current;
   const jump = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.ValueXY()).current;
+  const slide = useRef(new Animated.Value(0)).current;
+  const tilt = useRef(new Animated.Value(0)).current;
+  const tipped = useRef(0);
   const moved = useRef(false);
   const cb = useRef({ onMove, onTap });
   cb.current = { onMove, onTap };
+  /** Light physics: it slides (and rolls or tips) by `travel` points, then falls from `height` with a bounce. */
+  const land = (travel: number, height: number) => {
+    const round = ROUND_TOYS.has(toy.id);
+    const tall = TALL_TOYS.has(toy.id);
+    const hard = Math.abs(travel) > 50 || height < -90;
+    slide.setValue(-travel);
+    Animated.timing(slide, { toValue: 0, duration: Math.min(1100, 350 + Math.abs(travel) * 3), easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    let to = tipped.current;
+    if (round) to = tipped.current + (travel / (Math.PI * TOY_SIZE)) * 360;
+    else if (tall && hard) to = (travel || 1) > 0 ? 90 : -90;
+    else if (tall) to = 0;
+    tipped.current = round ? 0 : to;
+    Animated.timing(tilt, { toValue: to, duration: Math.min(1100, 400 + Math.abs(travel) * 3), easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
+      if (round) tilt.setValue(0);
+    });
+    drop.setValue(height);
+    Animated.spring(drop, { toValue: 0, friction: hard ? 3 : 4, tension: 90, useNativeDriver: false }).start();
+    if (hard) setTimeout(() => play('thud'), 260);
+  };
   useEffect(() => {
-    Animated.spring(drop, { toValue: 0, friction: 4, tension: 90, useNativeDriver: false }).start();
+    land(Math.max(-220, Math.min(220, throwVX * 170)), fromY - GROUND_TOP);
   }, []);
-  // The pet played with it: it bounces, rolls or wobbles.
+  // The pet played with it: it bounces, rolls or wobbles (and stands back up).
   useEffect(() => {
     if (!bounce) return;
     jump.setValue(0);
+    if (tipped.current) {
+      tipped.current = 0;
+      Animated.spring(tilt, { toValue: 0, friction: 4, useNativeDriver: false }).start();
+    }
     Animated.sequence([
       Animated.timing(jump, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: false }),
       Animated.spring(jump, { toValue: 0, friction: 3, tension: 120, useNativeDriver: false }),
@@ -297,11 +330,12 @@ function PlacedToy({ toy, x, fromY, bounce, onMove, onTap }: { toy: Cosmetic; x:
           cb.current.onTap();
           return;
         }
-        // Let go: it lands where you dropped it (or goes home if dropped on the tray).
-        drop.setValue(g.dy);
+        const toTray = GROUND_TOP + g.dy > GROUND_TOP + 40 && Math.abs(g.vx) < 0.6;
+        // Let go: a flick throws it further; a gentle drop lands it where you let go.
+        const travel = Math.abs(g.vx) > 0.35 ? Math.max(-220, Math.min(220, g.vx * 170)) : 0;
         drag.setValue({ x: 0, y: 0 });
-        cb.current.onMove(g.dx, GROUND_TOP + g.dy > GROUND_TOP + 40);
-        Animated.spring(drop, { toValue: 0, friction: 4, tension: 90, useNativeDriver: false }).start();
+        cb.current.onMove(g.dx + travel, toTray);
+        if (!toTray) land(travel, Math.min(g.dy, 0) - (Math.abs(g.vy) > 0.5 ? 40 : 0));
       },
     }),
   ).current;
@@ -309,7 +343,7 @@ function PlacedToy({ toy, x, fromY, bounce, onMove, onTap }: { toy: Cosmetic; x:
   return (
     <Animated.View
       {...pan.panHandlers}
-      accessibilityLabel={`${toy.name} in the scene: tap to play, drag to move`}
+      accessibilityLabel={`${toy.name} in the scene: tap to play, drag to move, flick to throw`}
       style={[
         styles.placed,
         Platform.OS === 'web' ? ({ cursor: 'grab', touchAction: 'none', userSelect: 'none' } as any) : null,
@@ -317,7 +351,7 @@ function PlacedToy({ toy, x, fromY, bounce, onMove, onTap }: { toy: Cosmetic; x:
           left: x - TOY_SIZE / 2,
           top: GROUND_TOP,
           transform: [
-            { translateX: drag.x },
+            { translateX: Animated.add(drag.x, slide) },
             { translateY: Animated.add(Animated.add(drop, drag.y), jump.interpolate({ inputRange: [0, 1], outputRange: [0, isFood ? -4 : -46] })) },
             { rotate: jump.interpolate({ inputRange: [0, 1], outputRange: ['0deg', toy.reaction === 'spin' ? '200deg' : '25deg'] }) },
           ],
@@ -325,7 +359,9 @@ function PlacedToy({ toy, x, fromY, bounce, onMove, onTap }: { toy: Cosmetic; x:
       ]}
     >
       <View style={styles.placedShadow} />
-      <Text style={styles.placedEmoji} selectable={false}>{toy.emoji}</Text>
+      <Animated.View style={{ transform: [{ rotate: tilt.interpolate({ inputRange: [-3600, 3600], outputRange: ['-3600deg', '3600deg'] }) }] }}>
+        <Text style={styles.placedEmoji} selectable={false}>{toy.emoji}</Text>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -336,6 +372,8 @@ const FLOOR_TOP = 262;
 const FLOOR_BOTTOM = 372;
 const HOME_FEET = 340;
 const PET_SIZE = 170;
+/** Width of the wooden bath tub station. */
+const TUB_W = 60;
 
 /** Top sky colour, ground colour and whether it's a night scene, for each home background. */
 const HOME_SCENE: Record<string, { top: string; ground: string; dark?: boolean; tint?: boolean }> = {
@@ -400,16 +438,10 @@ export function YardBackdrop({ scene }: { element?: Element; sky?: Sky; scene?: 
 const ItemArt = ({ k, w, h }: { k: keyof typeof HOME_ITEMS; w: number; h: number }) => <SvgXml xml={HOME_ITEMS[k]} width={w} height={h} />;
 
 function Bed() {
-  return <ItemArt k="bed" w={96} h={48} />;
+  return <ItemArt k="bed" w={74} h={37} />;
 }
 function Bowl({ full: _full }: { full: boolean }) {
-  return <ItemArt k="bowl" w={64} h={34} />;
-}
-function Ball() {
-  return <ItemArt k="ball" w={40} h={42} />;
-}
-function Plant() {
-  return <ItemArt k="plant" w={50} h={56} />;
+  return <ItemArt k="bowl" w={50} h={27} />;
 }
 
 export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount, account }: { onTrinketsEmpty?: () => void; onDressUp?: () => void; onShop?: (store?: 'food' | 'general') => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean } }) {
@@ -434,7 +466,22 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     return () => clearInterval(t);
   }, []);
   const [width, setWidth] = useState(0);
+  const lots = Y.lotsOf(state);
+  const [decorating, setDecorating] = useState(false);
+  const openLot = (i: number) =>
+    overlay.open(
+      <LotSheet
+        state={state}
+        lot={i}
+        onClose={overlay.close}
+        onPick={(id) => { apply((s) => Y.placeDecor(s, i, id)); overlay.close(); }}
+        onShop={onShop ? () => { overlay.close(); setDecorating(false); onShop('general'); } : undefined}
+      />,
+    );
   const [showToys, setShowToys] = useState(false);
+  const [tubFoam, setTubFoam] = useState(false);
+  const [showFood, setShowFood] = useState(false);
+  const [bowlFood, setBowlFood] = useState<string | null>(null);
   const streak = A.streak(state);
 
   // Care needs: check for new needs, finished walks and naps every half minute.
@@ -454,7 +501,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   useEffect(() => { napRef.current = napping; }, [napping]);
   // While napping, the sprite stays curled up on its bed.
   useEffect(() => {
-    if (napping && width) walkTo(20 + 48 - width / 2, FLOOR_TOP);
+    if (napping && width) walkTo(-64, 350);
     // Only when a nap starts or the yard is measured.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [napping, width]);
@@ -506,7 +553,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     });
   const allToys = ownedToys(state);
   const buffs = habitBuffs(state);
-  const [placed, setPlaced] = useState<{ key: number; id: string; x: number; fromY: number; bounce: number }[]>([]);
+  const [placed, setPlaced] = useState<{ key: number; id: string; x: number; fromY: number; bounce: number; vx?: number }[]>([]);
   const toys = allToys.filter((t) => !placed.some((p) => p.id === t.id));
   const sceneBox = useRef<any>(null);
   const sceneRect = useRef<{ x: number; y: number } | null>(null);
@@ -607,7 +654,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       spin.setValue(0);
       Animated.timing(spin, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
     } else hopOnce(toy.reaction === 'rocket' ? 3 : 0.6);
-    if (earn) apply(C.playToy);
+    if (earn) apply((s) => CN.completeNeed(C.playToy(s), 'bored'));
   };
   const munch = () => {
     squash.setValue(0);
@@ -618,12 +665,13 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   };
 
   // Things in the yard. Tapping one sends the pet over.
-  const bed = { x: 20, y: 214 };
-  const bowl = { x: Math.max(0, width - 76), y: 300 };
-  const ball = { x: 14, y: 300 };
+  // Care stations sit together at the front, between the two front garden lots.
+  const bed = { x: width / 2 - 108, y: 314 };
+  const tub = { x: width / 2 - 30, y: 304 };
+  const bowl = { x: width / 2 + 34, y: 326 };
   const goBed = () => {
     lastAct.current = Date.now() + 4000;
-    walkTo(bed.x + 48 - width / 2, FLOOR_TOP, () => {
+    walkTo(bed.x + 40 - width / 2, bed.y + 38, () => {
       buzz('light', 'pop');
       say(mood === 'sleepy' || night ? 'Zzz… so cozy.' : 'My comfy bed!');
     });
@@ -631,10 +679,11 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   /** Walk to the bowl and eat the chosen food. */
   const eat = (foodId: string) => {
     lastAct.current = Date.now() + 4000;
-    walkTo(bowl.x - 20 - width / 2, bowl.y + 40, () => {
+    walkTo(bowl.x - 34 - width / 2, bowl.y + 32, () => {
       const f = F.FOOD_BY_ID[foodId];
       buzz('success', 'munch');
       munch();
+      setTimeout(() => setBowlFood(null), 700);
       if (Math.random() < 0.35) setTimeout(() => play('burp'), 1100);
       const mult = f ? F.tasteMult(pet, f.id) : 1;
       const first = f && !pet.tasted?.includes(f.id);
@@ -646,19 +695,48 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       apply((s) => CN.afterMeal(CN.completeNeed(C.feed(s, foodId), 'hungry')));
     });
   };
-  /** Feed opens the food picker. */
+  /** Feed opens your food tray: drag a food into the bowl and your sprite comes over to eat it. */
   const goBowl = (_fromButton = false) => {
+    setShowToys(false);
+    setShowFood((v) => !v || !_fromButton);
+  };
+  /** The full food picker, with tastes and stat bonuses. Picking a food there fills the bowl too. */
+  const openFoodDetails = () =>
     overlay.open(
       <FeedSheet
         onClose={overlay.close}
         onShop={onShop ? () => { overlay.close(); onShop('food'); } : undefined}
         onFeed={(id) => {
           overlay.close();
-          eat(id);
+          fillBowl(id);
         }}
       />,
     );
+  /** Food lands in the bowl, then the sprite trots over and eats it. */
+  const fillBowl = (id: string) => {
+    setShowFood(false);
+    const f = F.FOOD_BY_ID[id];
+    setBowlFood(id === F.PELLETS.id ? F.PELLETS.emoji : f?.emoji ?? F.PELLETS.emoji);
+    buzz('light', 'pop');
+    setTimeout(() => eat(id), 250);
   };
+  const dropFood = (id: string) => (x: number, y: number) => {
+    const sr = sceneRect.current;
+    if (!sr || stationAt(x - sr.x, y - sr.y) !== 'bowl') {
+      say('Drop it in the bowl!');
+      return false;
+    }
+    if (id !== F.PELLETS.id) {
+      const check = F.canFeed(state, A.today(state), pet.id, id);
+      if (!check.ok) {
+        say(check.reason);
+        return false;
+      }
+    }
+    fillBowl(id);
+    return true;
+  };
+
   const openNeeds = () =>
     overlay.open(
       <NeedsSheet
@@ -675,15 +753,42 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         }}
       />,
     );
+  /** Playtime: open the toy box (toys live there now, not lying around the yard). */
   const goBall = () => {
     lastAct.current = Date.now() + 4000;
-    walkTo(ball.x + 60 - width / 2, ball.y + 40, () => {
-      say('Again! Again!');
+    if (!allToys.length) {
       doPlay();
-      apply((s) => CN.completeNeed(s, 'bored'));
-    });
+      return apply((s) => CN.completeNeed(s, 'bored'));
+    }
+    setShowFood(false);
+    setShowToys(true);
+    setToyHint(true);
+    setTimeout(() => setToyHint(false), 2200);
   };
 
+  /** Bath time in the wooden tub. Any time is fine; a Stinky sprite gets cleaned up (and that pays like other care). */
+  const openBath = () => {
+    lastAct.current = Date.now() + 4000;
+    setTubFoam(true);
+    overlay.open(
+      <BathSheet
+        onClose={() => { overlay.close(); setTubFoam(false); }}
+        onDone={() => {
+          overlay.close();
+          setTimeout(() => setTubFoam(false), 1600);
+          buzz('success', 'splash');
+          setBurstSet(['✨', '🫧', '✨', '🫧']);
+          setBurst((b) => b + 1);
+          hopOnce(0.6);
+          const stinky = CN.hasNeed(state, 'stinky');
+          say(stinky ? 'Sparkly clean!' : 'Squeaky clean! That was fun.');
+          if (stinky) apply((s) => CN.completeNeed(s, 'stinky'));
+        }}
+      >
+        <PetSprite noShadow rays={false} species={sp} stage={stage} size={150} shiny={pet.shiny} skin={pet.skin} mood="joy" hat={pet.look?.hat} />
+      </BathSheet>,
+    );
+  };
   /** Tap a need bubble. */
   const onNeed = (k: CN.NeedKind) => {
     lastAct.current = Date.now();
@@ -701,28 +806,11 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       const w = CN.walkProgress(state);
       return overlay.open(<WalkSheet name={pet.nickname} done={w?.done ?? 0} goal={w?.goal ?? CN.WALK_STEPS} onClose={overlay.close} />);
     }
-    if (k === 'stinky') {
-      return overlay.open(
-        <BathSheet
-          onClose={overlay.close}
-          onDone={() => {
-            overlay.close();
-            buzz('success', 'splash');
-            setBurstSet(['✨', '🫧', '✨', '🫧']);
-            setBurst((b) => b + 1);
-            hopOnce(0.6);
-            say('Sparkly clean!');
-            apply((s) => CN.completeNeed(s, 'stinky'));
-          }}
-        >
-          <PetSprite noShadow rays={false} species={sp} stage={stage} size={150} shiny={pet.shiny} skin={pet.skin} mood="joy" hat={pet.look?.hat} />
-        </BathSheet>,
-      );
-    }
+    if (k === 'stinky') return walkTo(tub.x + TUB_W / 2 - width / 2, tub.y + 40, openBath);
     const nap = () => {
       apply((s) => CN.startNap(s));
       setNowT(Date.now());
-      walkTo(bed.x + 48 - width / 2, FLOOR_TOP, () => say('Zzz…'));
+      walkTo(bed.x + 40 - width / 2, bed.y + 38, () => say('Zzz…'));
     };
     if (k === 'sleepy') return nap();
     if (k === 'sick') {
@@ -751,20 +839,22 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   };
 
   // Drop test: is the finger over the pet?
-  const dropToy = (toy: Cosmetic) => (x: number, y: number) => {
+  const dropToy = (toy: Cosmetic) => (x: number, y: number, vx = 0) => {
     const sr = sceneRect.current;
     if (!sr) return false;
     const sx = x - sr.x;
     const sy = y - sr.y;
-    if (sx < 0 || sx > width || sy < 206 || sy > FLOOR_BOTTOM + 30) return false; // dropped off the floor: back it goes
+    if (sx < 0 || sx > width || sy < 60 || sy > FLOOR_BOTTOM + 30) return false; // dropped off the yard: back it goes (let go in the air and it falls to the grass)
     const r = petRect.current;
     const onPet = !!r && x >= r.x - 30 && x <= r.x + r.w + 30 && y >= r.y - 30 && y <= r.y + r.h + 30;
     const center = width / 2 + pos.current.x;
     const tx = onPet ? center + (sx < center ? -58 : 58) : Math.max(TOY_SIZE, Math.min(width - TOY_SIZE, sx));
     const key = Date.now();
-    setPlaced((list) => [...list, { key, id: toy.id, x: tx, fromY: Math.min(GROUND_TOP, sy - TOY_SIZE / 2), bounce: 0 }]);
+    const travel = onPet ? 0 : Math.max(-220, Math.min(220, Math.abs(vx) > 0.35 ? vx * 170 : 0));
+    const fx = Math.max(TOY_SIZE, Math.min(width - TOY_SIZE, tx + travel));
+    setPlaced((list) => [...list, { key, id: toy.id, x: fx, fromY: Math.min(GROUND_TOP, sy - TOY_SIZE / 2), bounce: 0, vx: onPet ? 0 : vx }]);
     setShowToys(false);
-    setTimeout(() => playWith(key, true), onPet ? 350 : 500);
+    setTimeout(() => playWith(key, true), onPet ? 350 : 500 + Math.abs(travel) * 3);
     return true;
   };
   const moveToy = (key: number) => (dx: number, toTray: boolean) => {
@@ -793,22 +883,143 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   const [petLine, setPetLine] = useState<string | null>(null);
   const rubbed = useRef(0);
   const lastRub = lastRubRef;
-  const rub = useRef(
+  /**
+   * Touching the sprite: a quick tap plays, rubbing side to side pets it, and press-and-hold picks it up
+   * (Toca Boca style). Carry it anywhere, drop it on the bed, bowl or tub, or flick to toss it.
+   */
+  const lift = useRef(new Animated.Value(0)).current;
+  const wiggle = useRef(new Animated.Value(0)).current;
+  const [held, setHeld] = useState(false);
+  const touch = useRef({ mode: 'none' as 'none' | 'rub' | 'carry', moved: false, t: 0, x0: 0, y0: 0, x: 0, feet: HOME_FEET, timer: null as ReturnType<typeof setTimeout> | null });
+  const petHandlers = useRef({ grant: () => {}, move: (_g: any) => {}, release: (_g: any) => {} });
+  const petPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderGrant: () => { rubbed.current = 0; },
-      onPanResponderMove: (_e, g) => {
-        const travel = Math.abs(g.vx) * 16 + 1;
-        rubbed.current += travel;
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => touch.current.mode !== 'carry',
+      onPanResponderGrant: () => petHandlers.current.grant(),
+      onPanResponderMove: (_e, g) => petHandlers.current.move(g),
+      onPanResponderRelease: (_e, g) => petHandlers.current.release(g),
+      onPanResponderTerminate: (_e, g) => petHandlers.current.release(g),
+    }),
+  ).current;
+  const startCarry = () => {
+    const t = touch.current;
+    t.mode = 'carry';
+    busy.current = true;
+    lastAct.current = Date.now() + 60000;
+    petX.stopAnimation((v) => { t.x0 = v; t.x = v; });
+    petY.stopAnimation((v) => { t.y0 = v; t.feet = v; });
+    buzz('medium', 'squeak');
+    setHeld(true);
+    setPetLine('Wheee!');
+    Animated.spring(lift, { toValue: -26, friction: 5, useNativeDriver: true }).start();
+    Animated.loop(Animated.sequence([
+      Animated.timing(wiggle, { toValue: 1, duration: 160, useNativeDriver: true }),
+      Animated.timing(wiggle, { toValue: -1, duration: 320, useNativeDriver: true }),
+      Animated.timing(wiggle, { toValue: 0, duration: 160, useNativeDriver: true }),
+    ])).start();
+  };
+  /** Where a drop lands: on a station (bed, bowl, tub) or just the grass. */
+  const stationAt = (sx: number, sy: number): 'bed' | 'bowl' | 'tub' | null => {
+    const hit = (r: { x: number; y: number }, w: number, h: number) => sx >= r.x - 24 && sx <= r.x + w + 24 && sy >= r.y - 60 && sy <= r.y + h + 30;
+    if (hit(bowl, 56, 30)) return 'bowl';
+    if (hit(tub, TUB_W, TUB_W * 0.66)) return 'tub';
+    if (hit(bed, 80, 40)) return 'bed';
+    return null;
+  };
+  const dropPet = (g: any) => {
+    const t = touch.current;
+    wiggle.stopAnimation();
+    wiggle.setValue(0);
+    setHeld(false);
+    setPetLine(null);
+    const sr = sceneRect.current;
+    const where = sr ? stationAt(g.moveX - sr.x, g.moveY - sr.y) : null;
+    const limit = Math.max(0, width / 2 - 70);
+    let tx = Math.max(-limit, Math.min(limit, t.x + (Math.abs(g.vx) > 0.4 ? g.vx * 150 : 0)));
+    let ty = Math.max(FLOOR_TOP, Math.min(FLOOR_BOTTOM, t.feet + (Math.abs(g.vy) > 0.4 ? g.vy * 60 : 0)));
+    if (where === 'bed') { tx = bed.x + 40 - width / 2; ty = bed.y + 38; }
+    if (where === 'bowl') { tx = bowl.x - 34 - width / 2; ty = bowl.y + 32; }
+    if (where === 'tub') { tx = tub.x + TUB_W / 2 - width / 2; ty = tub.y + 40; }
+    const toss = !where && Math.hypot(g.vx, g.vy) > 1.1;
+    if (Math.abs(tx - t.x) > 6) face.setValue(tx < t.x ? -1 : 1);
+    pos.current = { x: tx, y: ty };
+    Animated.parallel([
+      Animated.timing(petX, { toValue: tx, duration: toss ? 560 : 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(petY, { toValue: ty, duration: toss ? 560 : 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      toss
+        ? Animated.sequence([
+            Animated.timing(lift, { toValue: -70, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.spring(lift, { toValue: 0, friction: 3, tension: 120, useNativeDriver: true }),
+          ])
+        : Animated.spring(lift, { toValue: 0, friction: 3.5, tension: 120, useNativeDriver: true }),
+    ]).start(() => {
+      t.mode = 'none';
+      busy.current = false;
+      lastAct.current = Date.now() + 2500;
+      if (where === 'bed') return CN.hasNeed(state, 'sleepy') ? onNeed('sleepy') : (buzz('light', 'pop'), say(mood === 'sleepy' || night ? 'Zzz… so cozy.' : 'My comfy bed!'));
+      if (where === 'bowl') return goBowl();
+      if (where === 'tub') return openBath();
+      buzz('light', 'thud');
+      squash.setValue(1);
+      Animated.spring(squash, { toValue: 0, friction: 3, useNativeDriver: true }).start();
+      say(toss ? ['Wheee! Again!', 'I can fly!', 'Hehe, that tickles!'][Math.floor(Math.random() * 3)] : 'Hehe!');
+    });
+    if (toss && Math.abs(g.vx) > 1.4) {
+      spin.setValue(0);
+      Animated.timing(spin, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => spin.setValue(0));
+    }
+  };
+  petHandlers.current = {
+    grant: () => {
+      const t = touch.current;
+      t.mode = 'none';
+      t.moved = false;
+      t.t = Date.now();
+      rubbed.current = 0;
+      measureAll();
+      if (t.timer) clearTimeout(t.timer);
+      t.timer = napping ? null : setTimeout(() => { if (!t.moved && t.mode === 'none') startCarry(); }, 320);
+    },
+    move: (g) => {
+      const t = touch.current;
+      if (t.mode === 'carry') {
+        const limit = Math.max(0, width / 2 - 40);
+        const raw = t.y0 + g.dy;
+        t.x = Math.max(-limit, Math.min(limit, t.x0 + g.dx));
+        t.feet = Math.max(FLOOR_TOP, Math.min(FLOOR_BOTTOM, raw));
+        petX.setValue(t.x);
+        petY.setValue(t.feet);
+        lift.setValue(-26 + Math.max(-140, Math.min(0, raw - FLOOR_TOP)));
+        return;
+      }
+      if (Math.abs(g.dx) + Math.abs(g.dy) > 8) {
+        t.moved = true;
+        if (t.timer) { clearTimeout(t.timer); t.timer = null; }
+      }
+      if (t.moved && Math.abs(g.dx) > Math.abs(g.dy)) {
+        t.mode = 'rub';
+        rubbed.current += Math.abs(g.vx) * 16 + 1;
         if (rubbed.current > 40) {
           rubbed.current = 0;
           // One pet per moment of rubbing, so a long rub doesn't use up the whole day at once.
           if (Date.now() - lastRub.current > 900) onRub.current();
           lastRub.current = Math.max(lastRub.current, Date.now() - 600);
         }
-      },
-    }),
-  ).current;
+      }
+    },
+    release: (g) => {
+      const t = touch.current;
+      if (t.timer) { clearTimeout(t.timer); t.timer = null; }
+      if (t.mode === 'carry') return dropPet(g);
+      if (!t.moved && Date.now() - t.t < 320) {
+        lastAct.current = Date.now();
+        doPlay();
+      }
+      t.mode = 'none';
+    },
+  };
   const onRub = useRef(() => {});
   onRub.current = () => {
     lastRub.current = Date.now();
@@ -858,13 +1069,15 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
   return (
     <View style={styles.scene} ref={sceneBox} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <YardBackdrop element={sp.element} sky={sky} scene={state.scene} />
+      <YardDecor lots={lots} width={width} />
 
+      <View pointerEvents="none" style={[styles.strip, { left: width / 2 - 114, width: 220 }]} />
       <Pressable onPress={goBed} style={[styles.decor, { left: bed.x, top: bed.y }]} accessibilityRole="button" accessibilityLabel={`${pet.nickname}'s bed`}>
         <Bed />
       </Pressable>
-      <View pointerEvents="none" style={[styles.decor, { left: Math.max(0, width * 0.6), top: 196 }]}>
-        <Plant />
-      </View>
+      <Pressable onPress={() => walkTo(tub.x + TUB_W / 2 - width / 2, tub.y + 40, openBath)} style={[styles.decor, { left: tub.x, top: tub.y }]} accessibilityRole="button" accessibilityLabel="Bath tub. Give a bath">
+        <SvgXml xml={tubFoam ? TUB_ART.foam : TUB_ART.plain} width={TUB_W} height={TUB_W * 0.667} />
+      </Pressable>
 
       <PoopLayer
         poops={care.poops ?? []}
@@ -880,16 +1093,16 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       <Animated.View pointerEvents="box-none" style={[styles.petSpot, { left: width / 2 - PET_SIZE / 2, top: HOME_FEET - PET_SIZE - 6, transform: placeTransform }]}>
         <Animated.View pointerEvents="box-none" style={{ transform: [{ scale: depth }] }}>
           <View style={styles.petShadow} />
-          <View {...rub.panHandlers}>
-          <Pressable onPress={() => { lastAct.current = Date.now(); doPlay(); }} accessibilityRole="button" accessibilityLabel={`Play with ${pet.nickname}. Rub to pet`}>
+          <Animated.View {...petPan.panHandlers} style={[Platform.OS === 'web' ? ({ cursor: held ? 'grabbing' : 'grab', touchAction: 'none', userSelect: 'none' } as any) : null, { transform: [{ translateY: lift }, { scale: lift.interpolate({ inputRange: [-200, -26, 0], outputRange: [1.12, 1.1, 1], extrapolate: 'clamp' }) }, { rotate: wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }] }]}>
+          <View accessible accessibilityRole="button" onAccessibilityTap={() => { lastAct.current = Date.now(); doPlay(); }} accessibilityLabel={`Play with ${pet.nickname}. Rub to pet, press and hold to pick up`}>
             <Animated.View ref={petBox as any} style={{ transform: [{ scaleX: face }] }}>
               <Animated.View style={{ transform: petTransform }}>
                 <PowerGlow count={buffs.length} size={PET_SIZE} />
                 <PetSprite noShadow rays={false} species={sp} stage={stage} size={PET_SIZE} shiny={pet.shiny} skin={pet.skin} mood={mood === 'sleepy' ? 'sleepy' : mood === 'joy' ? 'joy' : 'happy'} hat={pet.look?.hat} aura={pet.look?.aura} />
               </Animated.View>
             </Animated.View>
-          </Pressable>
           </View>
+          </Animated.View>
           <Hearts burst={burst} set={burstSet} />
           <StatusFx status={status} size={PET_SIZE} />
           {napping ? null : <NeedBubbles needs={care.needs} onTap={onNeed} size={PET_SIZE} />}
@@ -897,20 +1110,18 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
       </Animated.View>
       {napping ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#1C2550', opacity: 0.18 }]} /> : null}
       {napping && care.napUntil ? <NapPill until={care.napUntil} onWake={() => { apply(CN.wakeUp); setNowT(Date.now()); }} onEnd={() => { apply((s) => CN.tickNeeds(s)); setNowT(Date.now()); }} /> : null}
-      <View style={{ position: 'absolute', left: 12, top: 176 }}>
+      <View style={{ position: 'absolute', left: 12, top: 176, zIndex: 20 }}>
         <CarePill s={state} onPress={() => overlay.open(<CareTodaySheet s={state} onClose={overlay.close} />)} />
       </View>
 
-      <Pressable onPress={goBall} style={[styles.decor, { left: ball.x, top: ball.y }]} accessibilityRole="button" accessibilityLabel="Ball">
-        <Ball />
-      </Pressable>
       <Pressable onPress={() => goBowl()} style={[styles.decor, { left: bowl.x, top: bowl.y }]} accessibilityRole="button" accessibilityLabel={tasks[0].done ? 'Food bowl (fed today)' : 'Food bowl'}>
         <Bowl full={!tasks[0].done} />
+        {bowlFood ? <Text style={styles.bowlFood} selectable={false}>{bowlFood}</Text> : null}
       </Pressable>
 
       {placed.map((p) => {
         const toy = COSMETIC_BY_ID[p.id];
-        return toy ? <PlacedToy key={p.key} toy={toy} x={p.x} fromY={p.fromY} bounce={p.bounce} onMove={moveToy(p.key)} onTap={() => playWith(p.key, true)} /> : null;
+        return toy ? <PlacedToy key={p.key} toy={toy} x={p.x} fromY={p.fromY} bounce={p.bounce} throwVX={p.vx} onMove={moveToy(p.key)} onTap={() => playWith(p.key, true)} /> : null;
       })}
       {floats.map((f) => (
         <XpFloat key={f.id} id={f.id} amount={f.amount} />
@@ -992,6 +1203,14 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         </View>
       ) : null}
 
+{decorating ? (
+        <>
+          <LotOutlines lots={lots} width={width} onLot={openLot} />
+          <Pressable onPress={() => { buzz('success'); setDecorating(false); }} style={styles.doneBtn} accessibilityRole="button" accessibilityLabel="Done decorating"><Text style={styles.doneText}>Done</Text></Pressable>
+          <View style={styles.decoBanner} pointerEvents="none"><Text style={{ fontWeight: '700', color: colors.ink }}>Tap a lot to place a decoration</Text><Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>Your bed and bowl stay at the front.</Text></View>
+        </>
+      ) : (
+      <>
       <Pressable onPress={() => onDressUp?.()} style={styles.side} accessibilityRole="button" accessibilityLabel="Style">
         <View style={styles.sideBtn}><Text style={{ fontSize: 22 }}>🎨</Text></View>
         <Text style={styles.sideLabel}>Style</Text>
@@ -1005,6 +1224,18 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         </View>
         <Text style={styles.sideLabel}>Bag</Text>
       </Pressable>
+      <Pressable onPress={() => { buzz('light'); setShowToys(false); setDecorating(true); }} style={[styles.side, { top: 252 }]} accessibilityRole="button" accessibilityLabel="Decorate your garden">
+        <View style={[styles.sideBtn, { borderColor: '#2FB58A' }]}>
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d="M12 21V11" stroke="#2F7A4E" strokeWidth={2} strokeLinecap="round" />
+            <Path d="M12 12C8 12 5 9 5 5c4 0 7 3 7 7zM12 14c3 0 6-2.4 6-6-3.4 0-6 2.6-6 6z" fill="#6FC48F" stroke="#2F7A4E" strokeWidth={1.6} strokeLinejoin="round" />
+            <Path d="M7 21h10" stroke="#9A6427" strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+        </View>
+        <Text style={styles.sideLabel}>Garden</Text>
+      </Pressable>
+      </>
+      )}
 
       {showToys ? (
         <View style={styles.toyShelf}>
@@ -1027,7 +1258,21 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           )}
         </View>
       ) : null}
-      <View style={styles.care}>
+      {showFood && !decorating ? (
+        <View style={[styles.toyShelf, styles.foodTray]}>
+          <DraggableToy key="pellets" toy={F.PELLETS} onDrop={dropFood(F.PELLETS.id)} onGrab={measureAll} onTap={() => say('Drag it into the bowl!')} hint="drag into the bowl" />
+          {F.FOODS.filter((f) => F.foodCount(state, f.id) > 0).slice(0, 6).map((f) => (
+            <DraggableToy key={f.id} toy={f} count={F.foodCount(state, f.id)} onDrop={dropFood(f.id)} onGrab={measureAll} onTap={() => say('Drag it into the bowl!')} hint="drag into the bowl" />
+          ))}
+          <Pressable onPress={openFoodDetails} style={styles.shelfMore} accessibilityRole="button" accessibilityLabel="All food, tastes and bonuses">
+            <Text style={styles.shelfMoreText}>All food</Text>
+          </Pressable>
+          <Pressable onPress={() => setShowFood(false)} style={[styles.shelfMore, { backgroundColor: '#EEF2F0' }]} accessibilityRole="button" accessibilityLabel="Close the food tray">
+            <Text style={[styles.shelfMoreText, { color: colors.ink }]}>Close</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <View style={[styles.care, (decorating || showFood) && { display: 'none' }]}>
         <CareButton icon="🍙" label="Feed" color="#F28C38" done={tasks[0].done} glow={yardTip === 'feed'} onPress={() => goBowl(true)} />
         <CareButton
           icon="🧸"
@@ -1039,6 +1284,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
           onPress={() => {
             if (!allToys.length) return doPlay();
             buzz('light');
+            setShowFood(false);
             setShowToys((v) => !v);
           }}
         />
@@ -1104,6 +1350,10 @@ function CareButton({ icon, label, color, done, dim, badge, on, glow, onPress }:
 const styles = StyleSheet.create({
   careGlow: { position: 'absolute', top: -7, width: 74, height: 74, borderRadius: 37, borderWidth: 5, borderColor: '#FFE27A', shadowColor: '#FFD23F', shadowOpacity: 0.9, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
   scene: { height: SCENE_H, overflow: 'hidden' },
+  strip: { position: 'absolute', top: 338, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.28)', zIndex: 1 },
+  doneBtn: { position: 'absolute', right: 12, top: 112, backgroundColor: colors.mint, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, justifyContent: 'center', zIndex: 30 },
+  doneText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  decoBanner: { position: 'absolute', left: 16, right: 16, bottom: 40, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 18, padding: 12, zIndex: 30, alignItems: 'center' },
   decor: { position: 'absolute', zIndex: 4 },
   petSpot: { position: 'absolute', width: PET_SIZE, height: PET_SIZE + 6, alignItems: 'center', justifyContent: 'flex-end', zIndex: 6 },
   petShadow: { position: 'absolute', bottom: -PET_SIZE * 0.22, alignSelf: 'center', width: PET_SIZE * 0.5, height: PET_SIZE * 0.5, borderRadius: PET_SIZE, backgroundColor: 'rgba(0,0,0,0.14)', transform: [{ scaleY: 0.16 }] },
@@ -1140,6 +1390,12 @@ const styles = StyleSheet.create({
   toys: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 5 },
   toy: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.line },
   toyEmoji: { fontSize: 24 },
+  foodTray: { bottom: 40, paddingVertical: 10 },
+  bowlFood: { position: 'absolute', top: -10, alignSelf: 'center', left: 0, right: 0, textAlign: 'center', fontSize: 20 },
+  shelfMore: { minHeight: 42, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.mintSoft, alignItems: 'center', justifyContent: 'center' },
+  shelfMoreText: { fontWeight: '700', fontSize: 13, color: colors.mintDark },
+  toyCount: { position: 'absolute', right: -6, top: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  toyCountText: { color: '#fff', fontSize: 10, fontWeight: '700' },
   placed: { position: 'absolute', width: TOY_SIZE, height: TOY_SIZE, alignItems: 'center', justifyContent: 'center', zIndex: 8 },
   placedEmoji: { fontSize: 34 },
   placedShadow: { position: 'absolute', bottom: -4, width: 30, height: 7, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.15)' },

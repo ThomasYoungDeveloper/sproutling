@@ -99,6 +99,7 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     tutorialDone: !!(mine.tutorialDone || theirs.tutorialDone) || undefined,
     activePetId: activePetId && pets.some((p) => p.id === activePetId) ? activePetId : pets[0]?.id ?? null,
     scene: pick(base.scene, mine.scene, theirs.scene),
+    yardLots: pick(base.yardLots, mine.yardLots, theirs.yardLots),
     expedition: pick(base.expedition, mine.expedition, theirs.expedition),
     dayOffset: pick(base.dayOffset, mine.dayOffset, theirs.dayOffset),
 

@@ -448,7 +448,7 @@ function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; on
                 <View style={[styles.lootCard, { borderColor: '#9C5FD8', backgroundColor: '#F4ECFF' }]}>
                   <ItemIcon id={r.result.cosmetic} size={52} />
                   <Text style={[styles.lootBig, { fontSize: 13, textAlign: 'center' }]}>{COSMETIC_BY_ID[r.result.cosmetic].name}</Text>
-                  <Text style={styles.lootSmall}>{COSMETIC_BY_ID[r.result.cosmetic].slot === 'toy' ? 'new toy!' : 'dress-up!'}</Text>
+                  <Text style={styles.lootSmall}>{COSMETIC_BY_ID[r.result.cosmetic].slot === 'toy' ? 'new toy!' : COSMETIC_BY_ID[r.result.cosmetic].slot === 'decor' ? 'garden decor!' : 'dress-up!'}</Text>
                 </View>
               </PopIn>
             ) : null}

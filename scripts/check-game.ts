@@ -1,4 +1,6 @@
 import { newGame } from '../src/game/seed';
+import * as YARD from '../src/game/yard';
+import * as KOS from '../src/game/cosmetics';
 import * as WATCH from '../src/game/watch';
 import * as A from '../src/game/actions';
 import { CHESTS, oddsFor } from '../src/game/loot';
@@ -1467,5 +1469,18 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   // daily coin limit
   const lim: any = { ...s, careNeeds: { ...CN.careOf(s), poopsPaid: CN.POOPS_PAID_PER_DAY } };
   ok(CN.popPoop(lim, CN.careOf(lim).poops![0].id).coins === 0, 'poop coins stop after 12 a day');
+}
+// --- garden lots ---
+{
+  const s: any = newGame();
+  ok(YARD.lotsOf(s).length === 5 && YARD.lotsOf(s)[1] === 'bonsai', 'new gardens have 5 lots with the bonsai in the back middle');
+  ok(YARD.placeDecor(s, 0, 'koi') === s, 'you cannot place a decoration you do not own');
+  const g: any = { ...s, wardrobe: { koi: true } };
+  const a = YARD.placeDecor(g, 3, 'koi');
+  ok(YARD.lotsOf(a)[3] === 'koi', 'an owned decoration goes on a lot');
+  const b = YARD.placeDecor(a, 0, 'koi');
+  ok(YARD.lotsOf(b)[0] === 'koi' && YARD.lotsOf(b)[3] === null, 'placing it on another lot moves it');
+  ok(YARD.lotsOf(YARD.placeDecor(b, 0, null))[0] === null, 'a lot can be emptied');
+  ok(KOS.shopToday(s).some((c) => c.slot === 'decor'), 'the shop always has a garden decoration');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

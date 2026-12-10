@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
-import { HOME_ART } from './homeArt';
+import { DECOR_ART, HOME_ART } from './homeArt';
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import type { Element } from '../game/types';
 
@@ -574,6 +574,7 @@ export function SceneSwatch({ id, size }: { id: string; size: number }) {
 export function ItemIcon({ id, size }: { id: string; size: number }) {
   const c = COSMETIC_BY_ID[id];
   if (!c) return null;
+  if (c.slot === 'decor') return <DecorArt id={id} size={size} />;
   if (c.slot === 'toy') return <Text style={{ fontSize: size * 0.55, lineHeight: size * 0.75 }}>{c.emoji}</Text>;
   if (c.slot === 'hat') return <HatArt id={id} width={size} />;
   if (c.slot === 'scene') return <View style={{ width: size, height: size * 0.75, borderRadius: 10, overflow: 'hidden' }}><SceneSwatch id={id} size={size} /></View>;
@@ -587,4 +588,12 @@ export function ItemIcon({ id, size }: { id: string; size: number }) {
       ))}
     </Svg>
   );
+}
+
+/** A garden decoration drawn to fit a square box. */
+export function DecorArt({ id, size }: { id: string; size: number }) {
+  const d = DECOR_ART[id];
+  if (!d) return null;
+  const w = d.aspect > 1 ? size / d.aspect : size;
+  return <SvgXml xml={d.svg} width={w} height={w * d.aspect} />;
 }
