@@ -286,6 +286,7 @@ export function ShopSheet({ onClose, onWardrobe }: { onClose: () => void; onWard
   const dye = Dy.dyeOfDay(A.todayKey(state));
   const featured = dye ? null : items.slice().sort((a, b) => b.price - a.price)[0];
   const looks = items.filter((c) => c !== featured).slice(0, 4);
+  const stall = K.decorToday(state);
   const ownedLooks = K.COSMETICS.filter((c) => c.slot !== 'toy' && c.price > 0 && K.owns(state, c.id)).length;
   return (
     <View style={styles.backdrop}>
@@ -309,6 +310,11 @@ export function ShopSheet({ onClose, onWardrobe }: { onClose: () => void; onWard
                 <Text style={font.tiny}>Just for fun · changes daily</Text>
               </View>
               <View style={styles.lookGrid}>{looks.map((c) => <LookTile key={c.id} c={c} onPress={() => setTrying(c)} />)}</View>
+              <View style={styles.stallHead}>
+                <Text style={styles.section}>Decor stall</Text>
+                <Text style={font.tiny}>For your garden · 4 new pieces every day</Text>
+              </View>
+              <View style={styles.lookGrid}>{stall.map((c) => <LookTile key={c.id} c={c} onPress={() => setTrying(c)} />)}</View>
               <Text style={styles.section}>Supplies</Text>
               <PotionOffer />
               <CrystalOffer />
@@ -397,6 +403,7 @@ const styles = StyleSheet.create({
   coins: { backgroundColor: '#FFF6DD', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1.5, borderColor: colors.gold },
   coinsText: { fontWeight: '700', color: '#5A3E00', fontSize: 15 },
   section: { fontWeight: '800', fontSize: 17, color: colors.ink, marginTop: 4 },
+  stallHead: { backgroundColor: '#FFF1DC', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginTop: 4, gap: 2 },
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 },
   lookGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: '4%', rowGap: space.sm },
   look: { width: '48%', alignItems: 'center', gap: 2, padding: 8, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: colors.line },

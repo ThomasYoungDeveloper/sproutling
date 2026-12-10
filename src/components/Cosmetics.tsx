@@ -3,7 +3,9 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
-import { DECOR_ART, HOME_ART } from './homeArt';
+import { HOME_ART } from './homeArt';
+import { DECOR_ART } from './decorArt';
+import { DecorView } from './DecorMotion';
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import type { Element } from '../game/types';
 
@@ -595,5 +597,5 @@ export function DecorArt({ id, size }: { id: string; size: number }) {
   const d = DECOR_ART[id];
   if (!d) return null;
   const w = d.aspect > 1 ? size / d.aspect : size;
-  return <SvgXml xml={d.svg} width={w} height={w * d.aspect} />;
+  return <DecorView id={id} width={w} still />;
 }

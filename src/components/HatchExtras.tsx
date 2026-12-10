@@ -1,3 +1,5 @@
+import { extrasOf } from './RevealOverlay';
+import { SIZE_INFO, sizeOf } from '../game/size';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -126,6 +128,31 @@ export function FeaturedCard({ day, onOdds }: { day: string; onOdds: () => void 
   );
 }
 
+/** In Hatch all, each sprite's extras (skin, shiny, size) still land one by one, just quicker: 0.3s apart. */
+function HaulBeats({ pet }: { pet: OwnedPet }) {
+  const extras = extrasOf(pet);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (n >= extras.length) return;
+    const t = setTimeout(() => {
+      setN((x) => x + 1);
+      buzz('medium', extras[n] === 'skin' ? 'special' : extras[n] === 'shiny' ? 'chime' : 'pop');
+    }, 300);
+    return () => clearTimeout(t);
+  }, [n, extras]);
+  if (!extras.length) return null;
+  const size = sizeOf(pet);
+  return (
+    <View style={{ alignItems: 'center', gap: 2, marginTop: 2 }}>
+      {extras.slice(0, n).map((e) => (
+        <PopIn key={e}>
+          {e === 'skin' && pet.skin ? <SkinLabel skin={pet.skin} /> : e === 'shiny' ? <Text style={[styles.haulTag, { color: '#C9952B' }]}>SHINY</Text> : <Text style={[styles.haulTag, { color: SIZE_INFO[size].color }]}>{size} · {SIZE_INFO[size].label}</Text>}
+        </PopIn>
+      ))}
+    </View>
+  );
+}
+
 export interface HatchedItem { pet: OwnedPet; isNew: boolean; rarity: Rarity; eggId: string }
 
 /** After Hatch all: each egg pops open one after another (tap to skip), then a summary. */
@@ -137,7 +164,7 @@ export function HatchAllSheet({ items, onClose }: { items: HatchedItem[]; onClos
       setShown((n) => n + 1);
       const it = items[shown];
       buzz(it.isNew || it.pet.skin || it.pet.shiny || it.rarity === 'epic' || it.rarity === 'legendary' ? 'success' : 'light', 'hatch');
-    }, shown === 0 ? 450 : 600);
+    }, shown === 0 ? 450 : 600 + 300 * extrasOf(items[shown - 1].pet).length);
     return () => clearTimeout(t);
   }, [shown, items]);
   const done = shown >= items.length;
@@ -152,7 +179,7 @@ export function HatchAllSheet({ items, onClose }: { items: HatchedItem[]; onClos
             {items.map((it, i) => {
               const sp = SPECIES_BY_ID[it.pet.speciesId];
               const big = it.isNew || it.rarity !== 'common' && it.rarity !== 'uncommon';
-              const tag = [RARITY_INFO[it.rarity].label.toUpperCase(), it.isNew ? 'NEW' : null, it.pet.shiny ? 'SHINY' : null].filter(Boolean).join(' · ');
+              const tag = [RARITY_INFO[it.rarity].label.toUpperCase(), it.isNew ? 'NEW' : null].filter(Boolean).join(' · ');
               return (
                 <View key={it.pet.id} style={[styles.haulCell, big && i < shown && { borderColor: RARITY_INFO[it.rarity].color, backgroundColor: RARITY_INFO[it.rarity].soft }]}>
                   {i < shown ? (
@@ -161,7 +188,7 @@ export function HatchAllSheet({ items, onClose }: { items: HatchedItem[]; onClos
                         <PetSprite species={sp} stage="baby" size={84} shiny={it.pet.shiny} skin={it.pet.skin} rays={false} noShadow />
                         <Text style={styles.haulName} numberOfLines={1}>{it.pet.nickname}</Text>
                         <Text style={[styles.haulTag, { color: RARITY_INFO[it.rarity].color }]}>{tag}</Text>
-                        {it.pet.skin ? <View style={{ marginTop: 2 }}><SkinLabel skin={it.pet.skin} /></View> : null}
+                        <HaulBeats pet={it.pet} />
                       </View>
                     </PopIn>
                   ) : (

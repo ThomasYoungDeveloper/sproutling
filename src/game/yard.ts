@@ -8,8 +8,8 @@ import { COSMETIC_BY_ID, COSMETICS, owns } from './cosmetics';
 export const LOT_COUNT = 5;
 export const LOT_NAMES = ['Back left', 'Back middle', 'Back right', 'Front left', 'Front right'];
 
-/** New gardens start with the bonsai in the back middle lot. */
-const STARTER: (string | null)[] = [null, 'bonsai', null, null, null];
+/** New gardens start with the litter box in the back middle lot. */
+const STARTER: (string | null)[] = [null, 'litterbox', null, null, null];
 
 export function lotsOf(s: GameState): (string | null)[] {
   const base = s.yardLots ?? STARTER;

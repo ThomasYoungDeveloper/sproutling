@@ -1484,7 +1484,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
 // --- garden lots ---
 {
   const s: any = newGame();
-  ok(YARD.lotsOf(s).length === 5 && YARD.lotsOf(s)[1] === 'bonsai', 'new gardens have 5 lots with the bonsai in the back middle');
+  ok(YARD.lotsOf(s).length === 5 && YARD.lotsOf(s)[1] === 'litterbox', 'new gardens have 5 lots with the litter box in the back middle');
   ok(YARD.placeDecor(s, 0, 'koi') === s, 'you cannot place a decoration you do not own');
   const g: any = { ...s, wardrobe: { koi: true } };
   const a = YARD.placeDecor(g, 3, 'koi');
@@ -1493,5 +1493,30 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(YARD.lotsOf(b)[0] === 'koi' && YARD.lotsOf(b)[3] === null, 'placing it on another lot moves it');
   ok(YARD.lotsOf(YARD.placeDecor(b, 0, null))[0] === null, 'a lot can be emptied');
   ok(KOS.shopToday(s).some((c) => c.slot === 'decor'), 'the shop always has a garden decoration');
+}
+// --- decorations + decor stall ---
+{
+  const decor = KOS.COSMETICS.filter((c) => c.slot === 'decor');
+  ok(decor.length === 50 && new Set(decor.map((c) => c.id)).size === 50, '50 garden decorations, all with their own id');
+  const sold = decor.filter((c) => c.price > 0);
+  const n = (r: string) => sold.filter((c) => c.rarity === r).length;
+  ok(n('common') === 22 && n('rare') === 17 && n('epic') === 10, 'rarities rebalanced: 22 common, 17 rare, 10 epic');
+  ok(sold.every((c) => c.price === { common: 250, rare: 600, epic: 1200 }[c.rarity]), 'decor prices: 250 / 600 / 1,200');
+  const s: any = newGame();
+  ok(KOS.owns(s, 'litterbox') && !KOS.owns(s, 'bonsai'), 'new players get the litter box free, not the bonsai');
+  for (let d = 0; d < 30; d++) {
+    const g: any = { ...s, dayOffset: d };
+    const st = KOS.decorToday(g);
+    const r = st.map((c) => c.rarity);
+    if (st.length !== 4 || r.filter((x) => x === 'common').length !== 2 || !r.slice(2).every((x) => x !== 'common') || st.some((c) => c.id === 'litterbox') || KOS.shopToday(g).some((c) => st.includes(c))) { ok(false, `decor stall day ${d} is 2 common + rare + rare/epic, no repeats with the shop`); break; }
+  }
+  ok(JSON.stringify(KOS.decorToday(s)) === JSON.stringify(KOS.decorToday({ ...s })), 'everyone sees the same stall that day');
+  const pick = KOS.decorToday(s)[0];
+  const bought = KOS.buy({ ...s, coins: 5000 }, pick.id);
+  ok(bought.ok && KOS.owns((bought as any).state, pick.id), 'stall pieces can be bought');
+  const old: any = { ...newGame(), decorV2: undefined, pets: [{ id: 'p1', speciesId: 'sprout' }] };
+  const moved = A.cleanSave(old);
+  ok(KOS.owns(moved, 'bonsai') && YARD.lotsOf(moved)[1] === 'bonsai' && !!moved.decorV2, 'players from before keep their bonsai where it was');
+  ok(!KOS.owns(A.cleanSave({ ...newGame(), decorV2: undefined }), 'bonsai'), 'brand new saves do not get a free bonsai');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

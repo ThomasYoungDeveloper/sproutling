@@ -180,6 +180,8 @@ export interface GameState {
   wardrobe?: Record<string, true>;
   /** What stands on each of the yard's garden lots (decoration ids, null for empty). See game/yard.ts. */
   yardLots?: (string | null)[];
+  /** Set once the save has moved to the litter box starter (older saves keep the bonsai they started with). */
+  decorV2?: boolean;
   /** The scene behind your pet (cosmetic id); the home meadow when unset. */
   scene?: string;
   /** Completed trades already swapped into this save. */

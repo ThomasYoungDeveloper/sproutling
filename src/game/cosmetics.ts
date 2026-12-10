@@ -71,17 +71,57 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'autumn', name: 'Harvest Grove', slot: 'scene', rarity: 'epic', price: 0, special: true, event: 'harvest' },
   { id: 'winterfest', name: 'Winter Festival', slot: 'scene', rarity: 'epic', price: 0, special: true, event: 'winter' },
 
-  // Garden decorations: each fills one of the yard's lots (see game/yard.ts).
-  { id: 'bonsai', name: 'Bonsai', slot: 'decor', rarity: 'common', price: 300 },
-  { id: 'lantern', name: 'Stone Lantern', slot: 'decor', rarity: 'common', price: 300 },
+  // Garden decorations: each fills one of the yard's lots (see game/yard.ts). The Litter Box is everyone's free starter.
+  { id: 'bonsai', name: 'Bonsai', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'lantern', name: 'Stone Lantern', slot: 'decor', rarity: 'common', price: 250 },
   { id: 'azalea', name: 'Azalea Bush', slot: 'decor', rarity: 'common', price: 250 },
-  { id: 'teaset', name: 'Tea Set', slot: 'decor', rarity: 'common', price: 300 },
+  { id: 'teaset', name: 'Tea Set', slot: 'decor', rarity: 'rare', price: 600 },
   { id: 'luckycat', name: 'Lucky Cat', slot: 'decor', rarity: 'rare', price: 600 },
-  { id: 'koi', name: 'Koi Pond', slot: 'decor', rarity: 'rare', price: 700 },
+  { id: 'koi', name: 'Koi Pond', slot: 'decor', rarity: 'rare', price: 600 },
   { id: 'bridge', name: 'Red Bridge', slot: 'decor', rarity: 'rare', price: 600 },
-  { id: 'maple', name: 'Maple Tree', slot: 'decor', rarity: 'rare', price: 600 },
-  { id: 'sakura_tree', name: 'Sakura Tree', slot: 'decor', rarity: 'epic', price: 1000 },
-  { id: 'fountain', name: 'Bamboo Fountain', slot: 'decor', rarity: 'epic', price: 1000 },
+  { id: 'maple', name: 'Maple Tree', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'sakura_tree', name: 'Sakura Tree', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'fountain', name: 'Bamboo Fountain', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'litterbox', name: 'Litter Box', slot: 'decor', rarity: 'common', price: 0 },
+  { id: 'torii', name: 'Torii Gate', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'daruma', name: 'Daruma Doll', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'windchime', name: 'Wind Chime', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'koinobori', name: 'Koinobori', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'wagasa', name: 'Wagasa Umbrella', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'taiko', name: 'Taiko Drum', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'zengarden', name: 'Zen Sand Garden', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'snowlantern', name: 'Snow Lantern', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'wishtree', name: 'Wish Tree', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'foxshrine', name: 'Fox Shrine', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'bench', name: 'Garden Bench', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'picnic', name: 'Picnic Blanket', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'tulips', name: 'Tulip Bed', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'birdhouse', name: 'Birdhouse', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'mailbox', name: 'Mailbox', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'swing', name: 'Swing', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'sunflowers', name: 'Sunflowers', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'mushrooms', name: 'Mushroom Ring', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'stonefountain', name: 'Stone Fountain', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'lamppost', name: 'Lamp Post', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'wheelbarrow', name: 'Flower Wheelbarrow', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'beehive', name: 'Beehive', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'gnome', name: 'Garden Gnome', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'beachumbrella', name: 'Beach Umbrella', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'sandcastle', name: 'Sandcastle', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'palm', name: 'Palm Tree', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'surfboard', name: 'Surfboard', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'igloo', name: 'Igloo', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'sled', name: 'Wooden Sled', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'festivepine', name: 'Festive Pine', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'lollipop', name: 'Giant Lollipop', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'cupcakehouse', name: 'Cupcake House', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'gumdroptree', name: 'Gumdrop Tree', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'toyrocket', name: 'Toy Rocket', slot: 'decor', rarity: 'epic', price: 1200 },
+  { id: 'telescope', name: 'Telescope', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'crystals', name: 'Crystal Crater', slot: 'decor', rarity: 'rare', price: 600 },
+  { id: 'satellite', name: 'Satellite Dish', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'pumpkins', name: 'Pumpkin Stack', slot: 'decor', rarity: 'common', price: 250 },
+  { id: 'scarecrow', name: 'Scarecrow', slot: 'decor', rarity: 'rare', price: 600 },
 
   { id: 'ball', name: 'Bouncy Ball', slot: 'toy', rarity: 'common', price: 0, emoji: '⚽', reaction: 'hop', line: 'Bounce bounce! Again!' },
   { id: 'cookie', name: 'Cookie', slot: 'toy', rarity: 'common', price: 50, emoji: '🍪', reaction: 'munch', line: 'Nom nom nom!' },
@@ -100,11 +140,12 @@ export const COSMETICS: Cosmetic[] = [
 export const COSMETIC_BY_ID: Record<string, Cosmetic> = Object.fromEntries(COSMETICS.map((c) => [c.id, c]));
 export const ITEM_RARITY_COLOR: Record<ItemRarity, string> = { common: '#6B9E86', rare: '#3D8FD6', epic: '#9C5FD8' };
 
-/** Everyone starts with the home meadow, a bouncy ball and a bonsai for the garden. */
-export const owns = (s: GameState, id: string) => id === 'meadow' || id === 'ball' || id === 'bonsai' || !!s.wardrobe?.[id];
+/** Everyone starts with the home meadow, a bouncy ball and a litter box for the garden. */
+export const owns = (s: GameState, id: string) => id === 'meadow' || id === 'ball' || id === 'litterbox' || !!s.wardrobe?.[id];
 
 /** Items that can come from the shop and chests. */
 const SELLABLE = COSMETICS.filter((c) => c.price > 0 && !c.premium && !c.special && c.slot !== 'toy');
+const DECOR_SELLABLE = SELLABLE.filter((c) => c.slot === 'decor');
 
 function hash(str: string): number {
   let h = 2166136261;
@@ -117,7 +158,8 @@ export const SHOP_SIZE = 6;
 /** Today's shop: the same items for everyone on a given day, always with hats, an aura, a scene and a garden decoration. Toys aren't sold (the free ball stays). */
 export function shopToday(s: GameState): Cosmetic[] {
   const day = A.todayKey(s);
-  const ranked = [...SELLABLE].sort((a, b) => hash(day + a.id) - hash(day + b.id));
+  const stall = new Set(decorToday(s).map((c) => c.id));
+  const ranked = SELLABLE.filter((c) => !stall.has(c.id)).sort((a, b) => hash(day + a.id) - hash(day + b.id));
   const pick: Cosmetic[] = [];
   (['hat', 'hat', 'aura', 'scene', 'decor'] as Slot[]).forEach((slot) => {
     const c = ranked.find((x) => x.slot === slot && !pick.includes(x));
@@ -129,6 +171,20 @@ export function shopToday(s: GameState): Cosmetic[] {
   }
   const order: Slot[] = ['toy', 'hat', 'aura', 'scene', 'decor'];
   return pick.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
+}
+
+export const DECOR_STALL_SIZE = 4;
+
+/** Today's decor stall: 4 garden decorations, the same for everyone that day (2 common, 1 rare, 1 rare or epic). */
+export function decorToday(s: GameState): Cosmetic[] {
+  const day = A.todayKey(s);
+  const ranked = [...DECOR_SELLABLE].sort((a, b) => hash('decor' + day + a.id) - hash('decor' + day + b.id));
+  const pick: Cosmetic[] = [];
+  const take = (r: ItemRarity[], n: number) => pick.push(...ranked.filter((c) => r.includes(c.rarity) && !pick.includes(c)).slice(0, n));
+  take(['common'], 2);
+  take(['rare'], 1);
+  take(hash('last' + day) % 2 ? ['epic'] : ['rare'], 1);
+  return pick;
 }
 
 /** Seconds until the shop changes (at local midnight). */
@@ -146,7 +202,7 @@ export function buy(s: GameState, id: string): BuyResult {
   const c = COSMETIC_BY_ID[id];
   if (!c || c.premium || c.special || c.price <= 0) return { ok: false, reason: 'That item isn’t for sale.' };
   if (owns(s, id)) return { ok: false, reason: 'You already have it!' };
-  if (!shopToday(s).some((x) => x.id === id)) return { ok: false, reason: 'That item isn’t in today’s shop.' };
+  if (!shopToday(s).some((x) => x.id === id) && !decorToday(s).some((x) => x.id === id)) return { ok: false, reason: 'That item isn’t in today’s shop.' };
   if (s.coins < c.price) return { ok: false, reason: `You need ${c.price - s.coins} more coins.` };
   return { ok: true, state: { ...s, coins: s.coins - c.price, wardrobe: { ...s.wardrobe, [id]: true } } };
 }

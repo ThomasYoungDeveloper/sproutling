@@ -4,6 +4,7 @@ import type { GameState } from './types';
 export function newGame(): GameState {
   return {
     version: 1,
+    decorV2: true,
     coins: 50,
     activePetId: null,
     pets: [],

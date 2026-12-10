@@ -87,7 +87,7 @@ export function skinHype(skin: Skin): { kicker: string; odds: string | null } {
   return { kicker, odds: c > 0 ? `Only about 1 in ${Math.round(1 / c).toLocaleString()} eggs` : 'Only during its event' };
 }
 
-function SkinBanner({ skin }: { skin: Skin }) {
+function SkinBanner({ skin, delay = 550 }: { skin: Skin; delay?: number }) {
   const s = SKIN_INFO[skin];
   const hype = skinHype(skin);
   const sweep = React.useRef(new Animated.Value(0)).current;
@@ -100,7 +100,7 @@ function SkinBanner({ skin }: { skin: Skin }) {
     return () => { a.stop(); b.stop(); };
   }, []);
   return (
-    <PopIn delay={550} from={0.2}>
+    <PopIn delay={delay} from={0.2}>
       <Animated.View style={[styles.skinBanner, { backgroundColor: s.color, transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }, { rotate: '-3deg' }] }]} accessibilityRole="header" accessibilityLabel={`${hype.kicker} ${s.label} skin. ${hype.odds ?? ''}`}>
         <Animated.View pointerEvents="none" style={[styles.skinShine, { transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-120, 320] }) }, { rotate: '20deg' }] }]} />
         <Text style={styles.skinKicker}>{hype.kicker}</Text>
@@ -143,23 +143,79 @@ function GradeCount({ grade }: { grade: number }) {
   );
 }
 
-/* ---------------- Egg: tap to climb, then it opens ---------------- */
+type Extra = 'skin' | 'shiny' | 'size';
+/** What a hatch rolled beyond its species, in the order the beats play. */
+export function extrasOf(p: OwnedPet): Extra[] {
+  return [p.skin ? 'skin' : null, p.shiny ? 'shiny' : null, isSpecialSize(sizeOf(p)) ? 'size' : null].filter(Boolean) as Extra[];
+}
+const COMBO = ['', '', 'DOUBLE RARE!', 'TRIPLE RARE!'];
+const BEAT_SOUND: Record<Extra, 'special' | 'chime' | 'thud' | 'pop'> = { skin: 'special', shiny: 'chime', size: 'thud' };
+
+/** The newest tag glows a moment, then settles. */
+function Beat({ children, fresh }: { children: React.ReactNode; fresh: boolean }) {
+  const [glow] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    Animated.timing(glow, { toValue: fresh ? 1 : 0, duration: fresh ? 0 : 400, useNativeDriver: true }).start();
+  }, [fresh, glow]);
+  return (
+    <PopIn from={0.2}>
+      <Animated.View style={{ transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }], opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }}>{children}</Animated.View>
+    </PopIn>
+  );
+}
+
+/** A quick, soft white flash for each beat (lighter than the hatch flash). */
+function BeatFlash() {
+  const [v] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    Animated.timing(v, { toValue: 0, duration: 320, useNativeDriver: true }).start();
+  }, [v]);
+  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: v }]} />;
+}
+
+/* ---------------- Egg: tap to climb, then it opens, then each extra gets its own beat ---------------- */
 function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const [phase, setPhase] = useState<'tap' | 'flash' | 'reveal'>('tap');
   const sp = SPECIES_BY_ID[r.pet.speciesId];
   const info = RARITY_INFO[sp.rarity];
   const big = BIG.includes(sp.rarity) || !!r.pet.skin || !!r.lucky;
+  const extras = extrasOf(r.pet);
+  // How many extras have landed. A plain hatch has none, so it's as quick as ever.
+  const [beat, setBeat] = useState(0);
+  const done = beat >= extras.length;
+  const shake = useShake(beat, 8);
+  const size = sizeOf(r.pet);
+  const scaleTo = Math.min(1.3, Math.max(0.7, SIZE_INFO[size].scale));
+  const [grow] = useState(() => new Animated.Value(isSpecialSize(size) ? 1 : scaleTo));
 
   useEffect(() => {
     if (phase === 'reveal') buzz('success', 'hatch');
   }, [phase]);
-  // A second, bigger buzz when the skin banner lands.
+  // Beats: the first lands about 0.9s after the egg opens, then one every 0.6s.
   useEffect(() => {
-    if (phase === 'tap' || !r.pet.skin) return;
-    const t = setTimeout(() => buzz('heavy', 'coin'), 650);
+    if (phase !== 'reveal' || done) return;
+    const t = setTimeout(() => setBeat((b) => b + 1), beat === 0 ? 900 : 600);
     return () => clearTimeout(t);
-  }, [phase, r.pet.skin]);
+  }, [phase, beat, done]);
+  useEffect(() => {
+    if (!beat) return;
+    const e = extras[beat - 1];
+    if (e) buzz('heavy', e === 'size' && size === 'XS' ? 'pop' : BEAT_SOUND[e]);
+    if (e === 'size') Animated.spring(grow, { toValue: scaleTo, friction: 4, tension: 90, useNativeDriver: true }).start();
+    if (beat === extras.length && extras.length >= 2) {
+      const t = setTimeout(() => buzz('success', 'levelup'), 450);
+      return () => clearTimeout(t);
+    }
+  }, [beat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const skip = () => {
+    if (phase !== 'reveal' || done) return;
+    grow.setValue(scaleTo);
+    setBeat(extras.length);
+  };
+  const landed = (e: Extra) => extras.indexOf(e) >= 0 && extras.indexOf(e) < beat;
+  const fresh = (e: Extra) => extras.indexOf(e) === beat - 1 && !done;
+  const comboName = extras.map((e) => (e === 'skin' && r.pet.skin ? SKIN_INFO[r.pet.skin].label : e === 'shiny' ? 'Shiny' : size)).join(' + ');
 
   return (
     <View style={styles.stage}>
@@ -167,16 +223,20 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
         <EggClimb eggId={r.eggId} rarity={r.rarity} grade={gradeOf(r.pet)} bonus={!!r.pet.shiny || !!r.pet.skin || !!r.lucky} title={r.title} color={r.eggColor} spots={r.eggSpots} onOpen={() => setPhase('flash')} />
       )}
       {phase !== 'tap' && (
-        <View style={styles.center}>
-          {r.pet.shiny ? <ShinyFlash /> : null}
-          <Confetti amount={r.pet.skin ? 160 : big ? 110 : 50} width={width} height={height} />
+        <Animated.View style={[styles.center, shake]}>
+          {done ? null : <Pressable style={[StyleSheet.absoluteFill, { zIndex: 5 }]} onPress={skip} accessibilityLabel="Skip to the end" />}
+          {landed('shiny') ? <ShinyFlash /> : null}
+          <Confetti amount={big ? 110 : 50} width={width} height={height} />
+          {done && extras.length >= 2 ? <Confetti amount={140} width={width} height={height} /> : null}
           <View style={styles.rayBox}>
-            <Rays color={r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
+            <Rays color={landed('skin') && r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
             <PopIn from={0.1}>
-              <PetSprite species={sp} stage="baby" size={Math.round(220 * Math.min(1.3, Math.max(0.7, SIZE_INFO[sizeOf(r.pet)].scale)))} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+              <Animated.View style={{ transform: [{ scale: grow }] }}>
+                <PetSprite species={sp} stage="baby" size={220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+              </Animated.View>
             </PopIn>
           </View>
-          {r.pet.skin ? <SkinBanner skin={r.pet.skin} /> : null}
+          {landed('skin') && r.pet.skin ? <SkinBanner skin={r.pet.skin} delay={0} /> : null}
           <PopIn delay={250}>
             <View style={[styles.banner, { backgroundColor: info.color }]}>
               <Text style={styles.bannerText}>{sp.rarity === 'legendary' ? 'LEGENDARY!' : sp.rarity === 'epic' ? 'EPIC!' : info.label.toUpperCase()}</Text>
@@ -192,44 +252,60 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
           <PopIn delay={400}>
             <Text style={styles.name}>{sp.name}</Text>
           </PopIn>
-          {r.pet.skin ? (
-            <PopIn delay={430}>
+          {landed('skin') && r.pet.skin ? (
+            <Beat fresh={fresh('skin')}>
               <View style={{ alignItems: 'center', marginBottom: 4 }}><SkinLabel skin={r.pet.skin} size="lg" /></View>
-            </PopIn>
+            </Beat>
           ) : null}
-          {r.pet.shiny ? (
-            <PopIn delay={430}>
+          {landed('shiny') ? (
+            <Beat fresh={fresh('shiny')}>
               <Text style={styles.shinyTag}>✦ SHINY ✦  1 in 100. Its colors are one of a kind.</Text>
-            </PopIn>
+            </Beat>
           ) : null}
-          {isSpecialSize(sizeOf(r.pet)) ? (
-            <PopIn delay={440}>
-              <View style={[styles.sizeCall, { borderColor: SIZE_INFO[sizeOf(r.pet)].color }]}>
-                <Text style={[styles.sizeCallText, { color: SIZE_INFO[sizeOf(r.pet)].color }]}>{sizeOf(r.pet)}! {SIZE_INFO[sizeOf(r.pet)].label}</Text>
-                <Text style={styles.sizeCallSub}>Only about 1 in {Math.round(100 / SIZE_INFO[sizeOf(r.pet)].chance)} hatch this {sizeOf(r.pet) === 'XS' ? 'small' : 'big'}</Text>
+          {landed('size') ? (
+            <Beat fresh={fresh('size')}>
+              <View style={[styles.sizeCall, { borderColor: SIZE_INFO[size].color }]}>
+                <Text style={[styles.sizeCallText, { color: SIZE_INFO[size].color }]}>{size}! {SIZE_INFO[size].label}</Text>
+                <Text style={styles.sizeCallSub}>Only about 1 in {Math.round(100 / SIZE_INFO[size].chance)} hatch this {size === 'XS' ? 'small' : 'big'}</Text>
+              </View>
+            </Beat>
+          ) : null}
+          {done && extras.length >= 2 ? (
+            <PopIn delay={350} from={0.3}>
+              <View style={styles.combo} accessibilityRole="header" accessibilityLabel={`${COMBO[Math.min(3, extras.length)]} ${comboName}`}>
+                <Text style={styles.comboText}>{COMBO[Math.min(3, extras.length)]}</Text>
+                <Text style={styles.comboSub}>{comboName}</Text>
               </View>
             </PopIn>
           ) : null}
-          <PopIn delay={460}>
-            <GradeCount grade={gradeOf(r.pet)} />
-          </PopIn>
-          <PopIn delay={520}>
-            <Text style={styles.blurb}>{sp.blurb}</Text>
-          </PopIn>
-          {r.isNew && (
-            <PopIn delay={650}>
-              <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Sprite-dex</Text></View>
-            </PopIn>
+          {done ? (
+            <>
+              <PopIn delay={extras.length ? 150 : 460}>
+                <GradeCount grade={gradeOf(r.pet)} />
+              </PopIn>
+              <PopIn delay={extras.length ? 200 : 520}>
+                <Text style={styles.blurb}>{sp.blurb}</Text>
+              </PopIn>
+              {r.isNew && (
+                <PopIn delay={extras.length ? 300 : 650}>
+                  <View style={styles.newTag}><Text style={styles.newText}>NEW! Added to your Sprite-dex</Text></View>
+                </PopIn>
+              )}
+              {!r.isNew ? <DuplicateChoice pet={r.pet} onDone={onClose} /> : null}
+              <PopIn delay={extras.length ? 500 : 800}>
+                <View style={styles.row}>
+                  {r.onMakeActive ? <Button primary label="Make active" onPress={() => { r.onMakeActive?.(); onClose(); }} /> : null}
+                  <Button primary={!r.onMakeActive} label={r.onMakeActive ? 'Keep current' : 'Yay!'} onPress={onClose} />
+                </View>
+              </PopIn>
+            </>
+          ) : (
+            <Text style={styles.tapSkip}>Tap to skip</Text>
           )}
-          {!r.isNew ? <DuplicateChoice pet={r.pet} onDone={onClose} /> : null}
-          <PopIn delay={800}>
-            <View style={styles.row}>
-              {r.onMakeActive ? <Button primary label="Make active" onPress={() => { r.onMakeActive?.(); onClose(); }} /> : null}
-              <Button primary={!r.onMakeActive} label={r.onMakeActive ? 'Keep current' : 'Yay!'} onPress={onClose} />
-            </View>
-          </PopIn>
-        </View>
+        </Animated.View>
       )}
+      {beat > 0 && !done ? <BeatFlash key={beat} /> : null}
+      {beat > 0 && done && extras.length ? <BeatFlash key={`last-${beat}`} /> : null}
       {phase === 'flash' && <Flash onDone={() => setPhase('reveal')} />}
     </View>
   );
@@ -522,6 +598,10 @@ const styles = StyleSheet.create({
   dupe: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center', gap: 6, maxWidth: 320, marginTop: 6 },
   dupeTag: { fontSize: 12, fontWeight: '900', letterSpacing: 0.6, color: '#8A56D6' },
   dupeText: { fontSize: 13, fontWeight: '700', color: '#1F2A2E', textAlign: 'center' },
+  combo: { alignSelf: 'center', backgroundColor: '#FFD84D', borderRadius: 18, paddingHorizontal: 18, paddingVertical: 6, alignItems: 'center', transform: [{ rotate: '2deg' }], borderWidth: 3, borderColor: '#FFFFFF' },
+  comboText: { fontWeight: '900', fontSize: 22, color: '#5A3A00', letterSpacing: 0.5 },
+  comboSub: { fontSize: 13, fontWeight: '800', color: '#7A5410' },
+  tapSkip: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '700', marginTop: 8 },
   shinyTag: { color: '#FFE58A', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: -2, letterSpacing: 0.4 },
   doubleWrap: { position: 'absolute', top: -16, left: -40, right: -40, alignItems: 'center', zIndex: 3 },
   doubleTag: { backgroundColor: '#FF8A4C', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 2, borderColor: '#FFFFFF', transform: [{ rotate: '-4deg' }] },

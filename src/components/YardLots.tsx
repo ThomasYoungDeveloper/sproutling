@@ -1,11 +1,12 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, Polygon , SvgXml } from 'react-native-svg';
+import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 import { Text } from './ScaledText';
 import { Button } from './ui';
 import { buzz } from './fx';
 import { colors, font, space } from '../theme';
-import { DECOR_ART } from './homeArt';
+import { DECOR_ART } from './decorArt';
+import { DecorView } from './DecorMotion';
 import { DecorArt } from './Cosmetics';
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import * as Y from '../game/yard';
@@ -22,8 +23,12 @@ export function lotBox(i: number, width: number) {
   return { x, y: g.top, w: g.w * width, h: g.h, skew: back ? 8 : 11 };
 }
 
-/** How wide each decoration is, as a share of its lot. */
-const DECOR_SIZE: Record<string, number> = { luckycat: 0.5, bonsai: 0.62, lantern: 0.55, teaset: 0.85, azalea: 0.85, koi: 0.95, bridge: 0.95, maple: 0.75, sakura_tree: 0.85, fountain: 0.7 };
+/**
+ * Every decoration is drawn to one shared scale, so a gnome stays smaller than a torii gate.
+ * A few get a nudge, and nothing is wider than its lot or taller than about two lots.
+ */
+const UNIT = 0.82 / 97; // points per drawing unit, per point of lot width
+const DECOR_NUDGE: Record<string, number> = { luckycat: 1.35, gnome: 1.2, daruma: 1.15, mailbox: 1.1, bonsai: 1.1 };
 
 /** The decorations standing on the yard's lots (drawn behind the stations and the pet). */
 export function YardDecor({ lots, width }: { lots: (string | null)[]; width: number }) {
@@ -34,13 +39,12 @@ export function YardDecor({ lots, width }: { lots: (string | null)[]; width: num
         if (!id || !DECOR_ART[id]) return null;
         const b = lotBox(i, width);
         const d = DECOR_ART[id];
-        // Each decoration has a natural size relative to the lot, and nothing towers more than about 2 lots high.
-        const w = Math.min(b.w * (DECOR_SIZE[id] ?? 0.8), (b.h * 2.2) / d.aspect);
+        const w = Math.min(d.vb[2] * UNIT * b.w * (DECOR_NUDGE[id] ?? 1), b.w * 1.02, (b.h * 2.2) / d.aspect);
         const h = w * d.aspect;
         const bottom = b.y + b.h * 0.86;
         return (
           <View key={`${i}-${id}`} pointerEvents="none" style={{ position: 'absolute', left: b.x + (b.w - w) / 2, top: bottom - h, width: w, height: h, zIndex: i < 3 ? 2 : 3 }}>
-            <SvgXml xml={d.svg} width={w} height={h} />
+            <DecorView id={id} width={w} />
           </View>
         );
       })}

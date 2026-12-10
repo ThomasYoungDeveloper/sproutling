@@ -149,6 +149,11 @@ export function cleanSave(s: GameState): GameState {
     s = { ...s, onboard: { legacy: true, hatched: true } };
     changed = true;
   }
+  // The free starter decoration changed from the bonsai to the litter box. Players who already had a garden keep their bonsai where it was.
+  if (!s.decorV2) {
+    s = { ...s, decorV2: true, ...(s.pets.length > 0 ? { wardrobe: { ...s.wardrobe, bonsai: true }, yardLots: s.yardLots ?? [null, 'bonsai', null, null, null] } : {}) };
+    changed = true;
+  }
   // Remove duplicate pets: the same trade applied twice, or exact copies that only differ by id
   // (a trade applied on two devices before they synced, before trade ids were fixed).
   const seen = new Map<string, string>();
