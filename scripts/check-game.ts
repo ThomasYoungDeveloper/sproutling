@@ -1390,9 +1390,9 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const s: any = newGame();
   ok(YARD.lotsOf(s).length === 1 && YARD.lotsOf(s)[0] === 'litterbox', 'new gardens start with 1 lot holding the litter box');
   ok(YARD.placeItem(s, 'koi', 0) === s, 'you cannot place a decoration you do not own');
-  // A level 8 garden: 4x4 with 15 open tiles.
-  const g: any = { ...s, wardrobe: { ...s.wardrobe, koi: true, lantern: true, bench: true, picnic: true, teaset: true }, account: { floor: 8 }, yardItems: [] };
-  ok(YARD.gridOf(g).n === 4 && YARD.gridOf(g).cells.length === 15, 'a level 8 garden is 4x4 with 15 open tiles');
+  // A level 12 garden: 4x4 with 14 open tiles.
+  const g: any = { ...s, wardrobe: { ...s.wardrobe, koi: true, lantern: true, bench: true, picnic: true, teaset: true }, account: { floor: 12 }, yardItems: [] };
+  ok(YARD.gridOf(g).n === 4 && YARD.gridOf(g).cells.length === 14, 'a level 12 garden is 4x4 with 14 open tiles');
   const a = YARD.placeItem(g, 'koi', YARD.cellAt(0, 0));
   ok(YARD.itemsOf(a).length === 1 && YARD.itemAt(a, YARD.cellAt(1, 1))?.id === 'koi', 'a koi pond covers 2x2 tiles');
   ok(YARD.placeItem(a, 'lantern', YARD.cellAt(1, 0)) === a, 'nothing else can stand on the pond');
@@ -1409,6 +1409,8 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(YARD.placeNear(c, 'bench', YARD.cellAt(0, 3)).ok, 'a big piece slides back a tile to fit near the edge');
   const old: any = { ...g, yardItems: undefined, yardLots: ['lantern', 'koi', null, 'bench'] };
   ok(JSON.stringify(YARD.lotsOf(old)) === JSON.stringify(['lantern', 'koi', 'bench']), 'old lot decorations move onto tiles in order');
+  const shrunk: any = { ...g, yardItems: [{ id: 'lantern', at: YARD.cellAt(4, 4) }, { id: 'bench', at: YARD.cellAt(0, 0) }] };
+  ok(YARD.itemsOf(shrunk).length === 2 && YARD.itemsOf(shrunk).every((o: any) => YARD.gridOf(shrunk).open.has(o.at)), 'a piece left outside a smaller garden moves to an open spot');
   ok(KOS.shopToday(s).some((c) => c.slot === 'decor'), 'the shop always has a garden decoration');
 }
 // --- decorations + decor stall ---
@@ -1472,7 +1474,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
 // --- garden levels ---
 {
   const G = require('../src/game/garden');
-  ok(G.gardenSize(1).lots === 4 && G.gardenSize(1).n === 3 && G.gardenSize(1).sprites === 1 && G.gardenSize(8).n === 4 && G.gardenSize(20).sprites === 8 && G.gardenSize(30).lots === 36 && G.gardenSize(30).n === 6, 'garden grows from 3x3 to 6x6 (4 open tiles and 1 sprite at level 1, up to 36 tiles and 8 sprites)');
+  ok(G.gardenSize(1).lots === 4 && G.gardenSize(1).n === 3 && G.gardenSize(1).sprites === 1 && G.gardenSize(8).n === 4 && G.gardenSize(20).sprites === 8 && G.gardenSize(16).n === 4 && G.gardenSize(30).lots === 25 && G.gardenSize(30).n === 5, 'garden grows from 3x3 to 5x5 (4 open tiles and 1 sprite at level 1, 4x4 at level 16, up to 25 tiles and 8 sprites)');
   const n: any = newGame();
   ok(G.lotCount(n) === 4 && G.lotCount({ ...n, lotFloor: 5 }) === 5, 'players from before keep at least the 5 lots they had');
   const g: any = { ...n, pets: [{ id: 'a', speciesId: 'p01', xp: 0, shiny: false }, { id: 'b', speciesId: 'p02', xp: 0, shiny: false }, { id: 'c', speciesId: 'p03', xp: 0, shiny: false }], activePetId: 'a', account: { floor: 5 } };

@@ -11,10 +11,11 @@ export const GARDEN_LEVELS: { level: number; sprites: number; lots: number; n: n
   { level: 2, sprites: 2, lots: 5, n: 3 },
   { level: 3, sprites: 2, lots: 6, n: 3 },
   { level: 5, sprites: 3, lots: 9, n: 3 },
-  { level: 8, sprites: 4, lots: 15, n: 4 },
-  { level: 12, sprites: 5, lots: 20, n: 5 },
-  { level: 16, sprites: 6, lots: 25, n: 5 },
-  { level: 20, sprites: 8, lots: 36, n: 6 },
+  { level: 8, sprites: 4, lots: 12, n: 4 },
+  { level: 12, sprites: 5, lots: 14, n: 4 },
+  { level: 16, sprites: 6, lots: 16, n: 4 },
+  { level: 20, sprites: 8, lots: 20, n: 5 },
+  { level: 25, sprites: 8, lots: 25, n: 5 },
 ];
 export const MAX_LOTS = GARDEN_LEVELS[GARDEN_LEVELS.length - 1].lots;
 

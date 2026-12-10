@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useScreenSize } from '../lib/screenSize';
 import Svg, { Circle, Defs, Pattern, Rect, SvgXml } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './ScaledText';
 import PetSprite from './PetSprite';
 import { PixelHeart } from './PixelHeart';
@@ -42,6 +43,10 @@ const COIN_PILE = require('../../assets/items/coin_pile.png');
 const BAND = 200; // backdrop height
 const PLOT_TOP = BAND; // the tiled floor starts right where the backdrop ends
 const PET = 92;
+/** A few decorations get a nudge on the shared scale. */
+const DECOR_SCALE: Record<string, number> = { luckycat: 1.25, gnome: 0.9, daruma: 1.1, litterbox: 0.8, teaset: 0.8, mailbox: 1.05 };
+/** Sprites are sized from the tiles too, so they match the decorations (a tile is about one sprite). */
+const petUnit = (t: number) => Math.max(58, Math.min(100, t * 0.8));
 
 /** The whole floor is the square plot: edge to edge on a phone (centered on wider screens), n tiles across. */
 export function plotLayout(screenW: number, n: number, top = PLOT_TOP) {
@@ -64,11 +69,11 @@ function blockedOf(L: ReturnType<typeof plotLayout>, items: Y.YardItem[]): Box[]
   return items.filter((it) => !Y.isGround(it.id)).map((it) => { const [w, h] = Y.sizeOf(it.id, it.turn); return tileBox(L, it.at, w, h); });
 }
 
-function Floor({ w, h: H, scene }: { w: number; h: number; scene: string }) {
+function Floor({ w, h: H, scene, band = BAND }: { w: number; h: number; scene: string; band?: number }) {
   const ground = sceneGround(scene);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: BAND, width: w, height: H - BAND, backgroundColor: ground }}>
-      <Svg width={w} height={H - BAND}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: band, width: w, height: H - band, backgroundColor: ground }}>
+      <Svg width={w} height={H - band}>
         <Defs>
           <Pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
             <Circle cx="10" cy="14" r="2.2" fill="#000000" fillOpacity={0.06} />
@@ -76,22 +81,22 @@ function Floor({ w, h: H, scene }: { w: number; h: number; scene: string }) {
           </Pattern>
         </Defs>
         <Rect x="0" y="0" width={w} height={5} fill="#000000" fillOpacity={0.08} />
-        <Rect x="0" y="5" width={w} height={H - BAND} fill="url(#dots)" />
+        <Rect x="0" y="5" width={w} height={H - band} fill="url(#dots)" />
       </Svg>
     </View>
   );
 }
 
-function Backdrop({ w, scene }: { w: number; scene: string }) {
+function Backdrop({ w, scene, band: BAND_H = BAND }: { w: number; scene: string; band?: number }) {
   const id = homeScene(scene);
   const tiles = Math.ceil(w / 390);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: BAND, overflow: 'hidden', backgroundColor: sceneGround(scene) }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: BAND_H, overflow: 'hidden', backgroundColor: sceneGround(scene) }}>
       {Array.from({ length: tiles }, (_, i) => (
-        <SvgXml key={i} xml={HOME_ART[id]} width={390} height={600} style={{ position: 'absolute', left: i * 390, top: BAND - 212 }} />
+        <SvgXml key={i} xml={HOME_ART[id]} width={390} height={600} style={{ position: 'absolute', left: i * 390, top: BAND_H - 212 }} />
       ))}
-      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: BAND }}>
-        <HomeAmbient scene={id} h={BAND} />
+      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: BAND_H }}>
+        <HomeAmbient scene={id} h={BAND_H} />
       </View>
     </View>
   );
@@ -112,10 +117,10 @@ function freeSpot(b: Box[], area: Area, near?: { x: number; y: number }) {
   return near ?? { x: (area.x0 + area.x1) / 2, y: area.y1 };
 }
 
-function GardenPet({ pet, partner, home, area, blocked, frozen, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
+function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; unit?: number; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
   const sp = SPECIES_BY_ID[pet.speciesId];
   const scale = Math.min(1.45, SIZE_INFO[sizeOf(pet)].scale);
-  const size = PET * scale;
+  const size = unit * scale;
   const [pos] = useState(() => new Animated.ValueXY(home));
   const [lift] = useState(() => new Animated.Value(0));
   // Toca-style feel: a swing that follows how fast you move it, and a squish (negative stretches).
@@ -382,7 +387,12 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const [boxW, setBoxW] = useState(0);
   // On wide screens (an unfolded phone, a tablet) the garden stays plot-sized and centered, like the cards under it.
   const gardenW = Math.min(boxW || screenW, 520);
-  const L = plotLayout(gardenW, grid.n);
+  // The top bar sits just under the status bar. Phones with no status bar on top (a foldable on its side)
+  // get no empty sky: the whole scene moves up by what isn't needed.
+  const insets = useSafeAreaInsets();
+  const hudTop = insets.top > 0 ? insets.top + 2 : 10;
+  const band = BAND - (44 - hudTop);
+  const L = plotLayout(gardenW, grid.n, band);
   const worldW = gardenW;
   const pets = G.gardenPets(state);
   // Decorate mode: the picked item, and whether the next tap moves it.
@@ -463,8 +473,8 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         accessibilityLabel={`Your garden: ${pets.length} sprite${pets.length === 1 ? '' : 's'}, ${items.length} decoration${items.length === 1 ? '' : 's'}`}
       >
         <Animated.View style={{ width: worldW, height: L.H, transform: [{ scale: cam }] }}>
-        <Backdrop w={worldW} scene={state.scene ?? 'meadow'} />
-        <Floor w={worldW} h={L.H} scene={state.scene ?? 'meadow'} />
+        <Backdrop w={worldW} scene={state.scene ?? 'meadow'} band={band} />
+        <Floor w={worldW} h={L.H} scene={state.scene ?? 'meadow'} band={band} />
         <PlotView L={L} n={grid.n} open={grid.open} items={items} decorating={decorating} sel={decorating ? sel : null} moving={moving} newCells={newCells} onTile={onTile} />
         {pets.map((p, i) => (
           <GardenPet
@@ -473,6 +483,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             partner={p.id === partner?.id}
             home={homes[i] ?? { x: (area.x0 + area.x1) / 2, y: area.y1 }}
             area={area}
+            unit={petUnit(L.t)}
             frozen={decorating}
             blocked={blocked}
             onTap={() => { buzz('light', 'pop'); openCard(p); }}
@@ -484,7 +495,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
       </ScrollView>
 
       {/* Top bar: garden level, coins, account */}
-      <View style={styles.hud} pointerEvents="box-none">
+      <View style={[styles.hud, { top: hudTop }]} pointerEvents="box-none">
         <View style={styles.levelCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={styles.lv}><Text style={styles.lvText}>Lv {ap.level}</Text></View>
@@ -507,7 +518,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
       {trip && tripPet ? (
         <Pressable
           onPress={() => { buzz('light'); if (trip.done) advTag.collect(); else advTag.details(); }}
-          style={[styles.walkChip, trip.done && styles.walkChipDone]}
+          style={[styles.walkChip, { top: hudTop + 70 }, trip.done && styles.walkChipDone]}
           accessibilityRole="button"
           accessibilityLabel={trip.done ? `${tripPet.nickname} is home. See the loot` : `${tripPet.nickname} is on an adventure at ${trip.place.name}, home in ${Ex.formatLeft(trip.msLeft)}`}
         >
@@ -518,7 +529,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           </View>
         </Pressable>
       ) : (
-        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={styles.walkChip} accessibilityRole="button" accessibilityLabel="Send a sprite on an adventure">
+        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={[styles.walkChip, { top: hudTop + 70 }]} accessibilityRole="button" accessibilityLabel="Send a sprite on an adventure">
           <View style={styles.walkDot} />
           <Text style={styles.walkText}>Send a sprite on an adventure</Text>
         </Pressable>
@@ -658,7 +669,11 @@ function PlotView({ L, n, open, items, decorating = false, sel = null, moving = 
     const [w, h] = Y.sizeOf(it.id, it.turn);
     const b = tileBox(L, it.at, w, h);
     const ground = Y.isGround(it.id);
-    const dw = ground ? b.w * 0.92 : Math.min(b.w * 0.92, (b.h * 1.2 + L.t * 0.4) / d.aspect);
+    // Everything is drawn to one shared scale (a tile is about 100 drawing units), so a gnome stays
+    // smaller than a torii gate and both sit right next to the sprites.
+    const k = L.t / 100;
+    const want = d.vb[2] * k * (DECOR_SCALE[it.id] ?? 1);
+    const dw = ground ? Math.min(b.w * 0.95, want * 1.1) : Math.min(b.w * 0.98, want, (b.h + L.t * 0.9) / d.aspect);
     const dh = dw * d.aspect;
     const left = b.x + (b.w - dw) / 2;
     // Tall pieces stand at the back of their tiles; low, wide ones (a pond) sit in the middle of them.
@@ -705,7 +720,7 @@ export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?:
         <Floor w={gardenW} h={H} scene={scene} />
         <PlotView L={L} n={n} open={open} items={items} />
         {pets.map((p, i) => (
-          <GardenPet key={p.id} pet={p} partner={p.id === g?.partner} home={homes[i]} area={area} blocked={blocked} onTap={() => buzz('light', 'pop')} onCarry={() => {}} onDrop={() => {}} />
+          <GardenPet key={p.id} pet={p} partner={p.id === g?.partner} home={homes[i]} area={area} unit={petUnit(L.t)} blocked={blocked} onTap={() => buzz('light', 'pop')} onCarry={() => {}} onDrop={() => {}} />
         ))}
       </View>
     </View>

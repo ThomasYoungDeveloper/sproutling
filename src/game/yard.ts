@@ -101,9 +101,18 @@ export function itemsOf(s: GameState): YardItem[] {
   const { n, cells, open } = gridOf(s);
   if (!s.yardItems) return fromLots(s, n, cells);
   const out: YardItem[] = [];
+  const homeless: string[] = [];
   for (const it of s.yardItems) {
     if (!valid(s, it.id) || out.some((o) => o.id === it.id)) continue;
     if (fitsAmong(out, it, n, open)) out.push(it);
+    else homeless.push(it.id);
+  }
+  // Pieces that no longer fit where they were (the garden layout changed) move to the first open spot.
+  for (const id of homeless) {
+    for (const at of cells) {
+      const it = [{ id, at }, { id, at, turn: true }].find((x) => fitsAmong(out, x, n, open));
+      if (it) { out.push(it); break; }
+    }
   }
   return out;
 }
