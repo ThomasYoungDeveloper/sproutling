@@ -108,6 +108,11 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     scene: pick(base.scene, mine.scene, theirs.scene),
     yardLots: pick(base.yardLots, mine.yardLots, theirs.yardLots),
     yardItems: pick(base.yardItems, mine.yardItems, theirs.yardItems),
+    spriteFriends: (() => {
+      const out: Record<string, number> = { ...(theirs.spriteFriends ?? {}) };
+      for (const [k, v] of Object.entries(mine.spriteFriends ?? {})) out[k] = Math.max(out[k] ?? 0, v);
+      return Object.keys(out).length ? out : undefined;
+    })(),
     decorV2: !!(mine.decorV2 || theirs.decorV2) || undefined,
     careV2: !!(mine.careV2 || theirs.careV2) || undefined,
     partnerId: pick(base.partnerId, mine.partnerId, theirs.partnerId),

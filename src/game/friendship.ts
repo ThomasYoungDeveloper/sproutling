@@ -25,7 +25,7 @@ export const FRIEND_UNLOCKS: Record<number, string> = Object.fromEntries(Object.
 export const hasPerk = (p: Pick<OwnedPet, 'friendship'> | undefined, level: number) => !!p && friendLevel(p.friendship ?? 0) >= level;
 
 /** Hearts from carrying or petting in the garden: 1 a day per sprite. Treats, feeding and play were retired. */
-export const CARE_POINTS = { fed: { pts: 0, max: 0 }, played: { pts: 0, max: 0 }, treat: { pts: 0, max: 0 }, petted: { pts: 1, max: 1 } } as const;
+export const CARE_POINTS = { fed: { pts: 0, max: 0 }, played: { pts: 0, max: 0 }, treat: { pts: 0, max: 0 }, petted: { pts: 1, max: 1 }, garden: { pts: 1, max: 5 } } as const;
 export type CareKind = keyof typeof CARE_POINTS;
 export const WISH_FRIEND = 0;
 export const WALK_FRIEND = 1; // per 2,000 steps, for your Partner

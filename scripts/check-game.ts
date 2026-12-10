@@ -1432,6 +1432,21 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(YARD.itemsOf(shrunk).length === 2 && YARD.itemsOf(shrunk).every((o: any) => YARD.gridOf(shrunk).open.has(o.at)), 'a piece left outside a smaller garden moves to an open spot');
   ok(KOS.shopToday(s).some((c) => c.slot === 'decor'), 'the shop always has a garden decoration');
 }
+// --- sprites at play ---
+{
+  const PL: any = require('../src/game/play');
+  let s: any = newGame();
+  s = { ...s, pets: [{ id: 'a', speciesId: 'p01', xp: 0, shiny: false }, { id: 'b', speciesId: 'p02', xp: 0, shiny: false }], activePetId: 'a' };
+  ok(PL.activityFor('bench') === 'sit' && PL.activityFor('koi') === 'splash' && PL.activityFor('rug') === 'nap' && PL.activityFor('sakura_tree') === 'petals' && PL.activityFor('gnome') === undefined, 'decorations know what sprites do with them');
+  const f0 = (id: string, st: any) => st.pets.find((p: any) => p.id === id).friendship ?? 0;
+  let r = PL.playTogether(s, 'a', 'b');
+  ok(f0('a', r.state) === f0('a', s) + 1 && f0('b', r.state) === f0('b', s) + 1 && !r.newFriends, 'playing together gives both sprites a friendship point');
+  r = PL.playTogether(PL.playTogether(r.state, 'b', 'a').state, 'a', 'b');
+  ok(r.newFriends && PL.areFriends(r.state, 'b', 'a'), 'after 3 play moments two sprites become friends');
+  let t = r.state;
+  for (let i = 0; i < 6; i++) t = PL.playTogether(t, 'a', 'b').state;
+  ok(f0('a', t) - f0('a', s) === 5, 'play gives at most 5 friendship a day per sprite');
+}
 // --- decorations + decor stall ---
 {
   const decor = KOS.COSMETICS.filter((c) => c.slot === 'decor');

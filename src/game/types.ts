@@ -224,7 +224,9 @@ export interface GameState {
   /** The one-time "No more chores" note: what the trade-in gave (cleared once seen). */
   careNote?: import('./careRetire').TradeIn;
   /** Friendship from care, counted per day so it can't be farmed. */
-  friendDay?: { day: string; pets: Record<string, { fed?: number; played?: number; treat?: number; petted?: number }> };
+  friendDay?: { day: string; pets: Record<string, { fed?: number; played?: number; treat?: number; petted?: number; garden?: number }> };
+  /** How often each pair of sprites has played together in the garden (3+ makes them friends). See game/play.ts. */
+  spriteFriends?: Record<string, number>;
   /** Friendship level-ups waiting to be celebrated. */
   friendUps?: { petId: string; level: number }[];
   /** One page per past walking day, newest first (see journal.ts). */

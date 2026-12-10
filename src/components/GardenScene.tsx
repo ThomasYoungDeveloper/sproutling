@@ -27,6 +27,7 @@ import { sizeOf, SIZE_INFO } from '../game/size';
 import * as Fr from '../game/friendship';
 import * as G from '../game/garden';
 import * as Y from '../game/yard';
+import * as PL from '../game/play';
 import * as H from '../game/hp';
 import * as Ex from '../game/expedition';
 import { accountProgress } from '../game/account';
@@ -117,7 +118,7 @@ function freeSpot(b: Box[], area: Area, near?: { x: number; y: number }) {
   return near ?? { x: (area.x0 + area.x1) / 2, y: area.y1 };
 }
 
-function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; unit?: number; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
+function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd, onPos, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; unit?: number; cmd?: PetCmd; onPos?: (x: number, y: number) => void; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
   const sp = SPECIES_BY_ID[pet.speciesId];
   const scale = Math.min(1.45, SIZE_INFO[sizeOf(pet)].scale);
   const size = unit * scale;
@@ -146,17 +147,48 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTa
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = useRef({ x: 0, y: 0 });
 
+  // Play moments: walk somewhere (a decoration, a friend), then do something there for a while.
+  const busy = useRef(false);
+  const [act, setAct] = useState<PL.Activity | null>(null);
+  const [actv] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!act) { actv.setValue(0); return; }
+    const l = Animated.loop(Animated.timing(actv, { toValue: 1, duration: act === 'nap' ? 2400 : act === 'petals' ? 2000 : 900, easing: Easing.linear, useNativeDriver: true }));
+    l.start();
+    return () => l.stop();
+  }, [act, actv]);
+  useEffect(() => {
+    if (!cmd || held.current) return;
+    busy.current = true;
+    setAct(null);
+    const from = at.current;
+    const dist = Math.hypot(cmd.x - from.x, cmd.y - from.y);
+    const dur = Math.max(260, dist / (cmd.fast ? 0.32 : 0.12));
+    setFlip(cmd.x < from.x);
+    at.current = { x: cmd.x, y: cmd.y };
+    setZ(Math.round(cmd.z ?? cmd.y));
+    Animated.timing(pos, { toValue: at.current, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(({ finished }) => {
+      if (!finished || held.current) return;
+      if (cmd.face) setFlip(cmd.face === 'left');
+      if (cmd.kind !== 'run') setAct(cmd.kind);
+      onPos?.(cmd.x, cmd.y);
+    });
+    const t = setTimeout(() => { setAct(null); busy.current = false; }, dur + cmd.ms);
+    return () => clearTimeout(t);
+  }, [cmd?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Wander a little every few seconds.
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
     const step = () => {
       t = setTimeout(() => {
-        if (!held.current) {
+        if (!held.current && !busy.current) {
           const { x: nx, y: ny } = freeSpot(blocked, area, at.current);
           setFlip(nx < at.current.x);
           at.current = { x: nx, y: ny };
           setZ(Math.round(ny));
           Animated.timing(pos, { toValue: at.current, duration: 1600 + Math.random() * 900, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
+          onPos?.(nx, ny);
         }
         step();
       }, 3500 + Math.random() * 5000);
@@ -183,6 +215,9 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTa
             if (held.current) return;
             if (timer.current) { clearTimeout(timer.current); timer.current = null; }
             held.current = true;
+            busy.current = false;
+            setAct(null);
+            pos.stopAnimation((v) => { at.current = { x: v.x, y: v.y }; });
             setMood(Math.random() < 0.5 ? 'dance' : 'sweat');
             setCarrying(true);
             buzz('medium', 'whoosh');
@@ -310,12 +345,16 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTa
             { rotate: carrying ? wig.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: mood === 'dance' ? ['0deg', '-14deg', '0deg', '14deg', '0deg'] : ['0deg', '-5deg', '0deg', '5deg', '0deg'] }) : '0deg' },
             { translateY: carrying && mood === 'dance' ? wig.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 0, -6, 0] }) : 0 },
             { scaleY: carrying && mood === 'dance' ? wig.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.94, 1] }) : 1 },
+            // Play poses: lying down for a nap, perched on a seat, a happy bob while splashing or waving.
+            { translateY: act === 'sit' ? -size * 0.16 : act === 'nap' ? size * 0.22 : act === 'splash' || act === 'wave' || act === 'snack' ? actv.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -size * 0.07, 0] }) : 0 },
+            { rotate: act === 'nap' ? '-78deg' : act === 'sit' ? actv.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-3deg', '3deg', '-3deg'] }) : '0deg' },
           ],
         }}
       >
         <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? (mood === 'dance' ? 'joy' : 'sleepy') : 'happy'} rays={false} noShadow={carrying} />
       </Animated.View>
       </Animated.View>
+      {act ? <PlayFx act={act} size={size} v={actv} /> : null}
       {carrying && mood === 'sweat' ? <Sweat size={size} /> : null}
       {carrying && mood === 'dance' ? <Notes size={size} /> : null}
       {H.hpPct(pet) < 100 ? (
@@ -325,6 +364,49 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, onTa
       ) : null}
     </Animated.View>
   );
+}
+
+export type PetCmd = { id: number; kind: PL.Activity; x: number; y: number; ms: number; fast?: boolean; face?: 'left' | 'right'; /** Draw order while there (in front of the bench it sits on). */ z?: number };
+
+/** The little effects around a sprite at play: zzz, a splash, falling petals, a warm glow, a heart. */
+function PlayFx({ act, size, v }: { act: PL.Activity; size: number; v: Animated.Value }) {
+  if (act === 'nap') {
+    return (
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: size * 0.05, right: -size * 0.1, opacity: v.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, -16] }) }] }}>
+        <Text style={{ fontSize: 13, fontWeight: '900', color: '#5B6BA8' }}>z<Text style={{ fontSize: 17 }}>z</Text><Text style={{ fontSize: 22 }}>Z</Text></Text>
+      </Animated.View>
+    );
+  }
+  if (act === 'splash') {
+    return (
+      <>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: size * 0.82, width: size * 1.1, height: size * 0.36, borderRadius: size, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.25] }) }] }} />
+        {[-0.34, 0.3, -0.06].map((dx, i) => (
+          <Animated.View key={i} pointerEvents="none" style={[styles.drop, { top: size * 0.3, left: size / 2 + dx * size, opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -size * (0.25 + i * 0.06), size * 0.1] }) }] }]} />
+        ))}
+      </>
+    );
+  }
+  if (act === 'petals') {
+    return (
+      <>
+        {[-0.35, 0.05, 0.38].map((dx, i) => (
+          <Animated.View key={i} pointerEvents="none" style={{ position: 'absolute', top: -size * 0.1, left: size / 2 + dx * size, width: 9, height: 6, borderRadius: 5, backgroundColor: '#F9B8CB', opacity: v.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [i * 6, size * 0.9] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${180 + i * 60}deg`] }) }] }} />
+        ))}
+      </>
+    );
+  }
+  if (act === 'warm') {
+    return <Animated.View pointerEvents="none" style={{ position: 'absolute', top: size * 0.05, width: size * 1.2, height: size * 1.2, borderRadius: size, backgroundColor: 'rgba(255,214,120,0.32)', zIndex: -1, transform: [{ scale: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.92, 1.05, 0.92] }) }] }} />;
+  }
+  if (act === 'wave' || act === 'snack') {
+    return (
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -size * 0.18, opacity: v.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [6, -10] }) }] }}>
+        <PixelHeart size={18} />
+      </Animated.View>
+    );
+  }
+  return null;
 }
 
 /** Sweat drops flying off a nervous sprite. */
@@ -434,6 +516,107 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   // Tiles that just opened with a level-up glow until you look.
   const newCells = new Set(growth?.lots ? grid.cells.slice(-growth.lots) : []);
 
+  /* ---------- Sprites at play ---------- */
+  // Where each decoration can be used, and where each sprite is now.
+  const spots = items
+    .map((it) => {
+      const kind = PL.activityFor(it.id);
+      if (!kind) return null;
+      const [w, h] = Y.sizeOf(it.id, it.turn);
+      const b = tileBox(L, it.at, w, h);
+      const cx = b.x + b.w / 2;
+      const y = kind === 'sit' ? b.y + b.h - L.t * 0.22 : kind === 'petals' ? b.y + b.h + L.t * 0.12 : kind === 'warm' ? b.y + b.h - L.t * 0.05 : b.y + b.h / 2 + L.t * 0.18;
+      const x = kind === 'warm' ? cx + L.t * 0.42 : cx;
+      return { id: it.id, kind, x, y, box: b, wide: w > 1 || h > 1, z: Math.round(b.y + b.h + 2) };
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const spotsRef = useRef(spots);
+  spotsRef.current = spots;
+  const petPos = useRef<Record<string, { x: number; y: number }>>({});
+  const [cmds, setCmds] = useState<Record<string, PetCmd>>({});
+  const cmdN = useRef(1);
+  const send = (id: string, c: Omit<PetCmd, 'id'>) => setCmds((m) => ({ ...m, [id]: { ...c, id: cmdN.current++ } }));
+  const [friendNote, setFriendNote] = useState<string | null>(null);
+  const clampX = (x: number) => Math.max(area.x0, Math.min(area.x1, x));
+  const clampY = (y: number) => Math.max(area.y0, Math.min(area.y1, y));
+
+  // Dropped on a decoration: it uses it right away.
+  const onDropPet = (p: OwnedPet, x: number, y: number) => {
+    petPos.current[p.id] = { x, y };
+    const hit = spotsRef.current.find((sp) => x > sp.box.x && x < sp.box.x + sp.box.w && y > sp.box.y - L.t * 0.3 && y < sp.box.y + sp.box.h + L.t * 0.3);
+    if (!hit) return;
+    send(p.id, { kind: hit.kind, x: hit.x, y: hit.y, ms: 6000, z: hit.z });
+    apply((s) => PL.enjoyDecor(s, p.id));
+    buzz('light', hit.kind === 'splash' ? 'bubbles' : 'pop');
+  };
+
+  // Every 20 to 40 seconds, one little moment: a sprite uses a decoration, or two sprites play.
+  const playRef = useRef<() => void>(() => {});
+  playRef.current = () => {
+    if (decorating || !pets.length) return;
+    const ps = pets.filter((p) => petPos.current[p.id]);
+    if (!ps.length) return;
+    const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+    const together = (a: OwnedPet, b: OwnedPet) => {
+      const r = PL.playTogether(stateRef.current, a.id, b.id);
+      apply((s) => PL.playTogether(s, a.id, b.id).state);
+      if (r.newFriends) { setFriendNote(`${a.nickname} and ${b.nickname} are friends!`); setTimeout(() => setFriendNote(null), 4200); buzz('success', 'chime'); }
+    };
+    if (ps.length >= 2 && (Math.random() < 0.55 || !spotsRef.current.length)) {
+      // Friends find each other more often.
+      const pairs: [OwnedPet, OwnedPet][] = [];
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) pairs.push([ps[i], ps[j]]);
+      const friendly = pairs.filter(([a, b]) => PL.areFriends(stateRef.current, a.id, b.id));
+      const [a, b] = friendly.length && Math.random() < 0.6 ? pick(friendly) : pick(pairs);
+      const naps = spotsRef.current.filter((sp) => sp.kind === 'nap' && sp.wide);
+      const picnic = spotsRef.current.find((sp) => sp.id === 'picnic');
+      const kinds = ['wave', 'tag', ...(picnic ? ['snack'] : []), ...(naps.length ? ['nap'] : [])];
+      const kind = pick(kinds);
+      const pa = petPos.current[a.id];
+      const off = L.t * 0.28;
+      if (kind === 'wave') {
+        const side = pa.x > (area.x0 + area.x1) / 2 ? -1 : 1;
+        send(b.id, { kind: 'wave', x: clampX(pa.x + side * L.t * 0.7), y: clampY(pa.y), ms: 2600, face: side > 0 ? 'left' : 'right' });
+        send(a.id, { kind: 'wave', x: pa.x, y: pa.y, ms: 3200, face: side > 0 ? 'right' : 'left' });
+      } else if (kind === 'tag') {
+        // A few quick laps: one runs, the other chases, then they wave.
+        let k = 0;
+        const lap = () => {
+          const to = { x: area.x0 + Math.random() * (area.x1 - area.x0), y: area.y0 + Math.random() * (area.y1 - area.y0) };
+          const run = k % 2 === 0 ? a : b;
+          const chase = k % 2 === 0 ? b : a;
+          send(run.id, { kind: 'run', x: to.x, y: to.y, ms: 150, fast: true });
+          setTimeout(() => send(chase.id, { kind: k < 3 ? 'run' : 'wave', x: clampX(to.x + L.t * 0.55 * (Math.random() < 0.5 ? -1 : 1)), y: clampY(to.y), ms: k < 3 ? 150 : 2400, fast: true }), 350);
+          k++;
+          if (k < 4) setTimeout(lap, 1500);
+        };
+        lap();
+      } else if (kind === 'snack' && picnic) {
+        send(a.id, { kind: 'snack', x: picnic.x - off, y: picnic.y, ms: 5500, face: 'right' });
+        send(b.id, { kind: 'snack', x: picnic.x + off, y: picnic.y, ms: 5500, face: 'left' });
+      } else {
+        const sp = pick(naps);
+        send(a.id, { kind: 'nap', x: sp.x - off, y: sp.y, ms: 7500 });
+        send(b.id, { kind: 'nap', x: sp.x + off, y: sp.y, ms: 7500 });
+      }
+      together(a, b);
+      return;
+    }
+    if (!spotsRef.current.length) return;
+    const p = pick(ps);
+    const sp = pick(spotsRef.current);
+    send(p.id, { kind: sp.kind, x: sp.x, y: sp.y, ms: 6500, z: sp.z });
+    apply((s) => PL.enjoyDecor(s, p.id));
+  };
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const next = (first = false) => { t = setTimeout(() => { playRef.current(); next(); }, first ? 7000 : 20000 + Math.random() * 20000); };
+    next(true);
+    return () => clearTimeout(t);
+  }, []);
+
   /** Decorate mode taps: move the picked item here, pick what's here, or add something to an empty tile. */
   const onTile = (cell: number) => {
     buzz('light');
@@ -484,11 +667,13 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             home={homes[i] ?? { x: (area.x0 + area.x1) / 2, y: area.y1 }}
             area={area}
             unit={petUnit(L.t)}
+            cmd={cmds[p.id]}
+            onPos={(x, y) => { petPos.current[p.id] = { x, y }; }}
             frozen={decorating}
             blocked={blocked}
             onTap={() => { buzz('light', 'pop'); openCard(p); }}
             onCarry={(on) => { setScrollOn(!on); if (on) petOnce(p); }}
-            onDrop={() => {}}
+            onDrop={(x, y) => onDropPet(p, x, y)}
           />
         ))}
         </Animated.View>
@@ -534,6 +719,15 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           <Text style={styles.walkText}>Send a sprite on an adventure</Text>
         </Pressable>
       )}
+
+      {friendNote ? (
+        <PopIn>
+          <View style={[styles.grew, { top: L.y0 + 12, flexDirection: 'row', gap: 8 }]} pointerEvents="none">
+            <PixelHeart size={18} />
+            <Text style={styles.grewTitle}>{friendNote}</Text>
+          </View>
+        </PopIn>
+      ) : null}
 
       {growth ? (
         <PopIn>
