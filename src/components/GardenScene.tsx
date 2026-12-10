@@ -636,6 +636,8 @@ function PlotView({ L, n, open, items, decorating = false, sel = null, moving = 
       const isOpen = open.has(cell);
       const isNew = !!newCells?.has(cell);
       const tap = !!onTile && isOpen && (decorating || isNew);
+      // The grid only shows while decorating (and new tiles glow after a level-up); otherwise it's just floor.
+      if (!decorating && !isNew) continue;
       tiles.push(
         <Pressable
           key={cell}
