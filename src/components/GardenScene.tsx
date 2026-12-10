@@ -377,8 +377,10 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const lots = Y.lotsOf(state);
   const grid = Y.gridOf(state);
   const items = Y.itemsOf(state);
+  // The space we really get (foldables can report a wider window than the app is shown in), measured on layout.
+  const [boxW, setBoxW] = useState(0);
   // On wide screens (an unfolded phone, a tablet) the garden stays plot-sized and centered, like the cards under it.
-  const gardenW = Math.min(screenW, 520);
+  const gardenW = Math.min(boxW || screenW, 520);
   const L = plotLayout(gardenW, grid.n);
   const worldW = gardenW;
   const pets = G.gardenPets(state);
@@ -448,7 +450,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const petOnce = (p: OwnedPet) => apply((s) => Fr.careFriendship(s, 'petted', p.id));
 
   return (
-    <View style={{ alignItems: 'center' }}>
+    <View style={{ alignItems: 'center', width: '100%' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && Math.abs(w - boxW) > 1) setBoxW(w); }}>
     <View style={{ width: worldW, height: L.H, backgroundColor: sceneGround(state.scene), overflow: 'hidden' }}>
       <ScrollView
         horizontal
@@ -685,7 +687,8 @@ export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?:
   const items = useMemo(() => g?.grid?.items ?? Y.autoPlace((g?.lots ?? []).filter((x): x is string => !!x), n), [g, n]);
   const openN = g?.grid?.open ?? n * n;
   const open = useMemo(() => new Set(Y.openCells(n, openN)), [n, openN]);
-  const gardenW = Math.min(screenW, 520);
+  const [boxW, setBoxW] = useState(0);
+  const gardenW = Math.min(boxW || screenW, 520);
   const L = plotLayout(gardenW, n, 60);
   const blocked = useMemo(() => blockedOf(L, items), [items, screenW, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const area = useMemo(() => L.area, [screenW, n]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -694,7 +697,7 @@ export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?:
   const scene = card.scene ?? 'meadow';
   const H = L.H;
   return (
-    <View style={{ height: Math.max(height, H), overflow: 'hidden', alignItems: 'center' }}>
+    <View style={{ height: Math.max(height, H), overflow: 'hidden', alignItems: 'center', width: '100%' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && Math.abs(w - boxW) > 1) setBoxW(w); }}>
       <View style={{ width: gardenW, height: H, backgroundColor: sceneGround(scene) }}>
         <Floor w={gardenW} h={H} scene={scene} />
         <PlotView L={L} n={n} open={open} items={items} />
