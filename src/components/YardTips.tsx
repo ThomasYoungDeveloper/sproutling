@@ -71,7 +71,7 @@ export default function YardTips() {
           {last ? (
             <>
               <Text style={styles.title}>You’re all set!</Text>
-              <Text style={styles.text}>{remindersSupported ? `Want a nudge? We’ll remind you about your streak, ready eggs and when ${name} is home from a trip. Never more than one habit reminder a day.` : `Walk and care for ${name} and it grows. Your steps hatch eggs and find chests.`}</Text>
+              <Text style={styles.text}>{remindersSupported ? `Want a nudge? We’ll remind you about your streak, ready eggs and when ${name} is home from an adventure. Never more than one habit reminder a day.` : `Walk and care for ${name} and it grows. Your steps hatch eggs and find chests.`}</Text>
               {remindersSupported ? (
                 <View style={{ gap: 8 }}>
                   <Button primary label="Turn on reminders" onPress={async () => { await setRemindersOn(true); finish(); }} />

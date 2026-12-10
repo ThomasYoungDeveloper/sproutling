@@ -1,5 +1,5 @@
 import { addCharm, rollCharm } from './charms';
-import type { GameState, Rarity } from './types';
+import type { ChestKind, GameState, Rarity } from './types';
 import * as A from './actions';
 import * as B from './battle';
 import * as H from './hp';
@@ -30,7 +30,15 @@ export const GUARDIAN_AT = 10_000;
 
 export type ForkChoice = 'safe' | 'risky';
 export interface Fork { n: number; openedAt: number; choice?: ForkChoice; auto?: boolean }
-export interface Guardian { trail: TrailId; speciesId: string; level: number; won?: boolean }
+export interface Guardian { trail: TrailId; speciesId: string; level: number; won?: boolean; chest?: ChestKind }
+/** Some days a chest waits on the far side of the Guardian. */
+export const GUARDIAN_CHEST_CHANCE = 35;
+/** Which chest it is, when there is one (rolls out of 100). */
+export function guardianChest(rng: Rng): ChestKind | undefined {
+  if (rng() * 100 >= GUARDIAN_CHEST_CHANCE) return undefined;
+  const r = rng() * 100;
+  return r < 55 ? 'silver' : r < 88 ? 'gold' : 'rainbow';
+}
 
 export interface PlannedFight { id: string; at: number; fork?: number }
 
@@ -114,7 +122,9 @@ export function openMilestones(s: GameState, stops: number, now: number): GameSt
     const pool = SPECIES.filter((x) => cfg.elements.includes(x.element) && (x.rarity === 'rare' || x.rarity === 'epic'));
     const buddy = buddyOf(s);
     const lv = levelFor(buddy?.xp ?? 0);
-    guardian = { trail, speciesId: pickOne(pool.length ? pool : SPECIES, rng).id, level: Math.max(cfg.level + 1, lv + 1) };
+    const speciesId = pickOne(pool.length ? pool : SPECIES, rng).id;
+    const chest = guardianChest(seededRng(`gchest:${w.day}:${trail}`));
+    guardian = { trail, speciesId, level: Math.max(cfg.level + 1, lv + 1), ...(chest ? { chest } : {}) };
   }
   return { ...s, walkFinds: { ...w, forks, ...(guardian ? { guardian } : {}) } };
 }
@@ -190,15 +200,22 @@ export function guardianOpponent(g: Guardian): B.PetLike {
   return { ...B.wildTeam([g.level], rng)[0], id: `guardian${sp.id}`, speciesId: sp.id, nickname: `${sp.name} the Guardian`, train: t } as B.PetLike;
 }
 
+/** The chest behind today's Guardian, known from the start of the day (it only depends on the day and trail). */
+export function guardianChestToday(s: GameState): ChestKind | undefined {
+  const g = guardianToday(s);
+  if (g) return g.chest;
+  return guardianChest(seededRng(`gchest:${A.todayKey(s)}:${trailToday(s)}`));
+}
+
 export const guardianToday = (s: GameState): Guardian | undefined => (s.walkFinds?.day === A.todayKey(s) ? s.walkFinds.guardian : undefined);
 
-/** Beat the Guardian: a Gold chest and a Move Charm, once a day. */
+/** Beat the Guardian: a Gold chest and a Move Charm, once a day, plus the chest behind it on some days. */
 export function winGuardian(s: GameState, rng?: Rng): GameState {
   const w = s.walkFinds;
   if (!w?.guardian || w.guardian.won || w.day !== A.todayKey(s)) return s;
-  // A Gold chest and a Move Charm.
-  const next = addCharm(A.grantChest(s, 'gold', 'Beat the Trail Guardian', rng), rollCharm(rng ?? Math.random));
-  return { ...next, walkFinds: { ...w, guardian: { ...w.guardian, won: true }, log: [...(w.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId } as Moment] } };
+  let next = addCharm(A.grantChest(s, 'gold', 'Beat the Trail Guardian', rng), rollCharm(rng ?? Math.random));
+  if (w.guardian.chest) next = A.grantChest(next, w.guardian.chest, 'Behind the Trail Guardian', rng);
+  return { ...next, walkFinds: { ...w, guardian: { ...w.guardian, won: true }, log: [...(w.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId, ...(w.guardian.chest ? { chest: w.guardian.chest } : {}) } as Moment] } };
 }
 
 export type { WF };

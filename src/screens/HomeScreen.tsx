@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/ScaledText';
 import { useGame } from '../state/GameContext';
 import GardenScene from '../components/GardenScene';
-import { AdventureCard, StepsCard } from '../components/Adventure';
+import { StepsCard } from '../components/Adventure';
 import { HealthNudge } from '../components/HealthNudge';
 import { useOverlay } from '../components/Overlay';
 import { ShopSheet, WardrobeSheet } from '../components/ShopSheets';
@@ -66,7 +66,7 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
       <UnlockCard onGo={(g) => (g === 'shop' ? openShop() : g === 'home' ? undefined : onNavigate?.(g))} />
       <HealthNudge />
       <StepsCard onEggs={() => onNavigate?.('eggs')} />
-      <AdventureCard />
+      <ExpeditionCard />
 
       {chips.length ? (
         <View style={styles.chips}>
@@ -93,7 +93,6 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
       ) : null}
 
       <EventCard />
-      <ExpeditionCard />
       </View>
     </View>
   );

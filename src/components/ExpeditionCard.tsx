@@ -4,7 +4,6 @@ import { AdBonusButton } from './Ads';
 import type { Skin } from '../game/types';
 import { speedUpTrip } from '../game/adBonus';
 import { CoinText } from './Coin';
-import { Glow } from './Spotlight';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
 import { PixelHeart } from './PixelHeart';
@@ -246,8 +245,8 @@ function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; on
       <FitSheet onClose={onClose}>
       <View style={styles.bottomSheet}>
         <View style={styles.grab} />
-        <Text style={font.title}>Expeditions</Text>
-        <Text style={font.small}>Send a pet on an adventure. They come back with coins, snacks and a story. Walking brings them home sooner.</Text>
+        <Text style={font.title}>Choose an adventure</Text>
+        <Text style={font.small}>Send a sprite off on its own. It fights wild sprites, finds loot and comes home with a story. Your steps bring it home sooner.</Text>
         <View style={styles.places}>
           {Ex.PLACES.map((pl) => {
             const locked = best < pl.minLevel;
@@ -256,7 +255,7 @@ function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; on
             const sub = locked
               ? `Level ${pl.minLevel}+`
               : `${pl.hours}h · faster with steps`;
-            const who = locked ? null : canGo === 0 ? `Lv ${pl.minLevel}+ · pets resting` : `Lv ${pl.minLevel}+ · ${canGo} ${canGo === 1 ? 'pet' : 'pets'} can go`;
+            const who = locked ? null : canGo === 0 ? `Lv ${pl.minLevel}+ · sprites resting` : `Lv ${pl.minLevel}+ · ${canGo} ${canGo === 1 ? 'sprite' : 'sprites'} can go`;
             return (
               <Pressable
                 key={pl.id}
@@ -277,7 +276,7 @@ function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; on
         <Pressable onPress={() => { buzz('light'); apply((st) => ({ ...st, autoPotion: !st.autoPotion })); }} style={styles.autoRow} accessibilityRole="switch" accessibilityState={{ checked: !!state.autoPotion }} accessibilityLabel="Auto-potion when HP is under 25%">
           <View style={{ flex: 1 }}>
             <Text style={styles.autoTitle}>Auto-potion when HP is under 25%</Text>
-            <Text style={styles.autoSub}>Calm walks have a few easy battles. Wild ones have more, tougher battles and better finds. You have {H.potionsOf(state, 'small')} Small, {H.potionsOf(state, 'full')} Full.</Text>
+            <Text style={styles.autoSub}>Calm adventures have a few easy battles. Wild ones have more, tougher battles and better finds. You have {H.potionsOf(state, 'small')} Small, {H.potionsOf(state, 'full')} Full.</Text>
           </View>
           <View style={[styles.switch, state.autoPotion && styles.switchOn]}><View style={[styles.knob, state.autoPotion && { alignSelf: 'flex-end' }]} /></View>
         </Pressable>
@@ -392,8 +391,8 @@ export function usePickWalker() {
   const pickPet = (place: Ex.Place) =>
     open(
       <PetPicker
-        title={`Explore ${place.name}`}
-        subtitle={`${Ex.RISK_INFO[place.risk].label} walk, ${place.hours} hours. Every 1,000 steps you walk brings them home 20 minutes sooner. ${place.fights[0] === 0 ? 'Up to' : `${place.fights[0]} to`} ${place.fights[1]} wild fights on the way. If your pet is knocked out, it comes home early. Pets need level ${place.minLevel}+.`}
+        title={`Adventure to ${place.name}`}
+        subtitle={`${Ex.RISK_INFO[place.risk].label} adventure, ${place.hours} hours. Every 1,000 steps you walk brings them home 20 minutes sooner. ${place.fights[0] === 0 ? 'Up to' : `${place.fights[0]} to`} ${place.fights[1]} wild fights on the way. If your pet is knocked out, it comes home early. Pets need level ${place.minLevel}+.`}
         pets={[...state.pets]
           .sort((a, b) => b.xp - a.xp)
           .map((p) => ({
@@ -417,6 +416,22 @@ export function usePickWalker() {
     );
 
   return pickPet;
+}
+
+/** The garden tag's taps: open the adventure's details, or collect the loot once it's home. */
+export function useAdventureTag() {
+  const { state, apply } = useGame();
+  const { open, close } = useOverlay();
+  return {
+    details: () => open(<TripSheet onClose={close} />),
+    collect: () => {
+      const r = Ex.finish(state);
+      if (!r) return;
+      buzz('success');
+      apply(() => r.state);
+      open(<ReturnSheet loot={r.loot} onClose={close} />);
+    },
+  };
 }
 
 /** Start a walk: pick a place, then a sprite. */
@@ -489,8 +504,11 @@ export default function ExpeditionCard() {
     }
     return (
       <View style={styles.tripCard}>
-        <Pressable onPress={() => open(<TripSheet onClose={close} />)} style={styles.tripHead} accessibilityRole="button" accessibilityLabel="Trip details">
-          <Text style={styles.tripTitle} numberOfLines={1}>{pet.nickname} is exploring</Text>
+        <Pressable onPress={() => open(<TripSheet onClose={close} />)} style={styles.tripHead} accessibilityRole="button" accessibilityLabel="Adventure details">
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.advKicker}>ADVENTURE</Text>
+            <Text style={styles.tripTitle} numberOfLines={1}>{pet.nickname} is on an adventure</Text>
+          </View>
           <Text style={styles.tripMore}>Details ›</Text>
         </Pressable>
         <TripScene
@@ -517,7 +535,7 @@ export default function ExpeditionCard() {
           <View style={styles.stopEnd}><Text style={styles.stopEndText}>?</Text></View>
         </View>
         <Text style={styles.tripNews}>
-          {last ? (last.won ? `Won a fight against ${last.name}.` : `Lost a fight to ${last.name}.`) : fights.length ? `${fights.length} wild fight${fights.length === 1 ? '' : 's'} ahead.` : 'A calm trip so far.'}{' '}
+          {last ? (last.won ? `Won a fight against ${last.name}.` : `Lost a fight to ${last.name}.`) : fights.length ? `${fights.length} wild fight${fights.length === 1 ? '' : 's'} ahead.` : 'A calm adventure so far.'}{' '}
           {passed.length < fights.length ? 'Next stop coming up.' : 'Almost home.'}
         </Text>
         <Text style={styles.tripSub}>Every 1,000 steps you walk brings it home 20 minutes sooner (up to 3x faster).</Text>
@@ -528,11 +546,12 @@ export default function ExpeditionCard() {
 
   const best = Math.max(1, ...state.pets.map((p) => levelFor(p.xp)));
   return (
-    <Glow id="trips">
-      <View style={styles.tripCard}>
-        <View style={styles.tripHead}>
-          <Text style={styles.tripTitle}>Trips</Text>
-          <Text style={styles.tripHint}>Your sprite explores while you're busy</Text>
+    <View>
+      <View style={[styles.tripCard, styles.advCard]}>
+        <View style={{ gap: 2 }}>
+          <Text style={styles.advKicker}>ADVENTURE</Text>
+          <Text style={styles.tripTitle}>Send a sprite on an adventure</Text>
+          <Text style={[styles.tripHint, { textAlign: 'left' }]}>It goes off on its own while you&apos;re busy, fights, and brings back loot.</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 2 }}>
           {Ex.PLACES.map((pl) => {
@@ -563,9 +582,11 @@ export default function ExpeditionCard() {
             );
           })}
         </ScrollView>
-        <Button primary label="Pick a sprite to send" onPress={() => open(<PlaceSheet onPick={pickPet} onClose={close} />)} />
+        <Pressable onPress={() => { buzz('light'); open(<PlaceSheet onPick={pickPet} onClose={close} />); }} style={({ pressed }) => [styles.advBtn, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button">
+          <Text style={styles.advBtnText}>Choose an adventure</Text>
+        </Pressable>
       </View>
-    </Glow>
+    </View>
   );
 }
 
@@ -590,12 +611,16 @@ function GlowButton({ label, onPress }: { label: string; onPress: () => void }) 
 }
 
 const styles = StyleSheet.create({
-  tripCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14, gap: 10 },
+  tripCard: { backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#D9C9F5', borderRadius: 20, padding: 14, gap: 10 },
+  advCard: { backgroundColor: '#FBF8FF' },
+  advKicker: { fontSize: 11, fontWeight: '900', letterSpacing: 1, color: '#7B4FD0' },
+  advBtn: { backgroundColor: '#8A56D6', borderRadius: 16, paddingVertical: 14, alignItems: 'center', shadowColor: '#5E35A8', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 4 } },
+  advBtnText: { fontSize: 17, fontWeight: '900', color: '#FFFFFF' },
   tripCardDone: { borderWidth: 2, borderColor: '#F5C451' },
   tripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   tripTitle: { fontSize: 18, fontWeight: '900', color: colors.ink, flexShrink: 1 },
   tripHint: { fontSize: 12, fontWeight: '700', color: colors.muted, flexShrink: 1, textAlign: 'right' },
-  tripMore: { fontSize: 13, fontWeight: '900', color: colors.mintDark },
+  tripMore: { fontSize: 13, fontWeight: '900', color: '#7B4FD0' },
   doneKicker: { fontSize: 12, fontWeight: '900', letterSpacing: 0.8, color: '#B9770E', marginBottom: -8 },
   tripChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tripChip: { backgroundColor: '#F6F9F8', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, fontWeight: '800', color: colors.ink, overflow: 'hidden' },
@@ -603,7 +628,7 @@ const styles = StyleSheet.create({
   glowBtnText: { fontSize: 17, fontWeight: '900', color: '#4A2F00' },
   stopsWrap: { height: 26, marginHorizontal: 8, marginRight: 22, justifyContent: 'center' },
   stopsTrack: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: '#E9F0ED' },
-  stopsFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: colors.mint },
+  stopsFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: '#A67EE8' },
   stop: { position: 'absolute', width: 18, height: 18, marginLeft: -9, borderRadius: 9, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#CFD8D4' },
   stopWon: { backgroundColor: colors.mint, borderColor: colors.mint },
   stopLost: { backgroundColor: '#E5484D', borderColor: '#E5484D' },

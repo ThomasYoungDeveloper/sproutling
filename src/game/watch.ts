@@ -73,7 +73,7 @@ export function watchSnapshot(s: GameState, team?: { total: number; goal: number
       species: tripPet.speciesId,
       place: prog.place.name,
       endAt: now + prog.msLeft,
-      note: fights.length ? `Won ${won} fight${won === 1 ? '' : 's'}${ahead ? ` · ${ahead} to go` : ''}` : 'Exploring',
+      note: fights.length ? `Won ${won} fight${won === 1 ? '' : 's'}${ahead ? ` · ${ahead} to go` : ''}` : 'On an adventure',
     };
   }
 

@@ -226,8 +226,8 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
                   const sp = SPECIES_BY_ID[p.speciesId];
                   if (!sp) return null;
                   return (
-                    <Pressable key={p.id ?? i} onPress={() => setAskPet(p)} style={({ pressed }) => [styles.tile, { backgroundColor: RARITY_TINT[sp.rarity] ?? '#F2F6F4' }, p.away && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button" accessibilityLabel={`${p.nickname}, level ${levelFor(p.xp)}${p.away ? ', on a trip' : ''}. See stats and make an offer`}>
-                      {p.away ? <View style={styles.away}><Text style={styles.awayText}>On a trip</Text></View> : null}
+                    <Pressable key={p.id ?? i} onPress={() => setAskPet(p)} style={({ pressed }) => [styles.tile, { backgroundColor: RARITY_TINT[sp.rarity] ?? '#F2F6F4' }, p.away && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button" accessibilityLabel={`${p.nickname}, level ${levelFor(p.xp)}${p.away ? ', on an adventure' : ''}. See stats and make an offer`}>
+                      {p.away ? <View style={styles.away}><Text style={styles.awayText}>On an adventure</Text></View> : null}
                       <View style={styles.lv}><Text style={styles.lvText}>Lv {levelFor(p.xp)} · {gradeOf(p)}%</Text></View>
                       <PetSprite species={sp} stage={stageFor(p.xp)} size={64} shiny={p.shiny} skin={p.skin} hat={p.hat} aura={p.aura} />
                       <Text style={styles.name} numberOfLines={1}>{p.nickname}</Text>

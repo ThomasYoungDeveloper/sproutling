@@ -276,7 +276,7 @@ export function AskForPet({ friend, pet, onClose }: { friend: Friend; pet: ViewP
   const disabled = !want
     ? `${friend.username} needs to update Sproutling before you can ask for this pet.`
     : pet.away
-      ? `${pet.nickname} is out on a trip. Try again when they’re back.`
+      ? `${pet.nickname} is out on an adventure. Try again when they’re back.`
       : asked
         ? 'You already have an offer waiting for this pet.'
         : undefined;

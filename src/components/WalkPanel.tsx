@@ -10,7 +10,6 @@ import PetSprite from './PetSprite';
 import ChestIcon from './ChestIcon';
 import Coin from './Coin';
 import { FriendHearts } from './FriendHearts';
-import { buzz } from './fx';
 import { colors, font } from '../theme';
 import * as A from '../game/actions';
 import { SPECIES_BY_ID } from '../game/species';
@@ -24,7 +23,7 @@ import { momentText } from '../game/adventure';
 
 /** Today's walk: who walks with you, the trail and its stops, and the journal. Lives on the adventure screen. */
 export function WalkPanel() {
-  const { state, apply } = useGame();
+  const { state } = useGame();
   const overlay = useOverlay();
   const steps = A.today(state).steps;
   const trail = T.trailToday(state);
@@ -43,15 +42,12 @@ export function WalkPanel() {
           <View style={styles.row}>
             <View style={styles.art}><PetSprite species={bsp} stage={stageFor(buddy.xp)} size={52} skin={buddy.skin} shiny={buddy.shiny} noShadow rays={false} /></View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.title}>Walk buddy: {buddy.nickname}</Text>
+              <Text style={styles.title}>Walking with your Partner, {buddy.nickname}</Text>
               <FriendHearts pet={buddy} />
               <Text style={styles.sub}>
-                Fights the trail&apos;s wild sprites for you. {ELEMENT_LABEL[bsp.element]} buddies sniff out {fav}. +1 friendship every 2,000 steps.
+                Fights the trail&apos;s wild sprites for you. {ELEMENT_LABEL[bsp.element]} sprites sniff out {fav}. +1 friendship every 2,000 steps. Tap a sprite in your garden to make it your Partner.
               </Text>
             </View>
-            <Pressable onPress={() => overlay.setTop(<BuddyPicker onClose={closeTop} />)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change walk buddy">
-              <Text style={styles.link}>Change</Text>
-            </Pressable>
           </View>
         </View>
       ) : null}
@@ -88,38 +84,6 @@ export function WalkPanel() {
         </View>
         <Text style={styles.link}>Open ›</Text>
       </Pressable>
-    </View>
-  );
-}
-
-function BuddyPicker({ onClose }: { onClose: () => void }) {
-  const { state, apply } = useGame();
-  const insets = useSafeAreaInsets();
-  const buddy = Fr.buddyOf(state);
-  return (
-    <View style={[StyleSheet.absoluteFill, styles.screen, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.head}>
-        <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Text style={styles.link}>‹ Back</Text></Pressable>
-        <Text style={styles.headTitle}>Pick a walk buddy</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: insets.bottom + 24 }}>
-        <Text style={styles.sub}>{"Your buddy walks with you, sniffs out its type's favorite treat and grows closer every 2,000 steps."}</Text>
-        {state.pets.map((p) => {
-          const sp = SPECIES_BY_ID[p.speciesId];
-          const on = p.id === buddy?.id;
-          return (
-            <Pressable key={p.id} onPress={() => { buzz('light'); apply((s) => Fr.setBuddy(s, p.id)); onClose(); }} style={[styles.card, styles.row, on && { borderColor: colors.mint, borderWidth: 2 }]} accessibilityRole="button" accessibilityLabel={`Walk with ${p.nickname}`}>
-              <View style={styles.art}><PetSprite species={sp} stage={stageFor(p.xp)} size={48} skin={p.skin} shiny={p.shiny} noShadow rays={false} /></View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.title}>{p.nickname}</Text>
-                <FriendHearts pet={p} />
-                <Text style={styles.sub}>Finds {FAVORITE_TREAT[sp.element]}</Text>
-              </View>
-              <Text style={styles.link}>{on ? 'Walking' : 'Pick'}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
     </View>
   );
 }

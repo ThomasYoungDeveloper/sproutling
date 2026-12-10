@@ -4,6 +4,7 @@ import { Text } from './ScaledText';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import PetSprite from './PetSprite';
+import ChestIcon from './ChestIcon';
 import TrailBackdrop from './TrailBackdrop';
 import BattleScreen from './BattleScreen';
 import { FitSheet } from './ui';
@@ -46,14 +47,16 @@ export function AdventureTrack() {
   const end = TF.GUARDIAN_AT;
   const pct = (n: number) => `${Math.min(100, (n / end) * 100)}%` as const;
   const g = TF.guardianToday(state);
+  const chest = TF.guardianChestToday(state);
   const marks: { at: number; color: string; big?: boolean; label?: string }[] = [];
   for (let n = 1; n <= 3; n++) marks.push({ at: n * T.STOP_EVERY, color: steps >= n * T.STOP_EVERY ? '#FFB547' : '#E1E7E4', big: true, label: String(n) });
   for (const m of log) if (m.kind === 'fight') marks.push({ at: m.at, color: m.won ? '#2FB58A' : '#E0573F' });
   marks.push({ at: end, color: g?.won ? '#2FB58A' : steps >= end ? '#8A56D6' : '#D9D2EC', big: true, label: 'G' });
   return (
     <View accessible accessibilityLabel={`${steps.toLocaleString()} of ${end.toLocaleString()} steps. ${log.filter((m) => m.kind === 'fight').length} fights so far.`}>
-      <View style={styles.track}>
+      <View style={[styles.track, chest && { marginRight: 40 }]}>
         <View style={[styles.trackOn, { width: pct(steps) }]} />
+        {chest ? <View style={[styles.behind, g?.won && { opacity: 0.4 }]}><ChestIcon kind={chest} size={26} /></View> : null}
         {marks.map((m, i) => (
           <View key={i} style={[m.big ? styles.markBig : styles.mark, { left: pct(m.at), backgroundColor: m.color }]}>
             {m.label ? <Text style={styles.markText}>{m.label}</Text> : null}
@@ -62,7 +65,7 @@ export function AdventureTrack() {
       </View>
       <View style={styles.trackLabels}>
         <Text style={styles.trackLbl}>{steps.toLocaleString()} steps</Text>
-        <Text style={styles.trackLbl}>Guardian at 10,000</Text>
+        <Text style={styles.trackLbl}>{chest ? (g?.won ? 'Guardian beaten, chest opened' : `Guardian at 10,000 · ${chestName(chest)} chest behind it`) : 'Guardian at 10,000'}</Text>
       </View>
     </View>
   );
@@ -88,10 +91,13 @@ export function AdventureCalls() {
       ) : null}
       {g && !g.won ? (
         <Pressable onPress={() => { buzz('light'); fight(g); }} style={({ pressed }) => [styles.call, { backgroundColor: '#F1E8FF', borderColor: '#C9B2F2' }, pressed && { opacity: 0.85 }]} accessibilityRole="button">
-          {SPECIES_BY_ID[g.speciesId] ? <PetSprite species={SPECIES_BY_ID[g.speciesId]} stage="adult" size={40} noShadow rays={false} /> : null}
+          <View>
+            {SPECIES_BY_ID[g.speciesId] ? <PetSprite species={SPECIES_BY_ID[g.speciesId]} stage="adult" size={40} noShadow rays={false} /> : null}
+            {g.chest ? <View style={styles.callChest}><ChestIcon kind={g.chest} size={22} /></View> : null}
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.callTitle}>The Trail Guardian is waiting</Text>
-            <Text style={styles.callSub}>{SPECIES_BY_ID[g.speciesId]?.name} · Lv {g.level}. Win a Gold chest.</Text>
+            <Text style={styles.callSub}>{SPECIES_BY_ID[g.speciesId]?.name} · Lv {g.level}. Win a Gold chest{g.chest ? `, plus the ${chestName(g.chest)} chest behind it` : ''}.</Text>
           </View>
           <Text style={[styles.callGo, { color: '#6A3FB5' }]}>Battle ›</Text>
         </Pressable>
@@ -128,7 +134,7 @@ export function ForkSheet({ n, onClose }: { n: number; onClose: () => void }) {
         <View style={styles.sheet}>
           <Text style={styles.kicker}>STOP {n} · {(n * T.STOP_EVERY).toLocaleString()} STEPS</Text>
           <Text style={styles.title}>The path splits</Text>
-          <Text style={styles.optSub}>Pick where {b?.nickname ?? 'your buddy'} goes for the next 2,500 steps.</Text>
+          <Text style={styles.optSub}>Pick where {b?.nickname ?? 'your Partner'} goes for the next 2,500 steps.</Text>
           <ForkOption onPick={pick} c="safe" title="The calm way" sub="No fights. A sure reward right now." scene={trail === 'caves' ? 'meadow' : trail} tags={[{ t: 'Safe', bg: '#2FB58A', fg: '#FFFFFF' }, { t: `+${TF.FORK_SAFE_COINS} coins`, bg: '#FFF1C9', fg: '#7A5200' }]} />
           <ForkOption onPick={pick} c="risky" title="The wild way" sub="Two extra fights. Win both for a chance at a Rare egg." scene={trail === 'caves' || trail === 'mountain' ? trail : 'caves'} tags={[{ t: 'Risky', bg: '#E0673A', fg: '#FFFFFF' }, { t: '+2 fights', bg: '#FDE4E4', fg: '#B4362F' }, { t: 'Rare egg chance', bg: '#F1E8FF', fg: '#6A3FB5' }]} />
           {b && H.isKnockedOut(b) ? <Text style={[styles.optSub, { color: '#C4562F' }]}>{b.nickname} is resting, so it won&apos;t fight until its HP comes back.</Text> : null}
@@ -151,14 +157,20 @@ export function useGuardianBattle() {
         special={{
           teamSize: 2,
           title: `Who will face ${opp.nickname}?`,
-          winText: `You beat ${opp.nickname}! A Gold chest and a Move Charm are yours.`,
+          winText: g.chest ? `You beat ${opp.nickname}! A Gold chest, a Move Charm and the ${chestName(g.chest)} chest behind it are yours.` : `You beat ${opp.nickname}! A Gold chest and a Move Charm are yours.`,
           loseText: `${opp.nickname} held the trail. Try again once your sprites rest or with a potion.`,
           onEnd: (won, b, ids) => {
             apply((s) => {
               const next = H.saveTeamHp(s, b, ids);
               return won ? TF.winGuardian(next) : next;
             });
-            return won ? [{ label: 'Gold chest', value: 'Chests', color: '#B8860B' }, { label: 'Move Charm', value: 'Bag › Move Charms', color: '#3D8FD6' }] : [];
+            return won
+              ? [
+                  { label: 'Gold chest', value: 'Chests', color: '#B8860B' },
+                  ...(g.chest ? [{ label: `${chestName(g.chest)} chest`, value: 'Chests', color: '#8A56D6' }] : []),
+                  { label: 'Move Charm', value: 'Bag › Move Charms', color: '#3D8FD6' },
+                ]
+              : [];
           },
         }}
       />,
@@ -209,7 +221,9 @@ export function TrailRows() {
   );
 }
 
-/** The buddy who walks and fights with you, with a hint when it's resting. */
+const chestName = (k: string) => (k === 'rainbow' ? 'Rainbow' : k[0].toUpperCase() + k.slice(1));
+
+/** Your Partner walks and fights with you, with a hint when it's resting. */
 export function BuddyLine() {
   const { state } = useGame();
   const b = buddyOf(state);
@@ -236,6 +250,8 @@ const styles = StyleSheet.create({
   mark: { position: 'absolute', top: -2, width: 12, height: 12, marginLeft: -6, borderRadius: 6, borderWidth: 2, borderColor: '#FFFFFF' },
   markBig: { position: 'absolute', top: -6, width: 20, height: 20, marginLeft: -10, borderRadius: 10, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   markText: { fontSize: 10, fontWeight: '900', color: '#FFFFFF' },
+  behind: { position: 'absolute', left: '100%', top: -11, marginLeft: 12 },
+  callChest: { position: 'absolute', right: -8, bottom: -4 },
   trackLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   trackLbl: { fontSize: 11, fontWeight: '800', color: colors.muted },
   call: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, borderWidth: 1.5, padding: 10, marginTop: 10 },

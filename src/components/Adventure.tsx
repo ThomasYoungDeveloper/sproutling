@@ -179,6 +179,33 @@ export function StepsCard({ onEggs }: { onEggs: () => void }) {
         </View>
         {ready ? <View style={styles.hatchBtn}><Text style={styles.hatchBtnText}>Hatch!</Text></View> : <Text style={styles.chev}>›</Text>}
       </Pressable>
+      <WalkRewards />
+    </View>
+  );
+}
+
+/** Inside the Today card: what your own walking earns (finds, stops, the Guardian and the chest behind it). */
+function WalkRewards() {
+  const { state } = useGame();
+  const overlay = useOverlay();
+  const today = momentsToday(state);
+  // Wild sprites still waiting need you, so they always show; otherwise just the latest thing that happened.
+  const wild = [...olderWild(state, today), ...today.filter((m) => m.kind === 'wild')];
+  const latest = [...today].reverse().find((m) => m.kind !== 'wild');
+  const rows = [...wild.slice(0, 2), ...(latest ? [latest] : [])];
+  const open = () => overlay.open(<AdventureScreen onClose={overlay.close} />);
+  return (
+    <View style={styles.walkBox}>
+      <Glow id="trips">
+        <Pressable onPress={open} style={styles.rowBetween} accessibilityRole="button" accessibilityLabel="Open your walk and pick today's trail">
+          <Text style={styles.walkK}>Walk rewards · {TRAILS[trailToday(state)].label}</Text>
+          <Text style={styles.seeAll}>Your walk ›</Text>
+        </Pressable>
+      </Glow>
+      <AdventureTrack />
+      <Text style={styles.walkHint}>A find every 1,000 steps · a stop every 2,500</Text>
+      <AdventureCalls />
+      {rows.length ? <View style={{ marginTop: 4 }}>{rows.map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)}</View> : null}
     </View>
   );
 }
@@ -207,40 +234,7 @@ function QuestsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/* ---------------- Home: today's adventure card ---------------- */
-
-export function AdventureCard() {
-  const { state } = useGame();
-  const overlay = useOverlay();
-  const today = momentsToday(state);
-  const all = [...olderWild(state, today), ...today];
-  const open = () => overlay.open(<AdventureScreen onClose={overlay.close} />);
-  return (
-    <View style={styles.card}>
-      <Pressable onPress={open} style={styles.rowBetween} accessibilityRole="button" accessibilityLabel="Open today's adventure">
-        <Text style={styles.cardTitle}>Today's adventure</Text>
-        <Text style={styles.seeAll}>Trail and buddy ›</Text>
-      </Pressable>
-      <Glow id="trips">
-        <Pressable onPress={open} accessibilityRole="button" accessibilityLabel="Open today's adventure">
-          <View>
-            <TrailScene height={132} walker={60} moments={today} />
-            <BuddyHpPill />
-          </View>
-        </Pressable>
-      </Glow>
-      <AdventureTrack />
-      <AdventureCalls />
-      {all.length ? (
-        <View style={{ marginTop: 6 }}>{all.slice(0, 3).map((m) => <MomentRow key={`${m.kind}${m.at}${m.kind === 'wild' ? m.wildId : ''}`} m={m} />)}</View>
-      ) : (
-        <Text style={[font.small, { marginTop: 10 }]}>{buddyOf(state)?.nickname ?? 'Your buddy'} walks today&apos;s trail with you: it fights wild sprites, finds things every 1,000 steps and reaches a stop every 2,500. The Trail Guardian waits at 10,000.</Text>
-      )}
-    </View>
-  );
-}
-
-/* ---------------- The full adventure ---------------- */
+/* ---------------- Your walk: today's trail in full ---------------- */
 
 export function AdventureScreen({ onClose }: { onClose: () => void }) {
   const { state } = useGame();
@@ -307,7 +301,7 @@ export function WalkRecap({ moments, steps, onClose }: { moments: Moment[]; step
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
           <Text style={styles.recapKicker}>WELCOME BACK</Text>
           <Text style={styles.recapTitle}>{steps > 0 ? `While you walked ${steps.toLocaleString()} steps…` : 'On the trail…'}</Text>
-          <TrailScene height={140} walker={72} moments={moments} label={`${pet?.nickname ?? 'Your sprite'} went exploring`} />
+          <TrailScene height={140} walker={72} moments={moments} label={`${pet?.nickname ?? 'Your sprite'} walked with you`} />
           <View>{moments.slice(0, 5).map((m) => <MomentRow key={`${m.kind}${m.at}`} m={m} onBefore={onClose} />)}</View>
           <Button primary label="Collect all" onPress={() => { buzz('success', 'chest'); onClose(); }} />
           {hasWild ? <Text style={[font.small, { textAlign: 'center' }]}>{HIDDEN.catching ? 'Wild sprites wait in your yard until you battle them.' : 'Wild sprites wait in your yard until you befriend them.'}</Text> : null}
@@ -324,6 +318,9 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 13, fontWeight: '800', color: colors.muted },
   cardTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
   seeAll: { fontSize: 13, fontWeight: '900', color: colors.mintDark },
+  walkBox: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  walkK: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  walkHint: { fontSize: 11, fontWeight: '700', color: colors.muted, marginTop: 2 },
   questChip: { backgroundColor: colors.mintSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   questChipText: { fontSize: 12, fontWeight: '900', color: colors.mintDark },
   steps: { fontSize: 38, fontWeight: '900', color: colors.ink, lineHeight: 44 },

@@ -1340,10 +1340,24 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   let gd = W.advanceWalk(A.addSteps(w, 4000), true, now).state;
   const gu = TF.guardianToday(gd);
   ok(!!gu && !gu.won, 'the Trail Guardian waits at 10,000 steps');
+  ok(TF.guardianChestToday(w) === gu!.chest, 'the chest behind the Guardian is known before you reach it');
   const ch = gd.chests.length;
   gd = TF.winGuardian(gd);
-  ok(gd.chests.length === ch + 1 && gd.chests[gd.chests.length - 1].kind === 'gold' && TF.guardianToday(gd).won, 'beating the Guardian gives a Gold chest');
+  const got = gd.chests.slice(ch).map((c: any) => c.kind);
+  ok(got.length === 1 + (gu!.chest ? 1 : 0) && got.includes('gold') && TF.guardianToday(gd).won, 'beating the Guardian gives a Gold chest (plus the chest behind it on some days)');
   ok(TF.winGuardian(gd) === gd, 'the Guardian pays once a day');
+  // Force a chest behind the Guardian.
+  let gc = W.advanceWalk(A.addSteps(w, 4000), true, now).state;
+  gc = { ...gc, walkFinds: { ...gc.walkFinds!, guardian: { ...gc.walkFinds!.guardian!, chest: 'rainbow' } } };
+  const gc0 = gc.chests.length;
+  gc = TF.winGuardian(gc);
+  const gotc = gc.chests.slice(gc0).map((c: any) => c.kind);
+  ok(gotc.length === 2 && gotc.includes('gold') && gotc.includes('rainbow'), 'a chest behind the Guardian is yours when you win');
+  ok(/rainbow chest was waiting/.test(require("../src/game/adventure").momentText((gc.walkFinds!.log ?? []).find((m: any) => m.kind === "guardian")!, "Miso")), 'the walk log mentions the chest behind the Guardian');
+  let hits = 0;
+  for (let i = 0; i < 2000; i++) if (TF.guardianChest(require("../src/game/random").seededRng(`gct${i}`))) hits++;
+  ok(hits > 560 && hits < 840, `a chest waits behind the Guardian about a third of the time (${hits}/2000)`);
+  ok(require('../src/game/friendship').buddyOf(w)?.id === require('../src/game/friendship').partnerOf(w)?.id, 'your Partner is the one who walks with you');
   // Harder trails need account levels.
   const low = { ...t, xp: 0, days: {} } as GameState;
   ok(!Tr.trailOpen(low, 'shrine') && Tr.setTrail(low, 'mountain') === low && Tr.trailOpen(low, 'beach'), 'Sakura Shrine and Moon Mountain open with account level');

@@ -173,7 +173,7 @@ export default function EggsScreen() {
       <Card>
         <SectionHead title="Egg basket" meta={`${waiting.length} / ${A.EGG_BASKET}${full ? ' · Full' : ''}`} />
         <View style={styles.meter}><View style={[styles.meterFill, { width: `${Math.min(100, Math.round((waiting.length / A.EGG_BASKET) * 100))}%`, backgroundColor: full ? '#F2A23C' : '#2FB58A' }]} /></View>
-        <Text style={font.small}>{waiting.length === 0 ? 'Open chests, go on trips and walk to find eggs.' : `Your basket holds ${A.EGG_BASKET} eggs. Eggs in incubators don’t count.`}</Text>
+        <Text style={font.small}>{waiting.length === 0 ? 'Open chests, send sprites on adventures and walk to find eggs.' : `Your basket holds ${A.EGG_BASKET} eggs. Eggs in incubators don’t count.`}</Text>
         {waiting.map((e) => (
           <View key={e.id} style={styles.eggRow}>
             <EggSprite id={e.id} rarity={e.rarity} size={46} spots={e.skin === 'harvest' ? HARVEST_SPOTS : e.bred ? NURSERY_SPOTS : undefined} color={e.skin === 'harvest' ? HARVEST_EGG : undefined} />

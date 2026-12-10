@@ -126,7 +126,7 @@ export function reminders(s: GameState): Reminder[] {
   }
   const badges = claimable(s).length;
   if (badges) out.push({ id: 'badges', icon: '🏅', text: badges === 1 ? 'A badge just upgraded! Tap to see it' : `${badges} badges just upgraded! Tap to see them`, action: 'badges' });
-  if (ex?.done) out.push({ id: 'expedition', icon: '🎒', text: `Your pet is back from ${ex.place.name}!` });
+  if (ex?.done) out.push({ id: 'expedition', icon: '🎒', text: `Your sprite is back from ${ex.place.name}!` });
   if (ready) out.push({ id: 'ready', icon: '🥚', text: ready === 1 ? 'An egg is ready to hatch!' : `${ready} eggs are ready to hatch!`, action: 'eggs' });
   if (false as boolean) out.push({ id: 'feed', icon: '🍙', text: `Feed ${name} for +10% XP today`, action: 'feed' });
   if (false as boolean) out.push({ id: 'play', icon: '🎾', text: `Play with ${name} (${Math.min(c.played ?? 0, PLAYS_NEEDED)}/${PLAYS_NEEDED}) for +10% XP`, action: 'play' });

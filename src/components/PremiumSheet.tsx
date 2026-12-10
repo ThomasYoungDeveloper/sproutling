@@ -21,7 +21,7 @@ export const PREMIUM_PERKS = [
   { icon: 'ban' as IconName, title: 'No ads, ever', text: 'Play without any ads.' },
   { icon: 'crown' as IconName, title: 'Premium dress-up', text: 'Golden Crown, Galaxy Swirl and Northern Lights, plus a new item every month.' },
   { icon: 'egg' as IconName, title: 'Extra incubator', text: 'Hatch two eggs at once.' },
-  { icon: 'compass' as IconName, title: 'Second expedition', text: 'Send two pets exploring at the same time.' },
+  { icon: 'compass' as IconName, title: 'Second adventure', text: 'Send two sprites on adventures at the same time.' },
   { icon: 'gift' as IconName, title: 'Monthly Gold chest', text: 'A free Gold chest on the first of every month.' },
   { icon: 'heart' as IconName, title: 'Support Sproutling', text: 'Help keep the game growing with new pets and features.' },
 ];

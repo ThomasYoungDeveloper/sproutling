@@ -17,7 +17,7 @@ import { buzz, PopIn, RollingNumber } from './fx';
 import { useCoinTarget } from './CoinFly';
 import { useGame } from '../state/GameContext';
 import { setScrollLock } from '../lib/scrollLock';
-import { useStartWalk } from './ExpeditionCard';
+import { useAdventureTag, useStartWalk } from './ExpeditionCard';
 import { colors } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { stageFor } from '../game/scoring';
@@ -377,6 +377,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const ap = accountProgress(state);
   const trip = Ex.progress(state);
   const startWalk = useStartWalk();
+  const advTag = useAdventureTag();
   const tripPet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
   // Level 1 is close up; you can pinch out as the garden grows.
   const startZoom = n <= 2 ? 1.18 : 1;
@@ -491,17 +492,22 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
       </View>
 
       {trip && tripPet ? (
-        <View style={styles.walkChip} accessibilityLabel={`${tripPet.nickname} is on ${trip.place.name}, ${Math.round(trip.pct * 100)}% of the way`}>
+        <Pressable
+          onPress={() => { buzz('light'); if (trip.done) advTag.collect(); else advTag.details(); }}
+          style={[styles.walkChip, trip.done && styles.walkChipDone]}
+          accessibilityRole="button"
+          accessibilityLabel={trip.done ? `${tripPet.nickname} is home. See the loot` : `${tripPet.nickname} is on an adventure at ${trip.place.name}, home in ${Ex.formatLeft(trip.msLeft)}`}
+        >
           <PetSprite species={SPECIES_BY_ID[tripPet.speciesId]} stage={stageFor(tripPet.xp)} size={26} rays={false} noShadow />
           <View>
-            <Text style={styles.walkText} numberOfLines={1}>{tripPet.nickname} · {trip.place.name}{trip.done ? ' · back!' : ''}</Text>
-            <View style={styles.walkTrack}><View style={[styles.walkFill, { width: `${Math.round(H.hpPct(tripPet))}%`, backgroundColor: H.hpPct(tripPet) > 50 ? '#2FB58A' : H.hpPct(tripPet) > 30 ? '#F2B233' : '#E5534B' }]} /></View>
+            <Text style={[styles.walkText, trip.done && { color: '#5A3E00' }]} numberOfLines={1}>{trip.done ? `${tripPet.nickname} is home! Tap to see the loot` : `${tripPet.nickname} is on an adventure · home in ${Ex.formatLeft(trip.msLeft)}`}</Text>
+            {!trip.done ? <View style={styles.walkTrack}><View style={[styles.walkFill, { width: `${Math.round(trip.pct * 100)}%`, backgroundColor: '#A67EE8' }]} /></View> : null}
           </View>
-        </View>
+        </Pressable>
       ) : (
-        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={styles.walkChip} accessibilityRole="button" accessibilityLabel="Send a sprite on a walk">
+        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={styles.walkChip} accessibilityRole="button" accessibilityLabel="Send a sprite on an adventure">
           <View style={styles.walkDot} />
-          <Text style={styles.walkText}>Send a sprite on a walk</Text>
+          <Text style={styles.walkText}>Send a sprite on an adventure</Text>
         </Pressable>
       )}
 
@@ -655,7 +661,8 @@ const styles = StyleSheet.create({
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2FB58A', borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
   walkChip: { position: 'absolute', top: 104, left: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(36,50,58,0.82)', borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4 },
-  walkDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#7FE0B0', marginLeft: 8 },
+  walkChipDone: { backgroundColor: '#FFC93C' },
+  walkDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#C9A8FF', marginLeft: 8 },
   walkText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },
   walkTrack: { width: 120, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 2, overflow: 'hidden' },
   walkFill: { height: '100%', borderRadius: 3 },

@@ -40,7 +40,7 @@ export function dailyQuests(d: DayLog): Quest[] {
     // Care was retired: quests are a walk, sending a sprite out, and saying hi in the garden.
     return [
       walk,
-      { id: 'trip', label: 'Send a sprite on a walk', done: !!d.tripStarted, progress: d.tripStarted ? 'Done' : '0 / 1' },
+      { id: 'trip', label: 'Send a sprite on an adventure', done: !!d.tripStarted, progress: d.tripStarted ? 'Done' : '0 / 1' },
       { id: 'garden', label: 'Pick up a sprite in your garden', done: !!d.gardenPet, progress: d.gardenPet ? 'Done' : '0 / 1' },
     ];
   }

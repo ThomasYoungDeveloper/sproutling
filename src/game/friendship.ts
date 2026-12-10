@@ -99,8 +99,8 @@ export function partnerOf(s: GameState): OwnedPet | undefined {
 }
 export const setPartner = (s: GameState, petId: string): GameState => (s.pets.some((p) => p.id === petId) ? { ...s, partnerId: petId } : s);
 
-/** The sprite you walk with: your pick if you still have it, otherwise your active sprite. */
+/** The sprite you walk with is your Partner (the separate walk buddy is gone). */
 export function buddyOf(s: GameState): OwnedPet | undefined {
-  return s.pets.find((p) => p.id === s.buddyId) ?? A.activePet(s) ?? s.pets[0];
+  return partnerOf(s);
 }
 export const setBuddy = (s: GameState, petId: string): GameState => (s.pets.some((p) => p.id === petId) ? { ...s, buddyId: petId } : s);

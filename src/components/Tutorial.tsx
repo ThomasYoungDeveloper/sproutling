@@ -44,7 +44,7 @@ export default function Tutorial() {
           {
             art: 'egg', tint: '#FFF4CC', title: 'Hatch and collect',
             body: 'Eggs come from chests and adventures, and they hatch as you walk.',
-            tips: ['Send pets on expeditions to find loot', 'Hunt for rare skins, shinies and perfect grades'],
+            tips: ['Send sprites on adventures to find loot', 'Hunt for rare skins, shinies and perfect grades'],
           },
           {
             art: 'swords', tint: '#E9E3FF', title: 'Battle and team up',

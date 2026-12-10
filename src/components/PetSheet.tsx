@@ -30,7 +30,7 @@ import { useAuth } from '../state/AuthContext';
 import { useFriends } from '../state/FriendsContext';
 
 const TIPS = {
-  hp: { title: 'HP', text: 'Fights on trips and with wild pets lower HP. Friend, live and ranked battles never do. HP heals by itself (10% an hour), and potions heal right away. A knocked-out pet rests a while before it starts healing.' },
+  hp: { title: 'HP', text: 'Fights on adventures, on your walk and with wild pets lower HP. Friend, live and ranked battles never do. HP heals by itself (10% an hour), and potions heal right away. A knocked-out pet rests a while before it starts healing.' },
   stats: (nature: string, fav: string | null): Tip => ({ title: 'Battle stats', text: `Every stat grows a little each level on its own. You also get 1 point every level to put where you like.${fav ? ` ${nature} pets grow ${fav} faster.` : ''} Points can't be moved once you lock them in, so choose carefully.` }),
   moves: { title: 'Moves', text: 'Sprites bring 4 moves into battle. Tap a move to take it out or put it in. Sprites learn new moves as they level up, and from Move Charms. In battle your energy bar fills on its own: each ⚡ is one bolt a move costs. Bigger moves cost more but hit harder for the energy.' },
   grade: { title: 'Grade', text: 'Every pet is born with hidden quality from 0 to 15 in each stat. A perfect 15 makes that stat up to 10% stronger. Raise it with Training Crystals, or by combining a spare of the same pet.' },

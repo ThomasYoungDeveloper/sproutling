@@ -3,7 +3,7 @@ import type { Moment } from './adventure';
 import type { TrailId } from './trails';
 import { TRAIL_IDS } from './trails';
 import { STEPS_PER_KM } from './rarity';
-import { friendLevel } from './friendship';
+import { buddyOf, friendLevel } from './friendship';
 
 /**
  * The walk journal: when a new day starts, yesterday's walk becomes a page
@@ -33,7 +33,7 @@ export function archiveDay(s: GameState): GameState {
   if (s.journal?.some((p) => p.day === w.day)) return s;
   const steps = s.days[w.day]?.steps ?? 0;
   const trail = s.trail?.day === w.day ? s.trail.id : 'meadow';
-  const buddy = s.pets.find((p) => p.id === s.buddyId) ?? s.pets.find((p) => p.id === s.activePetId);
+  const buddy = buddyOf(s);
   const page: JournalPage = { day: w.day, steps, trail, ...(buddy ? { buddy: { name: buddy.nickname, speciesId: buddy.speciesId } } : {}), moments: highlights(w.log) };
   return { ...s, journal: [page, ...(s.journal ?? [])].slice(0, MAX_PAGES) };
 }

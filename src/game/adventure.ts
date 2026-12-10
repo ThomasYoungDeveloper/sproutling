@@ -23,7 +23,7 @@ export type Moment =
   | { kind: 'stop'; at: number; n: number; coins?: number; chest?: ChestKind }
   | { kind: 'fight'; at: number; speciesId: string; name: string; won: boolean; hpAfter: number; coins: number; xp: number; fork?: number }
   | { kind: 'fork'; at: number; n: number; choice: 'safe' | 'risky'; coins?: number }
-  | { kind: 'guardian'; at: number; speciesId: string };
+  | { kind: 'guardian'; at: number; speciesId: string; chest?: import('./types').ChestKind };
 
 export const toMoment = (f: WalkFind): Moment =>
   f.kind === 'wild' ? { kind: 'wild', at: f.at, wildId: f.wild.id, speciesId: f.wild.speciesId, rarity: f.wild.rarity } : (f as Moment);
@@ -72,7 +72,7 @@ export function momentText(m: Moment, pet: string): string {
     case 'fork':
       return m.choice === 'safe' ? `Stop ${m.n}: ${pet} took the safe path and found ${m.coins} coins` : `Stop ${m.n}: ${pet} took the risky path`;
     case 'guardian':
-      return `You beat ${SPECIES_BY_ID[m.speciesId]?.name ?? 'the'} Guardian at the end of the trail!`;
+      return `You beat ${SPECIES_BY_ID[m.speciesId]?.name ?? 'the'} Guardian at the end of the trail!${m.chest ? ` A ${m.chest} chest was waiting behind it.` : ''}`;
     case 'wild':
       return pick([`A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} peeked out ${where} and followed you home`, `A wild ${SPECIES_BY_ID[m.speciesId]?.name ?? 'sprite'} followed ${pet} home`], m.at);
   }
@@ -100,7 +100,7 @@ export function momentReward(m: Moment): string {
     case 'fork':
       return m.choice === 'safe' ? `+${m.coins}` : 'Risky';
     case 'guardian':
-      return 'Gold chest';
+      return m.chest ? '2 chests' : 'Gold chest';
     case 'wild':
       return HIDDEN.catching ? 'Battle' : 'Befriend';
   }

@@ -32,7 +32,7 @@ const EARN: [string, string][] = [
   ['Play any day', `+${XP_FOR.dayPlayed}`],
   ['Hatch an egg', `+${XP_FOR.hatch}`],
   ['Win a battle', `+${XP_FOR.battleWin}`],
-  ['Send a pet on a trip', `+${XP_FOR.trip}`],
+  ['Send a sprite on an adventure', `+${XP_FOR.trip}`],
   ['7 days in a row', `+${XP_FOR.streak7}`],
 ];
 

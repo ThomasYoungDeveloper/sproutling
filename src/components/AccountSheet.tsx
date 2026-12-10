@@ -45,7 +45,7 @@ function SoundToggle() {
 
 const REMINDER_KINDS: { id: 'evening' | 'trips' | 'eggs' | 'raid'; title: string; sub: string }[] = [
   { id: 'evening', title: 'Evening check-in', sub: 'Only if today’s habits aren’t done yet' },
-  { id: 'trips', title: 'Trip is home', sub: 'When your pet gets back' },
+  { id: 'trips', title: 'Adventure is over', sub: 'When your sprite gets home' },
   { id: 'eggs', title: 'Eggs', sub: 'Ready to hatch, almost ready, or done nesting' },
   { id: 'raid', title: 'Guild raid', sub: 'Saturday evening, if you still have hits' },
 ];
@@ -101,7 +101,7 @@ function RemindersToggle() {
       <SRow
         icon="bell"
         title="Reminders and alerts"
-        sub={`Streaks, eggs, trips, raids, friends and trades${remindersSupported ? '' : ' · phone app only'}`}
+        sub={`Streaks, eggs, adventures, raids, friends and trades${remindersSupported ? '' : ' · phone app only'}`}
         switchOn={on}
         a11y="Reminders"
         onPress={async () => {

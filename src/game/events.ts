@@ -47,7 +47,7 @@ export const EVENTS: SeasonEvent[] = [
     name: 'Harvest Festival',
     emoji: '🍂',
     token: '🌰',
-    blurb: 'The leaves are turning! Gather acorns from your walks, your garden and trips.',
+    blurb: 'The leaves are turning! Gather acorns from your walks, your garden and adventures.',
     colors: ['#D9792B', '#7A3F1D'],
     from: '11-01',
     to: '11-30',
@@ -106,7 +106,7 @@ export function dayChecklist(log: import('./types').DayLog | undefined, day?: st
       { id: 'goal', label: 'Walk your step goal', got: q('walk') ? 1 : 0, max: 1 },
       careRow,
       { id: 'walk', label: `Every ${STEPS_PER_TOKEN.toLocaleString()} steps (up to ${STEP_TOKENS_MAX_STEPS_ONLY})`, got: steps, max: STEP_TOKENS_MAX_STEPS_ONLY },
-      { id: 'trip', label: 'A Steady or Wild walk comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
+      { id: 'trip', label: 'A Steady or Wild adventure comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
     ];
   }
   const stepTokens = Math.min(STEP_TOKENS_MAX, Math.floor((log?.steps ?? 0) / STEPS_PER_TOKEN));
@@ -116,7 +116,7 @@ export function dayChecklist(log: import('./types').DayLog | undefined, day?: st
     { id: 'sleep', label: 'Sleep your goal', got: q('sleep') ? 1 : 0, max: 1 },
     { id: 'care', label: 'Finish pet care (feed, play 3 times, treat)', got: care ? 1 : 0, max: 1 },
     { id: 'walk', label: `Every ${STEPS_PER_TOKEN.toLocaleString()} steps (up to ${STEP_TOKENS_MAX})`, got: stepTokens, max: STEP_TOKENS_MAX },
-    { id: 'trip', label: 'A Caves trip or longer comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
+    { id: 'trip', label: 'A Caves adventure or longer comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
   ];
 }
 

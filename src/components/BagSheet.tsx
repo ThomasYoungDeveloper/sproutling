@@ -55,7 +55,7 @@ export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () =>
           <ScrollView style={{ flexShrink: 1 }}><CharmGrid onPick={setCharm} /></ScrollView>
         ) : (
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
-          {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and trips fill your bag with potions, crystals and treasures.</Text> : null}
+          {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and adventures fill your bag with potions, crystals and treasures.</Text> : null}
           {dyes.length ? (
             <Section title="Dyes" hint="Gives one pet that skin for good.">
               {dyes.map((d) => (
@@ -74,7 +74,7 @@ export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () =>
             </Section>
           ) : null}
           {potions.length ? (
-            <Section title="Potions" hint="Use one from a pet’s page or before a trip to heal HP.">
+            <Section title="Potions" hint="Use one from a pet’s page or before an adventure to heal HP.">
               {potions.map(([kind, k]) => (
                 <Item key={k} icon={<PotionIcon kind={kind} size={26} />} name={k} count={state.items[k] ?? 0} text={POTION_INFO[kind]} />
               ))}
