@@ -353,7 +353,7 @@ function Notes({ size }: { size: number }) {
   );
 }
 
-export default function GardenScene({ onShop, onDressUp, onAccount, account }: { onShop?: () => void; onDressUp?: () => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean } }) {
+export default function GardenScene({ onShop, onDressUp, onAccount, account }: { onShop?: () => void; onDressUp?: () => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null } }) {
   const { state, apply } = useGame();
   const overlay = useOverlay();
   const { width: screenW } = useWindowDimensions();
@@ -476,9 +476,10 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         <View style={styles.levelCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={styles.lv}><Text style={styles.lvText}>Lv {ap.level}</Text></View>
-            <Text style={styles.gardenName} numberOfLines={1}>Your garden</Text>
+            <Text style={styles.gardenName} numberOfLines={1}>{account?.name ? `${account.name}'s garden` : 'Your garden'}</Text>
           </View>
           <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${Math.round((ap.into / Math.max(1, ap.need)) * 100)}%` }]} /></View>
+          <Text style={styles.xpText} numberOfLines={1}>{ap.into.toLocaleString()} / {ap.need.toLocaleString()} XP to level {ap.level + 1}</Text>
         </View>
         <Animated.View ref={coinT.ref} style={coinT.bumpStyle}>
           <Pressable style={styles.coins} hitSlop={8} onPress={() => onShop?.()} accessibilityRole="button" accessibilityLabel={`${state.coins} coins, open shop`}>
@@ -654,13 +655,14 @@ const styles = StyleSheet.create({
   lv: { backgroundColor: '#F2C94C', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
   lvText: { fontSize: 11, fontWeight: '900', color: '#5A3A00' },
   gardenName: { fontSize: 15, fontWeight: '900', color: colors.ink, flexShrink: 1 },
-  xpTrack: { height: 6, borderRadius: 3, backgroundColor: '#E6ECE9', marginTop: 5, overflow: 'hidden' },
-  xpFill: { height: '100%', borderRadius: 3, backgroundColor: '#2FB58A' },
+  xpTrack: { height: 6, borderRadius: 3, backgroundColor: '#EFE6D2', marginTop: 5, overflow: 'hidden' },
+  xpFill: { height: '100%', borderRadius: 3, backgroundColor: '#F0A21E' },
+  xpText: { fontSize: 10, fontWeight: '800', color: '#8A7A5C', marginTop: 2 },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8 },
   coinsText: { fontSize: 14, fontWeight: '900', color: colors.ink },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2FB58A', borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
-  walkChip: { position: 'absolute', top: 104, left: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(36,50,58,0.82)', borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4 },
+  walkChip: { position: 'absolute', top: 114, left: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(36,50,58,0.82)', borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4 },
   walkChipDone: { backgroundColor: '#FFC93C' },
   walkDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#C9A8FF', marginLeft: 8 },
   walkText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },

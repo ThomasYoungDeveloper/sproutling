@@ -374,7 +374,7 @@ function Shell() {
               </Pressable>
             ) : null}
             onAccount={() => setShowAccount(true)}
-            account={{ initial: (username ?? (user ? 'T' : '?'))[0].toUpperCase(), label: user ? `Account: ${username ?? 'you'}${sync === 'error' ? ', offline' : ''}` : 'Sign in to save your pets', warn: sync === 'error' || !user }}
+            account={{ initial: (username ?? (user ? 'T' : '?'))[0].toUpperCase(), label: user ? `Account: ${username ?? 'you'}${sync === 'error' ? ', offline' : ''}` : 'Sign in to save your pets', warn: sync === 'error' || !user, name: user ? username : null }}
           />
         )}
         {(tab === 'eggs' || tab === 'chests') && <EggsChestsSwitch on={tab} chests={state.chests.length} readyEggs={readyEggs} onPick={setTab} />}

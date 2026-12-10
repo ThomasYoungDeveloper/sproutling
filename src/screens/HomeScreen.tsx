@@ -40,7 +40,7 @@ function chipLabel(r: C.Reminder, s: ReturnType<typeof useGame>['state']): { ico
   return { icon: null, text: r.text };
 }
 
-export default function HomeScreen({ onNavigate, onAccount, account, banner }: { onNavigate?: (tab: Tab) => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean }; banner?: React.ReactNode }) {
+export default function HomeScreen({ onNavigate, onAccount, account, banner }: { onNavigate?: (tab: Tab) => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null }; banner?: React.ReactNode }) {
   const { state, apply } = useGame();
   const pet = A.activePet(state);
   const overlay = useOverlay();
