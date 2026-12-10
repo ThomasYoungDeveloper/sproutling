@@ -1,3 +1,6 @@
+import * as Ch from '../game/charms';
+import CharmIcon, { moveTint, moveTypeLabel } from './CharmIcon';
+import { MOVES, rtCost } from '../game/stats';
 import { useResetIn } from '../lib/useResetIn';
 import Coin, { CoinText } from './Coin';
 import * as U from '../game/unlocks';
@@ -93,6 +96,52 @@ function CrystalOffer() {
       >
         {bought ? <Text style={styles.crystalBtnText}>{resetIn}</Text> : <CoinText style={styles.crystalBtnText}>{Pw.CRYSTAL_PRICE}</CoinText>}
       </Pressable>
+    </View>
+  );
+}
+
+/** Three Move Charms a day: two common, one rare. Each can be bought once. */
+function CharmStall() {
+  const { state, apply } = useGame();
+  const today = A.todayKey(state);
+  const stock = Ch.charmStock(today);
+  const resetIn = useResetIn();
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={[styles.stallHead, { backgroundColor: '#E6F0FB' }]}>
+        <Text style={styles.section}>Charm stall</Text>
+        <Text style={font.tiny}>Teach your sprites new moves · 3 new charms every day</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {stock.map((id) => {
+          const m = MOVES[id];
+          const price = Ch.charmPrice(id);
+          const bought = Ch.boughtToday(state, today, id);
+          const off = bought || state.coins < price;
+          return (
+            <View key={id} style={[styles.charmTile, Ch.isRareCharm(id) && { borderColor: '#F2B233' }]}>
+              {Ch.isRareCharm(id) ? <View style={styles.charmRare}><Text style={styles.charmRareText}>RARE</Text></View> : null}
+              <CharmIcon moveId={id} size={44} />
+              <Text style={styles.charmName} numberOfLines={1}>{m.name}</Text>
+              <Text style={[font.tiny, { color: moveTint(m), fontWeight: '800' }]}>{moveTypeLabel(m)} · {'⚡'.repeat(rtCost(m))}</Text>
+              <Pressable
+                disabled={off}
+                onPress={() => {
+                  const next = Ch.buyCharm(state, id, today);
+                  if (!next) return;
+                  apply(() => next);
+                  buzz('success', 'chime');
+                }}
+                style={[styles.buyBtn, { minWidth: 0, alignSelf: 'stretch', height: 34 }, off && { opacity: 0.5 }]}
+                accessibilityRole="button"
+                accessibilityLabel={bought ? `Bought, new charms in ${resetIn}` : `Buy the ${m.name} charm for ${price} coins`}
+              >
+                {bought ? <Text style={styles.crystalBtnText}>Bought</Text> : <CoinText style={styles.crystalBtnText}>{price}</CoinText>}
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -315,6 +364,7 @@ export function ShopSheet({ onClose, onWardrobe }: { onClose: () => void; onWard
                 <Text style={font.tiny}>For your garden · 4 new pieces every day</Text>
               </View>
               <View style={styles.lookGrid}>{stall.map((c) => <LookTile key={c.id} c={c} onPress={() => setTrying(c)} />)}</View>
+              <CharmStall />
               <Text style={styles.section}>Supplies</Text>
               <PotionOffer />
               <CrystalOffer />
@@ -405,6 +455,10 @@ const styles = StyleSheet.create({
   section: { fontWeight: '800', fontSize: 17, color: colors.ink, marginTop: 4 },
   stallHead: { backgroundColor: '#FFF1DC', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginTop: 4, gap: 2 },
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 },
+  charmTile: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 2.5, borderColor: '#EEF2F0', padding: 8, alignItems: 'center', gap: 3 },
+  charmRare: { position: 'absolute', top: 5, left: 5, backgroundColor: '#F2B233', borderRadius: 8, paddingHorizontal: 5, zIndex: 2 },
+  charmRareText: { fontSize: 9.5, fontWeight: '900', color: '#5A3A00' },
+  charmName: { fontSize: 13, fontWeight: '800', color: colors.ink },
   lookGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
   look: { width: '48%', alignItems: 'center', gap: 2, padding: 8, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: colors.line },
   lookArt: { alignSelf: 'stretch', height: 84, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

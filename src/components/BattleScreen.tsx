@@ -27,7 +27,10 @@ import { colors, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { stageFor } from '../game/scoring';
 import * as B from '../game/battle';
-import { GESTURE_LABEL, gestureFor, type MoveDef } from '../game/stats';
+import { GESTURE_LABEL, gestureFor, rtCost, rtPower, type MoveDef } from '../game/stats';
+import * as RT from '../game/rt';
+import Svg, { Circle } from 'react-native-svg';
+import { moveTint, moveTypeLabel } from './CharmIcon';
 import { GestureGame } from './GestureGame';
 import type { GameState } from '../game/types';
 import ChestIcon from './ChestIcon';
@@ -95,6 +98,11 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   /** The move being played as a gesture right now (see GestureGame). */
   const [game, setGame] = useState<MoveDef | null>(null);
   const [arenaW, setArenaW] = useState(390);
+  /** Real-time battles (everything except turn-by-turn live battles with a friend). */
+  const rtOn = !live;
+  const rt = useRef<RT.RtState | null>(null);
+  const [, setTick] = useState(0);
+  const rtDone = useRef(false);
 
   // While a live battle is open, tell the server you're here (every 20 seconds), so your friend's moves
   // don't send you notifications you'd see on screen anyway. Leaving or backgrounding the app says you've gone.
@@ -153,9 +161,13 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
       if (special.tweak) b = special.tweak(b);
     }
     setBattle(b);
+    if (rtOn) {
+      rt.current = RT.rtStart(b);
+      rtDone.current = false;
+    }
     faint.me.setValue(1);
     faint.them.setValue(1);
-    setLine(opponent.friendId ? `${opponent.name} wants to battle!` : 'Wild pets appeared!');
+    setLine(rtOn ? 'Fight! Tap a move as soon as it lights up.' : opponent.friendId ? `${opponent.name} wants to battle!` : 'Wild pets appeared!');
     setReward(null);
     setSwitching(false);
     setPhase('fight');
@@ -369,6 +381,127 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   };
   const late = !!lb && lb.status === 'active' && lb.iMoved && !lb.theyMoved && new Date(lb.deadline).getTime() < Date.now();
 
+
+  /** Real-time: shows one thing that happened, right away (nothing waits on it). */
+  const fxEvent = (ev: B.BattleEvent, b: B.Battle) => {
+    if (ev.kind === 'end') return;
+    if (ev.text) setLine(ev.text);
+    const att = ev.side;
+    const tgt = ev.target ?? (att === 'me' ? 'them' : 'me');
+    if (ev.kind === 'charge') {
+      buzz('medium', 'whoosh');
+      if (ev.move?.signature) setCutin({ id: Date.now(), name: ev.move.name, pet: B.active(b, att).nickname, color: ev.move.element === 'normal' ? '#FFD84D' : B.ELEMENT_COLOR[ev.move.element] });
+      return;
+    }
+    if (ev.kind === 'move' || ev.kind === 'miss') {
+      setCutin(null);
+      if (ev.kind === 'move' && ev.damage === undefined) {
+        doShake(10);
+        setCallout({ id: Date.now(), text: 'HITS THE WHOLE TEAM!', color: '#FFD84D' });
+        return;
+      }
+      Animated.sequence([
+        Animated.timing(lunge[att], { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(lunge[att], { toValue: 0, duration: 200, useNativeDriver: true }),
+      ]).start();
+      if (ev.kind === 'miss') {
+        buzz('light', 'whoosh');
+        pop(tgt, 'Dodged!', '#FFFFFF');
+        return;
+      }
+      const big = (ev.move ? rtCost(ev.move) >= 4 : false) || ev.crit;
+      const superEff = (ev.effect ?? 1) > 1;
+      buzz(big || superEff ? 'heavy' : 'medium', big || superEff ? 'special' : 'hit');
+      burst(tgt, ev.move ? moveTint(ev.move) : '#FFFFFF', !!(big || superEff));
+      if (big || superEff) doShake(superEff && big ? 12 : 8);
+      if (superEff) setCallout({ id: Date.now(), text: `${ev.crit ? 'CRITICAL! ' : ''}SUPER EFFECTIVE! 2×`, color: '#5CE08A' });
+      else if (ev.crit) setCallout({ id: Date.now(), text: 'CRITICAL HIT!', color: '#FFD84D' });
+      hit[tgt].setValue(0);
+      Animated.timing(hit[tgt], { toValue: 1, duration: 380, useNativeDriver: true }).start();
+      pop(tgt, `-${ev.damage}`, (ev.effect ?? 1) > 1 || ev.crit ? '#FFD84D' : '#FFFFFF');
+    } else if (ev.kind === 'burn') {
+      buzz('light', 'hit');
+      hit[tgt].setValue(0);
+      Animated.timing(hit[tgt], { toValue: 1, duration: 380, useNativeDriver: true }).start();
+      pop(tgt, `-${ev.damage}`, /poison/.test(ev.text) ? '#D58BE6' : '#FF8A4C');
+    } else if (ev.kind === 'heal') {
+      buzz('light', 'chime');
+      if (ev.healed) pop(att, `+${ev.healed} HP`, '#7CF0B5');
+    } else if (ev.kind === 'buff') {
+      buzz('light', 'guard');
+      pop(att, ev.move?.name ?? 'Blocked!', '#FFE27A');
+    } else if (ev.kind === 'status') {
+      const st = B.active(b, ev.side).status?.type;
+      buzz('medium', 'hit');
+      if (st) setCallout({ id: Date.now(), text: `${B.STATUS_INFO[st].label.toUpperCase()}!`, color: STATUS_COLOR[st] ?? '#FFFFFF' });
+    } else if (ev.kind === 'faint') {
+      const final = !!b.over;
+      if (final) {
+        doShake(14);
+        flash.setValue(0.9);
+        Animated.timing(flash, { toValue: 0, duration: 900, useNativeDriver: true }).start();
+        buzz('heavy', 'special');
+      } else buzz('medium', 'hit');
+      Animated.timing(faint[ev.side], { toValue: 0, duration: final ? 1300 : 450, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      if (!final && !(ev.side === 'me' && (b.choose ?? []).includes('me'))) setTimeout(() => faint[ev.side].setValue(1), 600);
+    } else if (ev.kind === 'switch') {
+      buzz('light', 'whoosh');
+      faint[ev.side].setValue(1);
+    }
+  };
+  const fxRef = useRef(fxEvent);
+  fxRef.current = fxEvent;
+  const endRef = useRef<(won: boolean, after: B.Battle | null) => Promise<void>>(async () => {});
+  endRef.current = endBattle;
+
+  // Real-time: the clock runs while you fight.
+  useEffect(() => {
+    if (!rtOn || phase !== 'fight') return;
+    let last = Date.now();
+    const id = setInterval(() => {
+      const st = rt.current;
+      if (!st) return;
+      const now = Date.now();
+      const dt = Math.min(250, now - last);
+      last = now;
+      if (st.b.over) return;
+      const evs = RT.rtTick(st, dt);
+      evs.forEach((e) => fxRef.current(e, st.b));
+      setTick((n) => (n + 1) % 1_000_000);
+      if (st.b.over && !rtDone.current) {
+        rtDone.current = true;
+        const after = st.b;
+        setTimeout(() => endRef.current(after.over === 'win', after), 1500);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [phase, rtOn]);
+
+  const rtDo = (a: RT.RtAction) => {
+    const st = rt.current;
+    if (!st || st.b.over) return;
+    const evs = RT.rtAct(st, 'me', a);
+    if (!evs.length) {
+      buzz('light', 'tap');
+      return;
+    }
+    setSwitching(false);
+    evs.forEach((e) => fxEvent(e, st.b));
+    setTick((n) => (n + 1) % 1_000_000);
+    if (st.b.over && !rtDone.current) {
+      rtDone.current = true;
+      const after = st.b;
+      setTimeout(() => endRef.current(after.over === 'win', after), 1500);
+    }
+  };
+  const rtSendIn = (i: number) => {
+    const st = rt.current;
+    if (!st) return;
+    RT.rtLead(st, i).forEach((e) => fxEvent(e, st.b));
+    faint.me.setValue(1);
+    setTick((n) => (n + 1) % 1_000_000);
+  };
+
   if (phase === 'pick') {
     const theirNames = opponent.team.slice(0, B.TEAM_SIZE).map((p) => `${p.nickname} (Lv ${Math.max(1, B.makeFighter(p, 'x').level)})`).join(', ');
     const buffText = setup.buffs.length ? ` Today’s habit buffs: ${setup.buffs.map((b) => `${b.emoji} ${b.label}`).join(', ')}.` : (HIDDEN.healthHabits ? ' Tip: reach your step goal and care for your pet for battle buffs!' : ' Tip: sleep 7+ hours, drink 6 glasses and walk 8,000 steps for battle buffs!');
@@ -387,19 +520,26 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   }
 
   if (!battle) return null;
-  const me = B.active(battle, 'me');
-  const them = B.active(battle, 'them');
+  const st = rtOn ? rt.current : null;
+  const view = st ? st.b : battle;
+  const me = B.active(view, 'me');
+  const them = B.active(view, 'them');
 
   return (
     <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Animated.View style={[styles.arena, { transform: [{ translateX: shake }] }]} onLayout={(e) => setArenaW(e.nativeEvent.layout.width)}>
         <Backdrop element={them.element} sky={sky} scene={ARENA[them.element]} />
-        <TeamDots fighters={battle.theirs} index={battle.ti} style={{ top: 10, right: 12 }} />
-        <TeamDots fighters={battle.mine} index={battle.mi} style={{ bottom: 32, left: 16 }} />
-        <FighterCard f={them} label={opponent.name} style={{ top: 34, left: 12 }} onType={() => setTip(typeTip(them.element))} />
-        <FighterCard f={me} label="You" style={{ bottom: 40, right: 12 }} buffs={buffs} onType={() => setTip(typeTip(me.element))} />
+        <TeamDots fighters={view.theirs} index={view.ti} style={{ top: 10, right: 12 }} />
+        <TeamDots fighters={view.mine} index={view.mi} style={{ bottom: 32, left: 16 }} />
+        {st ? <Shield f={them} side="them" /> : null}
+        {st ? <Shield f={me} side="me" /> : null}
+        <FighterCard f={them} label={opponent.name} style={{ top: 34, left: 12 }} onType={() => setTip(typeTip(them.element))} rt={st ? { en: st.en.them, rate: RT.fillRate(st, 'them') } : undefined} />
+        <FighterCard f={me} label="You" style={{ bottom: 40, right: 12 }} buffs={buffs} onType={() => setTip(typeTip(me.element))} rt={st ? { en: st.en.me, rate: RT.fillRate(st, 'me') } : undefined} />
         <FighterSprite f={them} side="them" lunge={lunge.them} hit={hit.them} faint={faint.them} style={{ top: 78, right: 24 }} />
         <FighterSprite f={me} side="me" lunge={lunge.me} hit={hit.me} faint={faint.me} style={{ bottom: 56, left: 20 }} glow={buffs.length} />
+        {st ? <EffectChips f={them} maxMs={st.maxMs} style={{ top: 150, left: 12 }} /> : null}
+        {st ? <EffectChips f={me} maxMs={st.maxMs} style={{ bottom: 168, right: 12, alignItems: 'flex-end' }} /> : null}
+        {st?.windup ? <Windup st={st} /> : null}
         {bubble ? <View style={[styles.bubble, { top: 64, right: 120 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{bubble}</Text></PopIn></View> : null}
         {myBubble ? <View style={[styles.bubble, { bottom: 150, left: 110 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{myBubble}</Text></PopIn></View> : null}
         {live ? <View style={styles.liveTag}><Text style={styles.liveTagText}>● LIVE · Turn {(lb?.turn ?? 0) + 1}</Text></View> : null}
@@ -427,7 +567,35 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
       {tip ? <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]}><InfoPop tip={tip} onClose={() => setTip(null)} /></View> : null}
 
       <View style={styles.panel}>
-        {phase === 'fight' ? (
+        {phase === 'fight' && st ? (
+          <RtPanel
+            st={st}
+            line={line}
+            switching={switching}
+            setSwitching={setSwitching}
+            onAct={rtDo}
+            onSendIn={rtSendIn}
+            special={!!special}
+            potions={special ? (['small', 'full'] as const).map((k) => ({ k, n: H.potionsOf(state, k) })) : []}
+            onPotion={(k) => {
+              const cur = rt.current;
+              if (!cur || cur.t < cur.cool.me) return;
+              const f = B.active(cur.b, 'me');
+              if (f.hp >= f.maxHp) return;
+              const after = H.takePotion(stateRef.current, k);
+              if (!after) return;
+              apply(() => after);
+              rtDo({ type: 'potion', heal: H.POTION_HEAL[k], label: H.POTION_ITEM[k] });
+            }}
+            onRun={() => {
+              if (special && rt.current && !ended.current) {
+                ended.current = true;
+                special.onEnd(false, rt.current.b, team);
+              }
+              onClose();
+            }}
+          />
+        ) : phase === 'fight' ? (
           <>
             <Text style={styles.line} numberOfLines={2}>{line}</Text>
             {mustChoose ? (
@@ -597,7 +765,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
             )}
           </>
         ) : (
-          <Result won={battle.over === 'win'} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setPhase('pick'); }} onClose={onClose} />
+          <Result won={view.over === 'win'} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setPhase('pick'); }} onClose={onClose} />
         )}
       </View>
     </View>
@@ -757,7 +925,7 @@ function TeamDots({ fighters, index, style }: { fighters: B.Fighter[]; index: nu
   );
 }
 
-function FighterCard({ f, label, style, buffs, onType }: { f: B.Fighter; label: string; style: any; buffs?: B.HabitBuff[]; onType?: () => void }) {
+function FighterCard({ f, label, style, buffs, onType, rt }: { f: B.Fighter; label: string; style: any; buffs?: B.HabitBuff[]; onType?: () => void; rt?: { en: number; rate: number } }) {
   const pct = f.hp / f.maxHp;
   const hpColor = pct > 0.5 ? '#2FB58A' : pct > 0.2 ? '#FFC94D' : '#FF6B4A';
   const w = useRef(new Animated.Value(pct)).current;
@@ -778,11 +946,22 @@ function FighterCard({ f, label, style, buffs, onType }: { f: B.Fighter; label: 
       <View style={styles.hpTrack}>
         <Animated.View style={{ height: '100%', borderRadius: 999, backgroundColor: hpColor, width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={styles.hpText}>{f.hp} / {f.maxHp} HP</Text>
-        <Text style={styles.hpText}>⚡{f.energy}</Text>
-      </View>
-      {f.status || buffWords.length ? (
+      {rt ? (
+        <>
+          <Text style={styles.hpText}>{f.hp} / {f.maxHp} HP</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="bolt" size={12} color="#E5A800" filled strokeWidth={1.5} />
+            <EnergyBar en={rt.en} width={120} height={8} />
+            <Text style={styles.rateText}>{rt.rate <= 0 ? 'stopped' : `${(1 / rt.rate).toFixed(1)}s`}</Text>
+          </View>
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={styles.hpText}>{f.hp} / {f.maxHp} HP</Text>
+          <Text style={styles.hpText}>⚡{f.energy}</Text>
+        </View>
+      )}
+      {!rt && (f.status || buffWords.length) ? (
         <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
           {f.status ? <View style={[styles.stTag, { backgroundColor: STATUS_COLOR[f.status.type] ?? '#888' }]}><Text style={styles.stText}>{B.STATUS_INFO[f.status.type].label}</Text></View> : null}
           {buffWords.map((w) => <View key={w} style={[styles.stTag, { backgroundColor: '#2FB58A' }]}><Text style={styles.stText}>{w}</Text></View>)}
@@ -885,7 +1064,249 @@ function DamagePop({ side, text, color, onDone }: { side: B.Side; text: string; 
   );
 }
 
+
+/** A move's description for real-time battles (seconds instead of turns). */
+function rtDesc(m: MoveDef): string {
+  if (m.kind === 'energy') return 'Energy fills faster for 5s';
+  const secs = Math.round(B.rtBuffMs(m) / 1000);
+  return m.desc.replace(/for \d turns?/, `for ${secs}s`).replace(/,? ?(and|but)? ?(always )?goes first\.?/i, '.').replace(/^Weaker\.$/, 'A quick, light hit.');
+}
+
+/** Five bolts in a row; the one filling right now shows how far along it is. */
+function EnergyBar({ en, width, height = 10 }: { en: number; width: number; height?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 3, width }}>
+      {Array.from({ length: RT.RT_MAX }, (_, i) => {
+        const fill = Math.max(0, Math.min(1, en - i));
+        return (
+          <View key={i} style={{ flex: 1, height, borderRadius: height / 2, backgroundColor: '#ECE6D2', overflow: 'hidden' }}>
+            <View style={{ width: `${Math.round(fill * 100)}%`, height: '100%', backgroundColor: fill >= 1 ? '#F2B233' : '#F6CF6E' }} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const BUFF_COLOR: Record<string, string> = { atkUp: '#E5484D', defUp: '#3D8FD6', dodgeUp: '#7F77DD', guard: '#3D8FD6', spdUp: '#E5A800', block: '#5B6B8C', evade: '#4FB985', counter: '#C2365C', focus: '#E5A800' };
+const GOOD_BUFFS = new Set(['atkUp', 'defUp', 'dodgeUp', 'guard', 'spdUp', 'block', 'evade', 'counter', 'focus']);
+
+/** A small circle that empties as time runs out. */
+function TimerRing({ left, color, size = 24 }: { left: number; color: string; size?: number }) {
+  const r = size / 2 - 3;
+  const c = 2 * Math.PI * r;
+  return (
+    <Svg width={size} height={size}>
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke="#E6ECE9" strokeWidth={3.5} fill="#FFFFFF" />
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={3.5} fill="none" strokeDasharray={`${c}`} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, left)))} strokeLinecap="round" transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+    </Svg>
+  );
+}
+
+/** Every buff and debuff on a pet, each with its timer ring. */
+function EffectChips({ f, maxMs, style }: { f: B.Fighter; maxMs: Record<string, number>; style: any }) {
+  if (f.hp <= 0) return null;
+  const chips: { id: string; label: string; ms: number; max: number; color: string; down?: boolean }[] = [];
+  (Object.keys(f.buffs) as (keyof typeof B.BUFF_INFO)[]).forEach((k) => {
+    const ms = f.buffs[k] ?? 0;
+    const max = maxMs[`${f.key}:${k}`] ?? ms;
+    chips.push({ id: k, label: k === 'guard' ? 'Shield' : B.BUFF_INFO[k].label, ms, max, color: BUFF_COLOR[k] ?? '#2FB58A', down: !GOOD_BUFFS.has(k) });
+  });
+  if (f.status) {
+    const max = maxMs[`${f.key}:${f.status.type}`] ?? f.status.turns;
+    chips.push({ id: f.status.type, label: B.STATUS_INFO[f.status.type].label, ms: f.status.turns, max, color: STATUS_COLOR[f.status.type] ?? '#888', down: true });
+  }
+  if (!chips.length) return null;
+  return (
+    <View pointerEvents="none" style={[{ position: 'absolute', gap: 4, zIndex: 6 }, style]}>
+      {chips.map((c) => (
+        <PopIn key={c.id}>
+          <View style={styles.chip}>
+            <TimerRing left={c.max ? c.ms / c.max : 1} color={c.color} />
+            <Text style={[styles.chipText, c.down && { color: '#B23B3B' }]}>{c.label}{c.ms < 60_000 ? ` ${Math.ceil(c.ms / 1000)}s` : ''}</Text>
+          </View>
+        </PopIn>
+      ))}
+    </View>
+  );
+}
+
+/** A see-through bubble around a pet while Shield Wall (or a block) is up. */
+function Shield({ f, side }: { f: B.Fighter; side: B.Side }) {
+  if (f.hp <= 0 || !(f.buffs.guard || f.buffs.block || f.buffs.defUp)) return null;
+  const size = side === 'me' ? 176 : 152;
+  const pos = side === 'me' ? { bottom: 56 - 13, left: 20 - 13 } : { top: 78 - 12, right: 24 - 12 };
+  const color = f.buffs.block ? '#9AA9C9' : '#8CCBFF';
+  return (
+    <View pointerEvents="none" style={[{ position: 'absolute', zIndex: 3, width: size, height: size }, pos]}>
+      <PopIn>
+        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderStyle: 'dashed', borderColor: color, backgroundColor: 'rgba(140,203,255,0.16)' }} />
+      </PopIn>
+    </View>
+  );
+}
+
+/** A big move charging: a glowing ring on the pet and a warning tag. */
+function Windup({ st }: { st: RT.RtState }) {
+  const w = st.windup!;
+  const f = B.active(st.b, w.side);
+  const m = B.allMoves({ ...f, sigUsed: false }).find((x) => x.id === w.moveId);
+  const color = m ? moveTint(m) : '#FFD84D';
+  const left = Math.max(0, (w.at - st.t) / Math.max(1, w.at - w.from));
+  const size = w.side === 'me' ? 170 : 148;
+  const pos = w.side === 'me' ? { bottom: 56 - 10, left: 20 - 10 } : { top: 78 - 10, right: 24 - 10 };
+  return (
+    <>
+      <View pointerEvents="none" style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 6, borderColor: color, opacity: 0.4 + 0.6 * (1 - left), zIndex: 2 }, pos]} />
+      <View pointerEvents="none" style={[styles.chargeTag, { backgroundColor: color }, w.side === 'me' ? { bottom: 214, left: 24 } : { top: 52, right: 30 }]}>
+        <Text style={styles.chargeText}>{w.side === 'me' ? 'Charging' : 'Watch out!'} {m?.name}</Text>
+      </View>
+    </>
+  );
+}
+
+/** One move: lights up when there's enough energy, and fills up while it charges. */
+function RtMoveButton({ m, st, foe, onPress }: { m: MoveDef; st: RT.RtState; foe: B.Fighter; onPress: () => void }) {
+  const press = useRef(new Animated.Value(1)).current;
+  const cost = rtCost(m);
+  const ready = RT.canRt(st, 'me', m);
+  const fill = Math.min(1, st.en.me / cost);
+  const eff = m.kind === 'attack' ? B.effectiveness(m.element, foe.element) : 1;
+  const c = m.signature ? '#E5A800' : moveTint(m);
+  const what = m.kind === 'attack' ? `${Math.round(rtPower(m) * RT.RT_DAMAGE)} power` : rtDesc(m);
+  return (
+    <Pressable
+      style={{ width: m.signature ? '100%' : '48.5%' }}
+      onPress={ready ? onPress : undefined}
+      onPressIn={() => ready && Animated.spring(press, { toValue: 0.93, friction: 6, useNativeDriver: true }).start()}
+      onPressOut={() => Animated.spring(press, { toValue: 1, friction: 4, useNativeDriver: true }).start()}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !ready }}
+      accessibilityLabel={`${m.name}, ${moveTypeLabel(m)}, costs ${cost} energy${ready ? ', ready' : ''}`}
+    >
+      <Animated.View style={[styles.rtMove, { borderColor: ready ? c : '#DDE3E0', backgroundColor: ready ? (m.signature ? '#FFF8DC' : '#FFFFFF') : '#F4F6F5', transform: [{ scale: press }] }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={[styles.moveName, { flex: 1 }, !ready && { color: '#8A9AA0' }]} numberOfLines={1}>{m.name}</Text>
+          {eff !== 1 ? <View style={[styles.effTag, { backgroundColor: eff > 1 ? '#1E9E6A' : '#8A93A6' }]}><Text style={styles.effTagText}>{effTag(eff)}</Text></View> : null}
+          {ready ? <View style={[styles.readyTag, { backgroundColor: c }]}><Text style={styles.readyText}>READY</Text></View> : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          {Array.from({ length: cost }, (_, i) => <Icon key={i} name="bolt" size={11} color={i < Math.floor(st.en.me + 1e-6) ? '#E5A800' : '#C9D3CF'} filled strokeWidth={1.5} />)}
+          <Text style={styles.moveHint} numberOfLines={1}> <Text style={{ color: c, fontWeight: '800' }}>{m.signature ? 'Signature' : moveTypeLabel(m)}</Text> · {what}</Text>
+        </View>
+        {!ready ? <View style={[styles.rtFill, { width: `${Math.round(fill * 100)}%` }]} /> : null}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function RtPanel({ st, line, switching, setSwitching, onAct, onSendIn, special, potions, onPotion, onRun }: {
+  st: RT.RtState; line: string; switching: boolean; setSwitching: (v: boolean) => void; onAct: (a: RT.RtAction) => void; onSendIn: (i: number) => void;
+  special: boolean; potions: { k: 'small' | 'full'; n: number }[]; onPotion: (k: 'small' | 'full') => void; onRun: () => void;
+}) {
+  const b = st.b;
+  const me = B.active(b, 'me');
+  const them = B.active(b, 'them');
+  const choosing = (b.choose ?? []).includes('me');
+  const cooling = st.t < st.cool.me;
+  const pets = (onPress: (i: number) => void, label: string) => (
+    <View style={{ gap: 8 }}>
+      {b.mine.map((f, i) => {
+        if (f.hp <= 0 || (!choosing && i === b.mi)) return null;
+        const sp = SPECIES_BY_ID[f.speciesId];
+        const pct = f.maxHp ? f.hp / f.maxHp : 0;
+        return (
+          <Pressable key={f.key} onPress={() => onPress(i)} style={[styles.swCard, B.effectiveness(f.element, them.element) > 1 && styles.swGood]} accessibilityRole="button" accessibilityLabel={`${label} ${f.nickname}, ${f.hp} of ${f.maxHp} HP`}>
+            <View style={styles.swHead}>
+              <PetSprite species={sp} stage={stageFor(f.xp)} size={46} skin={f.skin} hat={f.hat} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={styles.switchName} numberOfLines={1}>{f.nickname} <Text style={styles.swLv}>Lv {f.level}</Text></Text>
+                <View style={styles.swTags}>
+                  <View style={[styles.el, { backgroundColor: B.ELEMENT_COLOR[f.element] }]}><Text style={styles.elText}>{B.ELEMENT_LABEL[f.element]}</Text></View>
+                  <Text style={styles.switchHp}>{`${f.hp}/${f.maxHp} HP`}</Text>
+                  <Matchup f={f} foe={them} />
+                </View>
+                <View style={styles.swBar}><View style={[styles.swFill, { width: `${Math.round(pct * 100)}%`, backgroundColor: pct > 0.5 ? '#2EB88A' : pct > 0.2 ? '#F2A23C' : '#E5533D' }]} /></View>
+              </View>
+              <Text style={styles.swGo}>{label}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  if (b.over) return <Text style={styles.line}>{line}</Text>;
+  if (choosing) {
+    return (
+      <View style={{ gap: 8 }}>
+        <Text style={styles.pickKicker}>YOUR SPRITE FAINTED</Text>
+        <Text style={styles.pickTitle}>Who goes in next?</Text>
+        <Text style={[styles.tip, { textAlign: 'left' }]}>The fight is paused. {them.nickname} is {B.ELEMENT_LABEL[them.element]} type.</Text>
+        {pets(onSendIn, 'Send in')}
+      </View>
+    );
+  }
+  if (switching) {
+    return (
+      <View style={{ gap: 8 }}>
+        <Text style={styles.tip}>The fight keeps going while you pick. Your energy stays with the team.</Text>
+        <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: 8 }}>{pets((i) => onAct({ type: 'switch', index: i }), 'Swap in')}</ScrollView>
+        <Button small label="Back to moves" onPress={() => setSwitching(false)} />
+      </View>
+    );
+  }
+  return (
+    <>
+      <Text style={styles.rtLine} numberOfLines={1}>{line}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={styles.rtHead}>Tap a move when it lights up</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="bolt" size={14} color="#E5A800" filled strokeWidth={1.5} />
+          <Text style={styles.rtCount}>{st.en.me.toFixed(1)} / {RT.RT_MAX}</Text>
+        </View>
+      </View>
+      <View style={styles.moves}>
+        {B.allMoves(me).map((m) => <RtMoveButton key={m.id} m={m} st={st} foe={them} onPress={() => onAct({ type: 'move', moveId: m.id })} />)}
+      </View>
+      {special ? (
+        <View style={styles.potionRow}>
+          {potions.map(({ k, n }) => {
+            const off = !n || me.hp >= me.maxHp || cooling;
+            return (
+              <Pressable key={k} disabled={off} onPress={() => onPotion(k)} style={[styles.potionBtn, { borderColor: POTION_COLOR[k] }, off && { opacity: 0.4 }]} accessibilityRole="button" accessibilityLabel={`Drink a ${k === 'small' ? 'Small' : 'Full'} Potion, ${n} left`}>
+                <PotionIcon kind={k} size={26} />
+                <Text style={styles.potionText}>{k === 'small' ? 'Small' : 'Full'} · {n}</Text>
+              </Pressable>
+            );
+          })}
+          <Text style={styles.potionHint}>Free to use</Text>
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Pressable onPress={() => b.mine.filter((f) => f.hp > 0).length > 1 && !cooling && setSwitching(true)} accessibilityRole="button" style={{ opacity: b.mine.filter((f) => f.hp > 0).length > 1 && !cooling ? 1 : 0.4 }}>
+          <Text style={styles.link}>Swap sprite</Text>
+        </Pressable>
+        <Pressable onPress={onRun} accessibilityRole="button">
+          <Text style={styles.run}>Run away</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  rateText: { fontSize: 11, fontWeight: '800', color: '#B07A0E' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', borderRadius: 999, paddingLeft: 3, paddingRight: 9, paddingVertical: 2, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 5, elevation: 3 },
+  chipText: { fontSize: 11.5, fontWeight: '800', color: colors.ink },
+  chargeTag: { position: 'absolute', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, zIndex: 7 },
+  chargeText: { color: '#FFFFFF', fontWeight: '900', fontSize: 12.5 },
+  rtMove: { padding: 9, borderRadius: 14, borderWidth: 2.5, gap: 4, minHeight: 58, overflow: 'hidden' },
+  rtFill: { position: 'absolute', left: 0, bottom: 0, height: 4, backgroundColor: '#F2B233' },
+  readyTag: { borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1 },
+  readyText: { color: '#FFFFFF', fontWeight: '900', fontSize: 9.5, letterSpacing: 0.3 },
+  rtLine: { fontSize: 13.5, fontWeight: '700', color: colors.muted, textAlign: 'center', minHeight: 18 },
+  rtHead: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  rtCount: { fontSize: 14, fontWeight: '900', color: '#B07A0E' },
   pickKicker: { fontSize: 12, fontWeight: '700', color: '#C2365C', letterSpacing: 0.4 },
   pickTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginBottom: 2 },
   swGood: { borderWidth: 2, borderColor: '#2EB88A' },

@@ -1,3 +1,4 @@
+import { addCharm, rollCharm } from './charms';
 import type { GameState, Rarity } from './types';
 import * as A from './actions';
 import * as B from './battle';
@@ -191,11 +192,12 @@ export function guardianOpponent(g: Guardian): B.PetLike {
 
 export const guardianToday = (s: GameState): Guardian | undefined => (s.walkFinds?.day === A.todayKey(s) ? s.walkFinds.guardian : undefined);
 
-/** Beat the Guardian: a Gold chest, once a day. */
+/** Beat the Guardian: a Gold chest and a Move Charm, once a day. */
 export function winGuardian(s: GameState, rng?: Rng): GameState {
   const w = s.walkFinds;
   if (!w?.guardian || w.guardian.won || w.day !== A.todayKey(s)) return s;
-  const next = A.grantChest(s, 'gold', 'Beat the Trail Guardian', rng);
+  // A Gold chest and a Move Charm.
+  const next = addCharm(A.grantChest(s, 'gold', 'Beat the Trail Guardian', rng), rollCharm(rng ?? Math.random));
   return { ...next, walkFinds: { ...w, guardian: { ...w.guardian, won: true }, log: [...(w.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId } as Moment] } };
 }
 

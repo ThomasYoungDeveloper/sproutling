@@ -1,3 +1,5 @@
+import { MOVES } from '../game/stats';
+import CharmIcon from './CharmIcon';
 import { AdBonusButton } from './Ads';
 import type { Skin } from '../game/types';
 import { speedUpTrip } from '../game/adBonus';
@@ -214,6 +216,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
           ) : null}
           {loot.hearts ? <PopIn delay={750}><View style={[styles.loot, { flexDirection: 'row', gap: 4, alignItems: 'center' }]}><PixelHeart size={18} /><Text style={styles.lootBig}>+{loot.hearts}</Text></View></PopIn> : null}
           {loot.gift ? <PopIn delay={780}><View style={styles.loot}><Text style={styles.lootBig}>Gift: {loot.gift}</Text></View></PopIn> : null}
+          {loot.charm && MOVES[loot.charm] ? <PopIn delay={790}><View style={[styles.loot, { flexDirection: 'row', gap: 4, alignItems: 'center' }]}><CharmIcon moveId={loot.charm} size={22} /><Text style={styles.lootBig}>{MOVES[loot.charm].name} charm</Text></View></PopIn> : null}
           {loot.item ? <PopIn delay={800}><View style={styles.loot}><Text style={styles.lootBig}>✦ {loot.item}</Text></View></PopIn> : null}
           {loot.cosmetic && COSMETIC_BY_ID[loot.cosmetic] ? (
             <PopIn delay={900}>

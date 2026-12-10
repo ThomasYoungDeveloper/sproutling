@@ -1,3 +1,5 @@
+import { MOVES } from './stats';
+import { addCharm, rollCharm } from './charms';
 import type { ChestKind, GameState, Rarity, Skin } from './types';
 import { pickOne, pickWeighted, randInt, type Rng, defaultRng } from './random';
 import { levelFor } from './scoring';
@@ -317,6 +319,8 @@ export interface ExpeditionLoot {
   potionsUsed?: H.PotionKind[];
   /** Gift giver's bonus find. */
   gift?: string | null;
+  /** A Move Charm found on the way (its move id). */
+  charm?: string | null;
   placeName: string;
   placeId: string;
   skin?: Skin;
@@ -369,12 +373,15 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   const hearts = knockedOut || !pet ? 0 : TRAIL_FRIEND + (place.risk === 'wild' ? GUARDIAN_FRIEND : 0);
   if (pet && hearts) next = addFriendship(next, pet.id, hearts);
   const event = pickOne(place.events, rng);
-  const found = [item ? `a ${item}` : null, chest ? `a ${chest[0].toUpperCase() + chest.slice(1)} chest` : null, egg && !eggSkipped ? 'a mysterious egg' : null].filter(Boolean);
+  // Sometimes a Move Charm turns up on the trail (more often on Wild walks).
+  const charm = !knockedOut && pet && rng() < (place.risk === 'wild' ? 0.3 : place.risk === 'steady' ? 0.18 : 0.1) ? rollCharm(rng) : null;
+  if (charm) next = addCharm(next, charm);
+  const found = [item ? `a ${item}` : null, charm ? `a ${MOVES[charm].name} charm` : null, chest ? `a ${chest[0].toUpperCase() + chest.slice(1)} chest` : null, egg && !eggSkipped ? 'a mysterious egg' : null].filter(Boolean);
   const lostTo = fights.find((f) => !f.won);
   const story = knockedOut
     ? `${name} was knocked out by a ${lostTo?.name ?? 'wild pet'} and came home early.`
     : `${name} ${event}${found.length ? `, and came home with ${found.join(' and ')}` : ''}!`;
-  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', skin: pet?.skin, shiny: pet?.shiny, fights, knockedOut, foods, placeName: place.name, placeId: place.id, hearts, potionsUsed, gift } };
+  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', skin: pet?.skin, shiny: pet?.shiny, fights, knockedOut, foods, placeName: place.name, placeId: place.id, hearts, potionsUsed, gift, charm } };
 }
 
 /** Cancels an expedition early. The pet comes home with nothing, but nothing is lost either. */

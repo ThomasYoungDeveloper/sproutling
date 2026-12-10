@@ -151,14 +151,14 @@ export function useGuardianBattle() {
         special={{
           teamSize: 2,
           title: `Who will face ${opp.nickname}?`,
-          winText: `You beat ${opp.nickname}! A Gold chest is yours.`,
+          winText: `You beat ${opp.nickname}! A Gold chest and a Move Charm are yours.`,
           loseText: `${opp.nickname} held the trail. Try again once your sprites rest or with a potion.`,
           onEnd: (won, b, ids) => {
             apply((s) => {
               const next = H.saveTeamHp(s, b, ids);
               return won ? TF.winGuardian(next) : next;
             });
-            return won ? [{ label: 'Gold chest', value: 'Chests', color: '#B8860B' }] : [];
+            return won ? [{ label: 'Gold chest', value: 'Chests', color: '#B8860B' }, { label: 'Move Charm', value: 'Bag › Move Charms', color: '#3D8FD6' }] : [];
           },
         }}
       />,

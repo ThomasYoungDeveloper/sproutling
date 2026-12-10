@@ -1,3 +1,4 @@
+import { addCharm, rollCharm } from './charms';
 import type { ChestKind, Element, GameState, Rarity } from './types';
 import type { Battle, PetLike } from './battle';
 import { ELEMENT_LABEL, weakTo } from './battle';
@@ -158,6 +159,8 @@ export interface FloorResult {
   chest: ChestKind | null;
   crystals: number;
   cleared: number;
+  /** A Move Charm won on this floor (its move id). */
+  charm?: string | null;
 }
 
 /** After a floor's battle (HP already saved). */
@@ -177,5 +180,9 @@ export function finishFloor(s: GameState, won: boolean): FloorResult {
     given = r.kind;
   } else if (chest) next = A.grantChest(next, chest, `Sky Tower floor ${floor}`);
   if (crystals) next = addCrystals(next, crystals);
-  return { state: next, coins, chest: given, crystals, cleared: floor };
+  // Move Charms: guaranteed on floors 5 and 10 (a rare one at the top), sometimes on the others.
+  const rng = seededRng(`towercharm:${t.week}:${floor}:${s.pets.length}`);
+  const charm = floor === FLOORS ? rollCharm(rng, { rare: true }) : floor === 5 || rng() < 0.25 ? rollCharm(rng) : null;
+  if (charm) next = addCharm(next, charm);
+  return { state: next, coins, chest: given, crystals, cleared: floor, charm };
 }

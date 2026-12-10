@@ -1500,4 +1500,74 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const fresh = { ...hi, pets: [...hi.pets, { id: 'new1', speciesId: 'p06', nickname: 'Newbie', xp: 0, shiny: false, hatchedOn: A.todayKey(hi) }] };
   ok(!Tm.canOffer(fresh, 'new1', new Set()).ok, 'a sprite can’t be traded on the day it hatched');
 }
+
+// --- real-time battles, builds, sister types, Move Charms ---
+{
+  const RT: any = require('../src/game/rt');
+  const Ch: any = require('../src/game/charms');
+  const Rn: any = require('../src/game/random');
+  const iv = { hp: 0, atk: 0, def: 0, spd: 0 };
+  const statOf = (sid: string) => St.statsFor({ speciesId: sid, xp: 500, personality: 'lucky', ivs: iv, id: 'x' } as any);
+  const tank = statOf('p50'), bruiser = statOf('p05');
+  ok(St.buildOf('p35') === 'speedy' && St.buildOf('p65') === 'tank' && St.buildOf('p70') === 'bruiser' && St.buildOf('p27') === 'balanced', 'every species has a build (Dash Speedy, Daruma Tank, Aka Oni Bruiser, Tama Balanced)');
+  ok(tank.def > bruiser.def && tank.spd < bruiser.spd && bruiser.atk > tank.atk, 'builds push stats: a Tank has more defense and less speed, a Bruiser more attack');
+  ok(St.canLearnMove('p27', 'shard') && St.canLearnMove('p27', 'beam') && !St.canLearnMove('p27', 'zap') && St.canLearnMove('p27', 'block') && !St.canLearnMove('p27', 'sig_p15'), 'a Tide sprite can learn Tide, Frost, Moon, normal and defense moves, never Spark or signatures');
+  ok([1, 2, 3, 4, 5].every((c) => Object.values(St.MOVES).some((m: any) => St.rtCost(m) === c) || c === 5), 'moves cost 1 to 5 bolts');
+  ok(St.rtPower(St.MOVES.inferno) / St.rtCost(St.MOVES.inferno) > St.rtPower(St.MOVES.quick) / St.rtCost(St.MOVES.quick) * 1.15, 'saving up pays: big moves do more damage per bolt than quick ones');
+  // Teaching a charm
+  const pet = TR.pets.find((p) => St.canLearnMove(p.speciesId, 'block') && !St.learned(p.speciesId, p.xp, p.learned).some((m: any) => m.id === 'evade'))!;
+  let g: any = Ch.addCharm({ ...TR }, 'evade');
+  ok(Ch.charmsOf(g).some((c: any) => c.moveId === 'evade'), 'Move Charms sit in your bag');
+  const taught = Ch.teachCharm(g, pet.id, 'evade');
+  ok(!!taught && !Ch.charmsOf(taught.state).some((c: any) => c.moveId === 'evade') && St.learned(pet.speciesId, pet.xp, taught.pet.learned).some((m: any) => m.id === 'evade'), 'teaching uses up the charm and the sprite knows the move for good');
+  ok(!Ch.teachCharm(taught.state, pet.id, 'evade'), "you can't teach a move with no charm left (or one it already knows)");
+  const full = { ...taught.pet, xp: require('../src/game/scoring').xpForLevel(16) + 5 }; full.moves = St.learned(full.speciesId, full.xp).map((m: any) => m.id).filter((id: string) => id !== 'evade').slice(0, 4);
+  const swapped = St.equipMove(full, 'evade', full.moves[1]);
+  ok(!!swapped.moves?.includes('evade') && !swapped.moves?.includes(full.moves[1]) && swapped.moves?.length === 4, 'with 4 moves, a new move swaps one out');
+  const tp = T.toTradePet({ ...taught.pet });
+  ok((tp.learned ?? []).includes('evade'), 'charm moves go with a sprite in a trade');
+  const m1: any = mergeSaves(TR, { ...TR, pets: TR.pets.map((p) => (p.id === pet.id ? { ...p, learned: ['evade'] } : p)) }, { ...TR, pets: TR.pets.map((p) => (p.id === pet.id ? { ...p, xp: p.xp + 50 } : p)) });
+  ok((m1.pets.find((p: any) => p.id === pet.id).learned ?? []).includes('evade'), 'taught moves survive a sync with another device');
+  ok(Ch.charmStock('2026-12-10').length === 3 && Ch.charmStock('2026-12-10').filter(Ch.isRareCharm).length === 1, 'the charm stall has 3 charms a day, one of them rare');
+  // Real-time engine
+  const mk = (sid: string, i: number, moves?: string[]) => ({ id: 'rt' + i, speciesId: sid, nickname: 'P' + i, xp: require('../src/game/scoring').xpForLevel(16) + 5, shiny: false, moves, learned: moves?.includes('evade') ? ['evade'] : undefined });
+  let st: any = RT.rtStart(B.startBattle([mk('p35', 1, ['gust', 'quick', 'evade', 'block'])], [mk('p65', 2, ['tackle'])]));
+  st.en.me = 0;
+  RT.rtTick(st, 1000, Rn.seededRng('a'), false);
+  const dashRate = RT.fillRate(st, 'me'), darumaRate = RT.fillRate(st, 'them');
+  ok(st.en.me > 0.6 && dashRate > darumaRate * 1.2, `energy fills on its own, faster for speedy sprites (${(1 / dashRate).toFixed(1)}s vs ${(1 / darumaRate).toFixed(1)}s a bolt)`);
+  st.en.me = 0.5;
+  ok(RT.rtAct(st, 'me', { type: 'move', moveId: 'gust' }).length === 0, "a move can't be used without enough energy");
+  st.en.me = 5; st.en.them = 3;
+  const hp0 = B.active(st.b, 'them').hp;
+  RT.rtAct(st, 'me', { type: 'move', moveId: 'quick' }, Rn.seededRng('q'));
+  ok(st.en.me === 4 && st.en.them < 3 && B.active(st.b, 'them').hp <= hp0, 'a quick hit costs 1 bolt and knocks energy off the foe');
+  // Block and Dodge
+  let s2: any = RT.rtStart(B.startBattle([mk('p27', 3, ['tidal', 'block'])], [mk('p60', 4, ['tidal', 'block', 'evade'])]));
+  s2.en.me = 5; s2.en.them = 5;
+  RT.rtAct(s2, 'them', { type: 'move', moveId: 'evade' });
+  RT.rtAct(s2, 'me', { type: 'move', moveId: 'tidal' }, Rn.seededRng('t'));
+  ok(!!s2.windup, 'big moves glow before they land');
+  const before = B.active(s2.b, 'them').hp;
+  RT.rtTick(s2, 1000, Rn.seededRng('t2'), false);
+  ok(!s2.windup && B.active(s2.b, 'them').hp === before && !B.active(s2.b, 'them').buffs.evade, 'Dodge makes the next attack miss, then wears off');
+  let s3: any = RT.rtStart(B.startBattle([mk('p27', 5, ['tidal'])], [mk('p60', 6, ['block'])]));
+  let s4: any = RT.rtStart(B.startBattle([mk('p27', 5, ['tidal'])], [mk('p60', 6, ['block'])]));
+  s3.en.me = s4.en.me = 5; s3.en.them = s4.en.them = 5;
+  RT.rtAct(s4, 'them', { type: 'move', moveId: 'block' });
+  RT.rtAct(s3, 'me', { type: 'move', moveId: 'tidal' }); RT.rtAct(s4, 'me', { type: 'move', moveId: 'tidal' });
+  RT.rtTick(s3, 1000, Rn.seededRng('same'), false); RT.rtTick(s4, 1000, Rn.seededRng('same'), false);
+  const d3 = B.active(s3.b, 'them').maxHp - B.active(s3.b, 'them').hp, d4 = B.active(s4.b, 'them').maxHp - B.active(s4.b, 'them').hp;
+  ok(d4 > 0 && d4 < d3 * 0.45, `Block takes most of the next hit (${d3} vs ${d4})`);
+  // Whole fights: about a minute, never stuck
+  const lens: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const rng = Rn.seededRng('f' + i);
+    const pick = () => SPECIES[Math.floor(rng() * SPECIES.length)].id;
+    const r = RT.rtSimulate(B.startBattle([0, 1, 2].map((k) => mk(pick(), k)), [0, 1, 2].map((k) => mk(pick(), k + 3))), rng);
+    lens.push(r.seconds);
+  }
+  lens.sort((a, b) => a - b);
+  ok(lens.every((x) => x < 181) && lens[10] > 25 && lens[10] < 120, `3 vs 3 real-time fights end in about a minute (median ${lens[10].toFixed(0)}s)`);
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

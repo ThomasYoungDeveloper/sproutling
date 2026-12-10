@@ -26,6 +26,7 @@ export interface CardPet {
   train?: Training;
   foodBoost?: Training;
   moves?: string[];
+  learned?: string[];
   size?: SpriteSize;
 }
 
@@ -51,7 +52,7 @@ export interface PublicCard {
   stand?: { note?: string; listed: string[] };
 }
 
-const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; ivs?: Ivs; size?: SpriteSize }, away = false): CardPet => ({
+const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; learned?: string[]; ivs?: Ivs; size?: SpriteSize }, away = false): CardPet => ({
   id: p.id,
   ...(away ? { away: true } : {}),
   speciesId: p.speciesId,
@@ -65,6 +66,7 @@ const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: num
   ...(p.train ? { train: p.train } : {}),
   ...(p.foodBoost ? { foodBoost: p.foodBoost } : {}),
   moves: equippedMoves(p).map((m) => m.id),
+  ...(p.learned?.length ? { learned: p.learned.slice(0, 40) } : {}),
   ...(p.look?.hat ? { hat: p.look.hat } : {}),
   ...(p.look?.aura ? { aura: p.look.aura } : {}),
 });

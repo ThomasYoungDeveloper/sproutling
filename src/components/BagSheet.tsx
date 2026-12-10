@@ -16,9 +16,11 @@ import { DyeIcon, UseDyeSheet } from './Dyes';
 import * as Dy from '../game/dyes';
 import type { Skin } from '../game/types';
 import CrystalIcon from './CrystalIcon';
+import { CharmGrid, TeachFlow } from './MoveCharms';
+import { charmCount, isCharmKey } from '../game/charms';
 
 /** Everything you're carrying in one place: potions, crystals and treasures, each with what it does. */
-export default function BagSheet({ onClose, onFeed }: { onClose: () => void; onFeed?: () => void }) {
+export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () => void; onFeed?: () => void; startTab?: 'items' | 'charms' }) {
   const { state } = useGame();
   const insets = useSafeAreaInsets();
   const foods = FOODS.filter((f) => (state.foods?.[f.id] ?? 0) > 0);
@@ -28,16 +30,30 @@ export default function BagSheet({ onClose, onFeed }: { onClose: () => void; onF
   const dyes = Dy.ownedDyes(state);
   const [dyeFor, setDyeFor] = useState<Skin | null>(null);
   const known = new Set<string>([SMALL, FULL, CRYSTAL, ...COLLECTIBLES, ...Dy.DYES.map((d) => Dy.dyeName(d.skin))]);
-  const other = Object.entries(state.items).filter(([k, n]) => n > 0 && !known.has(k));
+  const other = Object.entries(state.items).filter(([k, n]) => n > 0 && !known.has(k) && !isCharmKey(k));
+  const [tab, setTab] = useState<'items' | 'charms'>(startTab ?? 'items');
+  const [charm, setCharm] = useState<string | null>(null);
+  const nCharms = charmCount(state);
   const empty = !dyes.length && !foods.length && !potions.length && !crystals && !treasures.length && !other.length;
 
   if (dyeFor) return <UseDyeSheet skin={dyeFor} onClose={() => setDyeFor(null)} />;
+  if (charm) return <TeachFlow moveId={charm} onClose={() => setCharm(null)} />;
   return (
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         <View style={styles.grab} />
         <Text style={font.title}>Your bag</Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {(['items', 'charms'] as const).map((k) => (
+            <Pressable key={k} onPress={() => setTab(k)} style={[styles.tab, tab === k && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
+              <Text style={[styles.tabText, tab === k && { color: '#FFFFFF' }]}>{k === 'items' ? 'Items' : `Move Charms${nCharms ? ` (${nCharms})` : ''}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {tab === 'charms' ? (
+          <ScrollView style={{ flexShrink: 1 }}><CharmGrid onPick={setCharm} /></ScrollView>
+        ) : (
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
           {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and trips fill your bag with potions, crystals and treasures.</Text> : null}
           {dyes.length ? (
@@ -84,6 +100,7 @@ export default function BagSheet({ onClose, onFeed }: { onClose: () => void; onF
             </Section>
           ) : null}
         </ScrollView>
+        )}
         <Button label="Close" onPress={onClose} />
       </View>
     </View>
@@ -121,6 +138,9 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F6FAF8', borderRadius: 14, padding: 10 },
   icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  tab: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: '#F3F5F4' },
+  tabOn: { backgroundColor: colors.ink },
+  tabText: { fontSize: 13, fontWeight: '800', color: colors.muted },
   count: { fontSize: 16, fontWeight: '700', color: colors.mintDark },
   crystal: { width: 18, height: 26, backgroundColor: '#7FD3F0', borderRadius: 4, transform: [{ rotate: '45deg' }], borderWidth: 2, borderColor: '#3B9CC2' },
   treasure: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFD98A', borderWidth: 2, borderColor: '#E0A33A' },

@@ -69,6 +69,10 @@ export const BUFF_INFO: Record<Buff, { label: string; emoji: string }> = {
   dodgeUp: { label: 'Evasive', emoji: '🌫️' },
   guard: { label: 'Guarded', emoji: '🛡️' },
   spdUp: { label: 'Speed up', emoji: '💨' },
+  block: { label: 'Blocking', emoji: '🛡️' },
+  evade: { label: 'Ready to dodge', emoji: '💨' },
+  counter: { label: 'Countering', emoji: '🔁' },
+  focus: { label: 'Focused', emoji: '🧘' },
 };
 
 /* ---------------- Habit buffs ---------------- */
@@ -163,6 +167,8 @@ export interface PetLike {
   personality?: Personality;
   train?: Training;
   moves?: string[];
+  /** Moves taught with Move Charms. */
+  learned?: string[];
   /** Friendship hearts: level 5 (220) unlocks Hang in there! */
   friendship?: number;
 }
@@ -278,7 +284,7 @@ export interface Battle {
 
 export interface BattleEvent {
   side: Side;
-  kind: 'move' | 'miss' | 'doze' | 'switch' | 'burn' | 'faint' | 'status' | 'heal' | 'buff' | 'energy' | 'statusEnd' | 'end';
+  kind: 'move' | 'miss' | 'doze' | 'switch' | 'burn' | 'faint' | 'status' | 'heal' | 'buff' | 'energy' | 'statusEnd' | 'end' | 'charge';
   text: string;
   move?: MoveDef;
   damage?: number;
@@ -311,19 +317,19 @@ export function myBattleSetup(s: GameState) {
   return { buffs: habitBuffs(s), care: careMultiplier(A.today(s)), streak: Math.min(A.streak(s), 10) };
 }
 
-const clone = (b: Battle): Battle => ({
+export const clone = (b: Battle): Battle => ({
   ...b,
   mine: b.mine.map((f) => ({ ...f, buffs: { ...f.buffs }, status: f.status ? { ...f.status } : undefined })),
   theirs: b.theirs.map((f) => ({ ...f, buffs: { ...f.buffs }, status: f.status ? { ...f.status } : undefined })),
 });
 
-const team = (b: Battle, side: Side) => (side === 'me' ? b.mine : b.theirs);
+export const team = (b: Battle, side: Side) => (side === 'me' ? b.mine : b.theirs);
 const activeIdx = (b: Battle, side: Side) => (side === 'me' ? b.mi : b.ti);
 export const active = (b: Battle, side: Side) => team(b, side)[activeIdx(b, side)];
-const other = (side: Side): Side => (side === 'me' ? 'them' : 'me');
-const alive = (f: Fighter) => f.hp > 0;
+export const other = (side: Side): Side => (side === 'me' ? 'them' : 'me');
+export const alive = (f: Fighter) => f.hp > 0;
 
-function effSpeed(f: Fighter) {
+export function effSpeed(f: Fighter) {
   return f.stats.spd * (f.status?.type === 'soak' ? 0.65 : f.status?.type === 'chill' ? 0.55 : 1) * (f.buffs.spdUp ? 1.4 : 1);
 }
 
@@ -439,70 +445,8 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
       continue;
     }
     actor.energy -= move.cost;
-    if (move.signature) actor.sigUsed = true;
     const grade = (actions[side] as { grade?: Grade }).grade;
-    const skill = grade ? GRADE_DAMAGE[grade] : 1;
-    if (move.kind === 'energy') {
-      actor.energy = Math.min(MAX_ENERGY, actor.energy + (move.energy ?? 2) + (grade === 'perfect' ? 1 : 0));
-      push({ side, kind: 'energy', move, text: `${actor.nickname} focuses and gains ⚡⚡!` });
-      continue;
-    }
-    if (move.kind === 'buff') {
-      actor.buffs[move.buff!] = (move.buffTurns ?? 3) + (grade === 'perfect' ? 1 : 0);
-      push({ side, kind: 'buff', move, text: `${actor.nickname} used ${move.name}! ${BUFF_INFO[move.buff!].label}!` });
-      continue;
-    }
-    if (move.kind === 'heal') {
-      const amount = Math.round(actor.maxHp * (move.heal ?? 0.3) * (actor.personality === 'gentle' ? 1.25 : 1) * skill);
-      const before = actor.hp;
-      actor.hp = Math.min(actor.maxHp, actor.hp + amount);
-      if (move.id === 'bloom' || move.cure) actor.status = undefined;
-      push({ side, kind: 'heal', move, healed: actor.hp - before, text: `${actor.nickname} used ${move.name} and healed ${actor.hp - before} HP!` });
-      continue;
-    }
-    // Attacks: dodge, damage, crit, status, drain.
-    const sa = effSpeed(actor);
-    const sd = effSpeed(foe);
-    const dodge = Math.min(0.45, Math.max(0, 0.04 + ((sd - sa) / (sd + sa)) * 0.3) + (foe.buffs.dodgeUp ? 0.25 : 0)) + (foe.perkDodge ?? 0);
-    if (rng() < dodge) {
-      push({ side, kind: 'miss', move, target: other(side), text: `${actor.nickname} used ${move.name}… ${foe.nickname} dodged it!` });
-      continue;
-    }
-    const effect = effectiveness(move.element, foe.element);
-    const stab = move.element === actor.element ? 1.15 : 1;
-    const crit = rng() < (actor.personality === 'lucky' ? 0.18 : 0.08);
-    const atk = actor.stats.atk * (actor.buffs.atkUp ? 1.3 : 1);
-    const def = foe.stats.def * (foe.buffs.defUp ? 1.45 : 1);
-    const slow = move.slowBonus && sa < sd ? 1.5 : 1;
-    const guard = foe.buffs.guard ? 0.6 : 1;
-    const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (HIDDEN.gestures ? 0.88 + rng() * 0.12 : 0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
-    const damage = Math.max(1, Math.round(raw * (foe.perkTough ?? 1)));
-    const hung = foe.hp - damage <= 0 && !!foe.hangOn;
-    foe.hp = hung ? 1 : Math.max(0, foe.hp - damage);
-    if (hung) foe.hangOn = false;
-    let text = `${actor.nickname} used ${move.name}!`;
-    if (effect > 1) text += ' Super effective!';
-    if (effect < 1) text += ' Not very effective…';
-    if (crit) text += ' Critical hit!';
-    push({ side, kind: 'move', move, damage, effect, crit, target: other(side), text });
-    if (hung) push({ side: other(side), kind: 'heal', healed: 0, text: `${foe.nickname} hung on for you! (1 HP)` });
-    if (move.splash) {
-      const bench = team(b, other(side)).filter((x) => x !== foe && alive(x));
-      bench.forEach((x) => (x.hp = Math.max(1, x.hp - Math.round(damage * move.splash!))));
-      if (bench.length) push({ side, kind: 'move', move, target: other(side), text: `The blast hits the whole team!` });
-    }
-    if (move.drain && alive(actor)) {
-      const healed = Math.min(actor.maxHp - actor.hp, Math.round(damage * move.drain));
-      if (healed > 0) {
-        actor.hp += healed;
-        push({ side, kind: 'heal', move, healed, text: `${actor.nickname} drained ${healed} HP!` });
-      }
-    }
-    if (move.status && alive(foe) && !foe.status && !(foe.calm && (move.status.type === 'drowsy' || move.status.type === 'sleep')) && rng() < move.status.chance * (grade ? GRADE_STATUS[grade] : 1)) {
-      foe.status = { type: move.status.type, turns: STATUS_INFO[move.status.type].turns };
-      push({ side: other(side), kind: 'status', text: `${foe.nickname} is ${STATUS_INFO[move.status.type].label.toLowerCase()}!` });
-    }
-    if (!alive(foe)) faint(b, other(side), push);
+    resolveMove(b, side, move, rng, push, { grade });
   }
 
   // End of turn: burns, timers and energy.
@@ -547,7 +491,117 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
   return frames;
 }
 
-function faint(b: Battle, side: Side, push: (e: BattleEvent) => void) {
+
+/**
+ * Does one move for one side: power-ups, heals and attacks (dodges, damage, defense moves, status).
+ * Shared by turn battles and real-time battles. `power` overrides the move's power (real-time costs).
+ */
+export function resolveMove(b: Battle, side: Side, move: MoveDef, rng: Rng, push: (e: BattleEvent) => void, opts: { grade?: Grade; power?: number; rt?: boolean } = {}) {
+    const actor = active(b, side);
+    const foe = active(b, other(side));
+    const grade = opts.grade;
+    if (move.signature) actor.sigUsed = true;
+    const skill = grade ? GRADE_DAMAGE[grade] : 1;
+    if (move.kind === 'energy') {
+      actor.energy = Math.min(MAX_ENERGY, actor.energy + (move.energy ?? 2) + (grade === 'perfect' ? 1 : 0));
+      if (opts.rt) return;
+      push({ side, kind: 'energy', move, text: `${actor.nickname} focuses and gains ⚡⚡!` });
+      return;
+    }
+    if (move.kind === 'buff') {
+      if (opts.rt) actor.buffs[move.buff!] = rtBuffMs(move);
+      else actor.buffs[move.buff!] = (move.buffTurns ?? 3) + (grade === 'perfect' ? 1 : 0);
+      push({ side, kind: 'buff', move, text: `${actor.nickname} used ${move.name}! ${BUFF_INFO[move.buff!].label}!` });
+      return;
+    }
+    if (move.kind === 'heal') {
+      const amount = Math.round(actor.maxHp * (move.heal ?? 0.3) * (actor.personality === 'gentle' ? 1.25 : 1) * skill);
+      const before = actor.hp;
+      actor.hp = Math.min(actor.maxHp, actor.hp + amount);
+      if (move.id === 'bloom' || move.cure) actor.status = undefined;
+      push({ side, kind: 'heal', move, healed: actor.hp - before, text: `${actor.nickname} used ${move.name} and healed ${actor.hp - before} HP!` });
+      return;
+    }
+    // Attacks: dodge, damage, crit, status, drain.
+    const sa = effSpeed(actor);
+    const sd = effSpeed(foe);
+    const dodge = Math.min(0.45, Math.max(0, 0.04 + ((sd - sa) / (sd + sa)) * 0.3) + (foe.buffs.dodgeUp ? 0.25 : 0)) + (foe.perkDodge ?? 0);
+    if (foe.buffs.evade) {
+      delete foe.buffs.evade;
+      push({ side, kind: 'miss', move, target: other(side), text: `${actor.nickname} used ${move.name}… ${foe.nickname} dodged it!` });
+      return;
+    }
+    if (rng() < dodge) {
+      push({ side, kind: 'miss', move, target: other(side), text: `${actor.nickname} used ${move.name}… ${foe.nickname} dodged it!` });
+      return;
+    }
+    const effect = effectiveness(move.element, foe.element);
+    const stab = move.element === actor.element ? 1.15 : 1;
+    const crit = rng() < (actor.personality === 'lucky' ? 0.18 : 0.08);
+    const atk = actor.stats.atk * (actor.buffs.atkUp ? 1.3 : 1);
+    const def = foe.stats.def * (foe.buffs.defUp ? 1.45 : 1);
+    const slow = move.slowBonus && sa < sd ? 1.5 : 1;
+    const guard = foe.buffs.guard ? 0.6 : 1;
+    const blocked = foe.buffs.block ? 0.3 : 1;
+    const raw = (opts.power ?? move.power ?? 40) * blocked * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (HIDDEN.gestures ? 0.88 + rng() * 0.12 : 0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
+    const damage = Math.max(1, Math.round(raw * (foe.perkTough ?? 1)));
+    const hung = foe.hp - damage <= 0 && !!foe.hangOn;
+    foe.hp = hung ? 1 : Math.max(0, foe.hp - damage);
+    if (hung) foe.hangOn = false;
+    let text = `${actor.nickname} used ${move.name}!`;
+    if (effect > 1) text += ' Super effective!';
+    if (effect < 1) text += ' Not very effective…';
+    if (crit) text += ' Critical hit!';
+    push({ side, kind: 'move', move, damage, effect, crit, target: other(side), text });
+    // A real-time hit wakes a sleeping pet.
+    if (opts.rt && foe.status?.type === 'sleep' && alive(foe)) foe.status = undefined;
+    if (foe.buffs.block) {
+      delete foe.buffs.block;
+      push({ side: other(side), kind: 'buff', text: `${foe.nickname} blocked most of it!` });
+    }
+    if (hung) push({ side: other(side), kind: 'heal', healed: 0, text: `${foe.nickname} hung on for you! (1 HP)` });
+    if (foe.buffs.counter && alive(foe)) {
+      delete foe.buffs.counter;
+      const back = Math.max(1, Math.round(damage * 0.5));
+      actor.hp = Math.max(0, actor.hp - back);
+      push({ side: other(side), kind: 'move', damage: back, effect: 1, target: side, text: `${foe.nickname} countered for ${back}!` });
+      if (!alive(actor)) {
+        faint(b, side, push);
+        if (b.over) return;
+      }
+    }
+    if (move.splash) {
+      const bench = team(b, other(side)).filter((x) => x !== foe && alive(x));
+      bench.forEach((x) => (x.hp = Math.max(1, x.hp - Math.round(damage * move.splash!))));
+      if (bench.length) push({ side, kind: 'move', move, target: other(side), text: `The blast hits the whole team!` });
+    }
+    if (move.drain && alive(actor)) {
+      const healed = Math.min(actor.maxHp - actor.hp, Math.round(damage * move.drain));
+      if (healed > 0) {
+        actor.hp += healed;
+        push({ side, kind: 'heal', move, healed, text: `${actor.nickname} drained ${healed} HP!` });
+      }
+    }
+    if (move.status && alive(foe) && !foe.status && !(foe.calm && (move.status.type === 'drowsy' || move.status.type === 'sleep')) && rng() < move.status.chance * (grade ? GRADE_STATUS[grade] : 1)) {
+      foe.status = { type: move.status.type, turns: opts.rt ? RT_STATUS_MS[move.status.type] : STATUS_INFO[move.status.type].turns };
+      push({ side: other(side), kind: 'status', text: `${foe.nickname} is ${STATUS_INFO[move.status.type].label.toLowerCase()}!` });
+    }
+    if (!alive(foe)) faint(b, other(side), push);
+}
+
+/** How long each status lasts in a real-time battle (ms). Poison lasts until the pet is switched out. */
+export const RT_STATUS_MS: Record<Status, number> = { burn: 7500, soak: 6000, drowsy: 6000, stun: 1500, chill: 6000, poison: 600_000, sleep: 3500 };
+
+/** How long a power-up lasts in a real-time battle (ms). Defense moves last until used, or 8 seconds. */
+export function rtBuffMs(m: MoveDef): number {
+  if (m.id === 'shieldwall') return 10_000;
+  if (m.buff === 'block' || m.buff === 'evade' || m.buff === 'counter') return 8_000;
+  if (m.buff === 'focus') return 5_000;
+  if (m.buff === 'guard') return 5_000;
+  return 8_000;
+}
+
+export function faint(b: Battle, side: Side, push: (e: BattleEvent) => void) {
   const f = active(b, side);
   const next = team(b, side).findIndex((x) => alive(x));
   if (next === -1) {
@@ -582,7 +636,7 @@ export function liveTeamFrom(s: GameState, ids: string[]): LiveTeam {
     .map((id) => s.pets.find((p) => p.id === id))
     .filter(Boolean)
     .slice(0, TEAM_SIZE)
-    .map((p) => ({ id: p!.id, speciesId: p!.speciesId, nickname: p!.nickname, xp: p!.xp, shiny: p!.shiny, skin: p!.skin, look: p!.look, personality: p!.personality, train: p!.train, moves: p!.moves, ivs: p!.ivs, foodBoost: p!.foodBoost, friendship: p!.friendship }) as PetLike);
+    .map((p) => ({ id: p!.id, speciesId: p!.speciesId, nickname: p!.nickname, xp: p!.xp, shiny: p!.shiny, skin: p!.skin, look: p!.look, personality: p!.personality, train: p!.train, moves: p!.moves, learned: p!.learned, ivs: p!.ivs, foodBoost: p!.foodBoost, friendship: p!.friendship }) as PetLike);
   return { pets, buffs: setup.buffs, care: setup.care, streak: setup.streak };
 }
 

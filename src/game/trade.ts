@@ -5,7 +5,7 @@ import type { GameState, OwnedPet, Skin } from './types';
 import { SKINS, noteSkin } from './skins';
 import { makeId, type Rng, defaultRng } from './random';
 import { SPECIES_BY_ID } from './species';
-import { ivsOf, personalityOf, readIvs, PERSONALITIES, STATS, pointsEarned, learned, MAX_MOVES, type Ivs, type Personality, type Training } from './stats';
+import { ivsOf, personalityOf, readIvs, PERSONALITIES, STATS, pointsEarned, learned, canLearnMove, MAX_MOVES, type Ivs, type Personality, type Training } from './stats';
 import { foodCapFor } from './food';
 
 /** A pet as it travels in a trade. */
@@ -23,6 +23,8 @@ export interface TradePet {
   train?: Training;
   foodBoost?: Training;
   moves?: string[];
+  /** Moves taught with Move Charms go with the pet. */
+  learned?: string[];
   size?: SpriteSize;
 }
 
@@ -40,6 +42,7 @@ export const toTradePet = (p: OwnedPet): TradePet => ({
   ...(p.train && Object.keys(p.train).length ? { train: p.train } : {}),
   ...(p.foodBoost && Object.keys(p.foodBoost).length ? { foodBoost: p.foodBoost } : {}),
   ...(p.moves?.length ? { moves: p.moves.slice(0, MAX_MOVES) } : {}),
+  ...(p.learned?.length ? { learned: p.learned.slice(0, 40) } : {}),
 });
 
 /** Training from a trade: whole points, and never more than the pet's level has earned. */
@@ -115,7 +118,10 @@ export function applyTrade(s: GameState, tradeId: string, giveId: string, get: T
   if (train) received.train = train;
   const foodBoost = readFoodBoost(get.foodBoost);
   if (foodBoost) received.foodBoost = foodBoost;
-  const known = new Set(learned(get.speciesId, received.xp).map((m) => m.id));
+  // Charm-taught moves come along, as long as this kind of sprite could learn them.
+  const taught = Array.isArray(get.learned) ? get.learned.filter((m) => typeof m === 'string' && canLearnMove(get.speciesId, m)).slice(0, 40) : [];
+  if (taught.length) received.learned = Array.from(new Set(taught));
+  const known = new Set(learned(get.speciesId, received.xp, received.learned).map((m) => m.id));
   const moves = Array.isArray(get.moves) ? get.moves.filter((m) => typeof m === 'string' && known.has(m)).slice(0, MAX_MOVES) : [];
   if (moves.length) received.moves = moves;
   const isNew = !s.dex[get.speciesId];

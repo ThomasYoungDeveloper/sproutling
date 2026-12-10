@@ -1,3 +1,5 @@
+import { moveTint, moveTypeLabel } from './CharmIcon';
+import { moveWhat } from './MoveCharms';
 import { SizeBadge } from './SizeBadge';
 import SkinLabel from './SkinLabel';
 import { FriendHearts } from './FriendHearts';
@@ -30,7 +32,7 @@ import { useFriends } from '../state/FriendsContext';
 const TIPS = {
   hp: { title: 'HP', text: 'Fights on trips and with wild pets lower HP. Friend, live and ranked battles never do. HP heals by itself (10% an hour), and potions heal right away. A knocked-out pet rests a while before it starts healing.' },
   stats: (nature: string, fav: string | null): Tip => ({ title: 'Battle stats', text: `Every stat grows a little each level on its own. You also get 1 point every level to put where you like.${fav ? ` ${nature} pets grow ${fav} faster.` : ''} Points can't be moved once you lock them in, so choose carefully.` }),
-  moves: { title: 'Moves', text: 'Pets bring 4 moves into battle. Tap a move to take it out or put it in. Pets learn new moves as they level up. Moves cost energy; free moves build it up.' },
+  moves: { title: 'Moves', text: 'Sprites bring 4 moves into battle. Tap a move to take it out or put it in. Sprites learn new moves as they level up, and from Move Charms. In battle your energy bar fills on its own: each ⚡ is one bolt a move costs. Bigger moves cost more but hit harder for the energy.' },
   grade: { title: 'Grade', text: 'Every pet is born with hidden quality from 0 to 15 in each stat. A perfect 15 makes that stat up to 10% stronger. Raise it with Training Crystals, or by combining a spare of the same pet.' },
 };
 
@@ -65,8 +67,10 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
   const gi = St.gradeInfo(grade);
   const equipped = St.equippedMoves(pet).map((m) => m.id);
   const isActive = state.activePetId === pet.id;
-  const known = St.learnset(pet.speciesId).filter((m) => m.learn <= lv);
-  const locked = St.learnset(pet.speciesId).filter((m) => m.learn > lv).sort((x, y) => x.learn - y.learn);
+  const known = St.learned(pet.speciesId, pet.xp, pet.learned);
+  const locked = St.learnset(pet.speciesId).filter((m) => m.learn > lv && m.learn < 99).sort((x, y) => x.learn - y.learn);
+  const build = St.BUILD_INFO[St.buildOf(pet.speciesId)];
+  const sisters = St.SISTERS[sp.element].map((e) => ELEMENT_LABEL[e]);
   const maxStat: Record<St.Stat, number> = { hp: 400, atk: 110, def: 100, spd: 100 };
 
   const update = (fn: (p: OwnedPet) => OwnedPet) => apply((s) => ({ ...s, pets: s.pets.map((p) => (p.id === pet.id ? fn(p) : p)) }));
@@ -96,6 +100,7 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                 {pet.skin ? <SkinLabel skin={pet.skin} /> : null}
                 <SizeBadge pet={pet} long />
                 <Pressable onPress={() => setInfo('types')} style={[styles.chip, styles.elChip, { backgroundColor: ELEMENT_COLOR[sp.element] }]} accessibilityRole="button" accessibilityLabel={`${ELEMENT_LABEL[sp.element]} type. Open the type chart`}><ElementBadge element={sp.element} size={18} /><Text style={styles.chipText}>{ELEMENT_LABEL[sp.element]}</Text></Pressable>
+                <View style={[styles.chip, { backgroundColor: build.color }]} accessibilityLabel={`${build.label} build: ${build.pro}. ${build.con}`}><Text style={styles.chipText}>{build.label}</Text></View>
                 <Pressable onPress={() => setInfo('personality')} style={[styles.chip, styles.natureChip]} accessibilityRole="button" accessibilityLabel={`Nature: ${pers.label}. Tap for more`}>
                   <Text style={[styles.chipText, { color: '#6E56CF' }]}>{pers.label}{nb ? ` +${nb.amount} ${St.STAT_INFO[nb.stat].short}` : ''}</Text>
                   <InfoDot onPress={() => setInfo('personality')} label="nature" color="#6E56CF" />
@@ -208,7 +213,8 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
               </View>
               {known.map((m) => {
                 const on = equipped.includes(m.id);
-                const c = m.element === 'normal' ? NORMAL_COLOR : ELEMENT_COLOR[m.element];
+                const c = moveTint(m);
+                const taughtMove = (pet.learned ?? []).includes(m.id);
                 return (
                   <Pressable
                     key={m.id}
@@ -225,8 +231,8 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                   >
                     <View style={[styles.moveDot, { backgroundColor: c }]} />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.moveName}>{m.name}</Text>
-                      <Text style={styles.moveCost}>{[m.power ? `Power ${m.power}` : m.desc.replace(/\s*⚡/g, ' energy').replace(/\.$/, ''), m.cost ? `${m.cost} energy` : 'Free'].join(' · ')}</Text>
+                      <Text style={styles.moveName}>{m.name} <Text style={{ color: c, fontSize: 12 }}>{moveTypeLabel(m)}</Text>{taughtMove ? <Text style={{ color: colors.muted, fontSize: 12 }}> · charm</Text> : null}</Text>
+                      <Text style={styles.moveCost}>{`${'⚡'.repeat(St.rtCost(m))} · ${moveWhat(m).replace(/\.$/, '')}`}</Text>
                     </View>
                     {on ? <Text style={[styles.check, { backgroundColor: c }]}>✓</Text> : null}
                   </Pressable>
@@ -242,6 +248,7 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                   <Text style={[styles.check, { backgroundColor: '#E5A800' }]}>★</Text>
                 </View>
               ) : null}
+              <Text style={styles.lockedLine}>{build.label}: {build.pro.toLowerCase()}, {build.con.toLowerCase()}.{'\n'}Move Charms can teach it {ELEMENT_LABEL[sp.element]}, {sisters[0]} and {sisters[1]} moves, plus Normal and Guard moves.</Text>
               {locked.length ? <Text style={styles.lockedLine}>{locked.length} more move{locked.length === 1 ? '' : 's'} to learn · next at Lv {locked[0].learn}</Text> : null}
             </View>
           ) : null}

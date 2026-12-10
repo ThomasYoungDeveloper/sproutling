@@ -90,6 +90,8 @@ export interface OwnedPet {
   ivs?: import('./stats').Ivs;
   /** The moves this pet brings to battle (up to 4). */
   moves?: string[];
+  /** Moves taught with Move Charms (kept forever, and they go with the pet in a trade). */
+  learned?: string[];
   /** Game time (ms) until this pet can breed again. */
   restUntil?: number;
   /** Friendship hearts earned with you (see friendship.ts): levels 1 to 8. */
@@ -203,6 +205,8 @@ export interface GameState {
   gardenGuided?: boolean;
   /** Garden perks switched on (Legendary decorations; up to 3). Unset means the first 3 placed. */
   perksOn?: string[];
+  /** Move Charms bought from the shop today. */
+  charmShop?: { day: string; bought: string[] };
   /** Walks: use a potion from your bag automatically when HP drops under 25%. */
   autoPotion?: boolean;
   /** Your Partner: the main sprite that earns hearts from all your steps (shown with a heart in the garden). */

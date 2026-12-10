@@ -1,3 +1,4 @@
+import { MOVES } from '../game/stats';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './ScaledText';
@@ -112,6 +113,7 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
                 lines = [{ label: 'Coins', value: `+${r.coins}`, color: '#B8860B' }];
                 if (r.chest) lines.push({ label: `${r.chest[0].toUpperCase() + r.chest.slice(1)} chest`, value: 'Eggs tab › Chests', color: '#8A4FD8' });
                 if (r.crystals) lines.push({ label: 'Training Crystals', value: `+${r.crystals}`, color: '#4A8FE0' });
+                if (r.charm) lines.push({ label: `${MOVES[r.charm].name} charm`, value: 'Bag › Move Charms', color: '#3D8FD6' });
                 supabase.rpc('tower_report', { p_week: r.state.tower!.week, p_floor: r.cleared }).then(() => {});
               }
               return r.state;

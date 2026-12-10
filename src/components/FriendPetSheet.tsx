@@ -67,9 +67,9 @@ export default function FriendPetSheet({ pet, owner, action, onClose }: { pet: V
   const lv = levelFor(pet.xp);
   const stats = St.statsFor(pet);
   const equipped = St.equippedMoves(pet);
-  const known = St.learned(pet.speciesId, pet.xp);
+  const known = St.learned(pet.speciesId, pet.xp, (pet as { learned?: string[] }).learned);
   const also = known.filter((m) => !equipped.some((e) => e.id === m.id));
-  const later = St.learnset(pet.speciesId).filter((m) => m.learn > lv);
+  const later = St.learnset(pet.speciesId).filter((m) => m.learn > lv && m.learn < 99);
   const trained = St.pointsSpent(pet.train);
   const points = St.pointsEarned(pet.xp);
   const personality = St.PERSONALITIES[pet.personality ?? St.personalityOf({ ...pet, id: pet.id ?? pet.nickname })];

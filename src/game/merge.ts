@@ -45,6 +45,13 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     const b = base.pets?.find((x) => x.id === m.id);
     const hp = b && m.hpPct === b.hpPct ? t.hpPct : m.hpPct;
     const out = { ...winner, xp: Math.max(m.xp ?? 0, t.xp ?? 0) };
+    // Moves taught with Move Charms on either device are kept.
+    const taught = Array.from(new Set([...(m.learned ?? []), ...(t.learned ?? [])]));
+    if (taught.length) out.learned = taught;
+    // The equipped four: whichever side changed it since the last sync.
+    const bm = base.pets?.find((x) => x.id === m.id);
+    if (bm && JSON.stringify(m.moves) !== JSON.stringify(bm.moves)) out.moves = m.moves;
+    else if (bm) out.moves = t.moves;
     if (hp == null) delete out.hpPct;
     else out.hpPct = hp;
     return out;
@@ -106,6 +113,7 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     gardenPets: pick(base.gardenPets, mine.gardenPets, theirs.gardenPets),
     perksOn: pick(base.perksOn, mine.perksOn, theirs.perksOn),
     stand: pick(base.stand, mine.stand, theirs.stand),
+    charmShop: pick(base.charmShop, mine.charmShop, theirs.charmShop),
     gardenGuided: !!(mine.gardenGuided || theirs.gardenGuided) || undefined,
     lotFloor: Math.max(mine.lotFloor ?? 0, theirs.lotFloor ?? 0) || undefined,
     gardenSeen: pick(base.gardenSeen, mine.gardenSeen, theirs.gardenSeen),

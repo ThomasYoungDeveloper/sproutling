@@ -130,6 +130,23 @@ export function gradeInfo(g: number): { label: string; stars: number; color: str
 /** Stars for a grade (empty for the lowest grades, so text never starts with a stray dot). */
 export const gradeStars = (g: number) => { const n = gradeInfo(g).stars; return n === 4 ? '💯' : '⭐'.repeat(n); };
 
+/* ====================== Builds ====================== */
+
+/** How a species fights: Speedy fills energy fastest, Bruiser hits hardest, Tank takes hits, Balanced is even. */
+export type Build = 'speedy' | 'bruiser' | 'tank' | 'balanced';
+export const BUILD_INFO: Record<Build, { label: string; color: string; mult: Partial<Record<Stat, number>>; pro: string; con: string }> = {
+  speedy: { label: 'Speedy', color: '#2FB58A', mult: { spd: 1.3, atk: 0.9, hp: 0.85 }, pro: 'Energy fills fastest', con: 'Hits lighter, less HP' },
+  bruiser: { label: 'Bruiser', color: '#E5484D', mult: { atk: 1.25, spd: 0.85, def: 0.95 }, pro: 'Big moves hit hardest', con: 'A bit slow, a bit soft' },
+  tank: { label: 'Tank', color: '#9A7B5B', mult: { hp: 1.2, def: 1.25, spd: 0.75 }, pro: 'Shrugs off hits', con: 'Slow to charge' },
+  balanced: { label: 'Balanced', color: '#8A9AA0', mult: {}, pro: 'Good at everything', con: 'No standout strength' },
+};
+const BUILD_OF: Record<string, Build> = {};
+const setBuild = (b: Build, ids: string) => ids.split(' ').forEach((id) => (BUILD_OF[id] = b));
+setBuild('speedy', 'p09 p11 p13 p15 p17 p20 p21 p32 p34 p35 p40 p45 p46 p51 p59 p61 p85 p88 p89');
+setBuild('bruiser', 'p03 p05 p06 p08 p16 p19 p24 p29 p38 p47 p58 p63 p66 p68 p69 p70 p72 p79 p86');
+setBuild('tank', 'p23 p28 p30 p36 p37 p43 p50 p53 p55 p62 p64 p65 p71 p75 p77 p80 p84');
+export const buildOf = (speciesId: string): Build => BUILD_OF[speciesId] ?? 'balanced';
+
 const RARITY_TIER: Record<Rarity, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 const ELEMENT_BONUS: Record<Element, Partial<Record<Stat, number>>> = {
   ember: { atk: 3 },
@@ -171,6 +188,9 @@ export function statsFor(p: { speciesId: string; xp: number; train?: Training; f
     spd: 10 + tier * 2 + (el.spd ?? 0) + grow('spd') + (t.spd ?? 0) * STAT_INFO.spd.perPoint,
   };
   if (fav) raw[fav] *= 1.1;
+  // Build: each species leans one way (Speedy, Bruiser, Tank) or stays Balanced.
+  const bm = BUILD_INFO[buildOf(p.speciesId)].mult;
+  for (const k of ['hp', 'atk', 'def', 'spd'] as Stat[]) raw[k] *= bm[k] ?? 1;
   // Grade: a perfect stat is up to 10% stronger.
   const iv = ivsOf(p);
   for (const k of ['hp', 'atk', 'def', 'spd'] as Stat[]) raw[k] *= 1 + iv[k] / 150;
@@ -199,7 +219,7 @@ export function train(p: OwnedPet, stat: Stat): OwnedPet {
 
 export type MoveKind = 'attack' | 'heal' | 'buff' | 'energy';
 export type Status = 'burn' | 'soak' | 'drowsy' | 'stun' | 'chill' | 'poison' | 'sleep';
-export type Buff = 'atkUp' | 'defUp' | 'dodgeUp' | 'guard' | 'spdUp';
+export type Buff = 'atkUp' | 'defUp' | 'dodgeUp' | 'guard' | 'spdUp' | 'block' | 'evade' | 'counter' | 'focus';
 
 export interface MoveDef {
   id: string;
@@ -229,6 +249,8 @@ export interface MoveDef {
   /** Also hits each benched enemy pet for this share of the damage. */
   splash?: number;
   energy?: number;
+  /** A defense move (Block, Dodge, Counter, Shield Wall): shown as Guard, open to every sprite. */
+  guardMove?: boolean;
   learn: number;
   desc: string;
 }
@@ -249,7 +271,7 @@ const GESTURE_OF: Record<string, Gesture> = {
 export function gestureFor(m: MoveDef): Gesture {
   if (m.signature) return 'rhythm';
   if (GESTURE_OF[m.id]) return GESTURE_OF[m.id];
-  if (m.kind === 'buff') return m.buff === 'guard' || m.buff === 'defUp' ? 'instant' : 'mash';
+  if (m.kind === 'buff') return m.buff === 'guard' || m.buff === 'defUp' || m.guardMove ? 'instant' : 'mash';
   if (m.kind === 'heal' || m.kind === 'energy') return 'mash';
   if (m.cost >= 3) return 'hold';
   if (m.priority) return 'tap';
@@ -314,6 +336,12 @@ export const MOVES: Record<string, MoveDef> = {
   goo: { id: 'goo', name: 'Goo Ball', emoji: '🟣', element: 'toxic', kind: 'attack', cost: 1, power: 50, status: { type: 'poison', chance: 0.3 }, learn: 1, desc: '30% chance to poison.' },
   antidote: { id: 'antidote', name: 'Antidote', emoji: '🧪', element: 'toxic', kind: 'heal', cost: 2, heal: 0.25, cure: true, learn: 7, desc: 'Heal 25% and cure status.' },
   sludge: { id: 'sludge', name: 'Sludge Wave', emoji: '🫧', element: 'toxic', kind: 'attack', cost: 3, power: 120, status: { type: 'poison', chance: 0.5 }, learn: 15, desc: 'Huge damage, 50% poison.' },
+  // Defense moves, open to every sprite (Block is learned at level 6; the rest come from Move Charms).
+  block: { id: 'block', name: 'Block', emoji: '🛡️', element: 'normal', kind: 'buff', cost: 1, buff: 'block', buffTurns: 2, guardMove: true, learn: 6, desc: 'The next hit does 70% less.' },
+  evade: { id: 'evade', name: 'Dodge', emoji: '💨', element: 'normal', kind: 'buff', cost: 1, buff: 'evade', buffTurns: 2, guardMove: true, learn: 99, desc: 'The next attack misses completely.' },
+  counter: { id: 'counter', name: 'Counter', emoji: '🔁', element: 'normal', kind: 'buff', cost: 2, buff: 'counter', buffTurns: 2, guardMove: true, learn: 99, desc: 'The next hit bounces back half its damage.' },
+  shieldwall: { id: 'shieldwall', name: 'Shield Wall', emoji: '🧱', element: 'normal', kind: 'buff', cost: 2, buff: 'guard', buffTurns: 3, guardMove: true, learn: 99, desc: 'Takes much less damage for 10 seconds.' },
+
   puff: { id: 'puff', name: 'Poison Puff', emoji: '☁️', element: 'toxic', kind: 'attack', cost: 1, power: 20, status: { type: 'poison', chance: 1 }, learn: 4, desc: 'Weak hit that always poisons.' },
 };
 
@@ -352,16 +380,78 @@ const ELEMENT_MOVES: Record<Element, string[]> = {
 /** Every move a species can learn, in level order. */
 export function learnset(speciesId: string): MoveDef[] {
   const el = SPECIES_BY_ID[speciesId].element;
-  return [...['tackle', 'focus', 'quick', 'cry', 'snack'], ...ELEMENT_MOVES[el]].map((id) => MOVES[id]).sort((a, b) => a.learn - b.learn);
+  return [...['tackle', 'focus', 'quick', 'block', 'cry', 'snack'], ...ELEMENT_MOVES[el]].map((id) => MOVES[id]).sort((a, b) => a.learn - b.learn);
 }
 
-export const learned = (speciesId: string, xp: number) => learnset(speciesId).filter((m) => m.learn <= levelFor(xp));
+/** Moves a pet knows: its level-up moves plus any taught with Move Charms (`extra`). */
+export const learned = (speciesId: string, xp: number, extra?: string[]) => {
+  const base = learnset(speciesId).filter((m) => m.learn <= levelFor(xp));
+  const have = new Set(base.map((m) => m.id));
+  const taught = (extra ?? []).filter((id) => MOVES[id] && !have.has(id) && canLearnMove(speciesId, id)).map((id) => MOVES[id]);
+  return [...base, ...taught];
+};
+
+/* ====================== Sister types and Move Charms ====================== */
+
+/** Besides its own type, each type can learn moves of two sister types that fit it (Tide: Frost and Moon). */
+export const SISTERS: Record<Element, [Element, Element]> = {
+  tide: ['frost', 'moon'],
+  ember: ['spark', 'stone'],
+  flower: ['stone', 'wind'],
+  moon: ['tide', 'frost'],
+  stone: ['ember', 'toxic'],
+  spark: ['wind', 'ember'],
+  frost: ['tide', 'wind'],
+  wind: ['spark', 'ember'],
+  toxic: ['moon', 'flower'],
+};
+
+/** Every move a Move Charm can teach: all type moves, the normal moves and the defense moves (never signatures). */
+export const CHARM_MOVES: string[] = Object.keys(MOVES);
+
+/** Whether a species could ever know this move (from leveling up or a charm). */
+export function canLearnMove(speciesId: string, moveId: string): boolean {
+  const m = MOVES[moveId];
+  if (!m || m.signature) return false;
+  if (m.element === 'normal') return true;
+  const el = SPECIES_BY_ID[speciesId]?.element;
+  if (!el) return false;
+  return m.element === el || SISTERS[el].includes(m.element);
+}
+
+export type TeachCheck = 'can' | 'knows' | 'no';
+export function teachCheck(p: { speciesId: string; xp: number; learned?: string[] }, moveId: string): TeachCheck {
+  if (learned(p.speciesId, p.xp, p.learned).some((m) => m.id === moveId)) return 'knows';
+  return canLearnMove(p.speciesId, moveId) ? 'can' : 'no';
+}
+
+/* ====================== Real-time battles ====================== */
+
+/** Energy bolts a move costs in a real-time battle: quick 1, basic 2, strong 3, big 4, signature 5. */
+export function rtCost(m: MoveDef): number {
+  if (m.signature) return 5;
+  if (m.id === 'block' || m.id === 'focus') return 1;
+  if (m.id === 'evade') return 2;
+  if (m.id === 'counter' || m.id === 'shieldwall') return 3;
+  if (m.kind === 'heal') return 3;
+  if (m.kind === 'buff' || m.kind === 'energy') return 2;
+  const pw = m.power ?? 40;
+  return pw <= 45 ? 1 : pw <= 70 ? 2 : pw <= 95 ? 3 : 4;
+}
+/** Real-time damage power: bigger moves get more per bolt, so saving up pays off. */
+export function rtPower(m: MoveDef): number {
+  const c = rtCost(m);
+  const mult = c === 1 ? 1 : c === 2 ? 1.2 : c === 3 ? 1.25 : c === 4 ? 1.2 : 1.6;
+  return Math.round((m.power ?? 40) * mult);
+}
+/** Big moves glow for a moment before they land, so the other side can Block or Dodge. */
+export const rtWindupMs = (m: MoveDef) => (rtCost(m) >= 4 ? 900 : 0);
 
 export const MAX_MOVES = 4;
 
 /** The four moves a pet brings to battle: its own picks, or the best ones it knows. */
-export function equippedMoves(p: { speciesId: string; xp: number; moves?: string[] }): MoveDef[] {
-  const known = learned(p.speciesId, p.xp);
+export function equippedMoves(p: { speciesId: string; xp: number; moves?: string[]; learned?: string[] }): MoveDef[] {
+  const known = learned(p.speciesId, p.xp, p.learned);
   const knownIds = new Set(known.map((m) => m.id));
   const chosen = (p.moves ?? []).filter((id) => knownIds.has(id)).slice(0, MAX_MOVES);
   if (chosen.length) return chosen.map((id) => MOVES[id]);
@@ -378,9 +468,19 @@ export function toggleMove(p: OwnedPet, moveId: string): OwnedPet {
     if (current.length <= 1) return p;
     return { ...p, moves: current.filter((id) => id !== moveId) };
   }
-  if (!learned(p.speciesId, p.xp).some((m) => m.id === moveId)) return p;
+  if (!learned(p.speciesId, p.xp, p.learned).some((m) => m.id === moveId)) return p;
   if (current.length >= MAX_MOVES) return p;
   return { ...p, moves: [...current, moveId] };
+}
+
+/** Puts a move in a pet's four, swapping out `replace` if it already has four. */
+export function equipMove(p: OwnedPet, moveId: string, replace?: string): OwnedPet {
+  const current = equippedMoves(p).map((m) => m.id);
+  if (current.includes(moveId)) return p;
+  if (!learned(p.speciesId, p.xp, p.learned).some((m) => m.id === moveId)) return p;
+  if (current.length < MAX_MOVES) return { ...p, moves: [...current, moveId] };
+  if (!replace || !current.includes(replace)) return p;
+  return { ...p, moves: current.map((id) => (id === replace ? moveId : id)) };
 }
 
 /** Moves newly learned at exactly this level (for "learned a new move!" messages). */
