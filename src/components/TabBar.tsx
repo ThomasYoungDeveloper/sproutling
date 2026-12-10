@@ -19,9 +19,12 @@ export function TabIcon({ id, color, size = 24 }: { id: string; color: string; s
         </>
       ) : id === 'battle' ? (
         <>
-          <Path d="M4.5 4.5l9 9M4.5 4.5v3.2M4.5 4.5h3.2" {...p} />
-          <Path d="M19.5 4.5l-9 9M19.5 4.5v3.2M19.5 4.5h-3.2" {...p} />
-          <Path d="M11.2 16.2l-3.4 3.4M7.8 16.2l3.4 3.4M12.8 16.2l3.4 3.4M16.2 16.2l-3.4 3.4" {...p} />
+          {/* Two crossed swords: pointed blades, crossguards, grips and round pommels. */}
+          <Path d="M19.6 4.4L19 7l-7.8 7.8-2-2L17 5z" {...p} />
+          <Path d="M4.4 4.4L7 5l7.8 7.8-2 2L5 7z" {...p} />
+          <Path d="M7.2 11.7l5.1 5.1M9.3 14.7l-2.4 2.4M11.7 16.8l5.1-5.1M14.7 14.7l2.4 2.4" {...p} />
+          <Circle cx={5.8} cy={18.2} r={1.1} {...p} />
+          <Circle cx={18.2} cy={18.2} r={1.1} {...p} />
         </>
       ) : id === 'dex' ? (
         <>
