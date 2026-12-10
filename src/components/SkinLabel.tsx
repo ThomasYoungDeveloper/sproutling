@@ -159,7 +159,7 @@ export default function SkinLabel({ skin, size = 'sm' }: { skin: Skin; size?: 's
             <Text style={[styles.rune, { right: 8 }]}>Π</Text>
           </>
         ) : null}
-        <Text style={textStyle} numberOfLines={1}>
+        <Text style={textStyle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           {label.toUpperCase()}
         </Text>
         {s.shine && w > 0 ? (

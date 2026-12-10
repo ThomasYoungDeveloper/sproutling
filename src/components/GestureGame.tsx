@@ -85,7 +85,7 @@ export function GestureGame({ gesture, move, color, foe, onDone }: { gesture: Ex
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,22,40,0.55)' }]} />
       {props && phase === 'play' ? <Game gesture={gesture} {...props} /> : null}
       <View pointerEvents="none" style={styles.top}>
-        <Text style={styles.move} numberOfLines={1}>{move.name}</Text>
+        <Text style={styles.move} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{move.name}</Text>
         <Text style={styles.help}>{phase === 'ready' ? 'Get ready…' : HELP[gesture]}</Text>
       </View>
       {grade ? (

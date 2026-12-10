@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   levelCard: { flex: 1, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
   lv: { backgroundColor: '#F2C94C', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
   lvText: { fontSize: 11, fontWeight: '900', color: '#5A3A00' },
-  gardenName: { fontSize: 15, fontWeight: '900', color: colors.ink, flexShrink: 1 },
+  gardenName: { fontSize: 15, fontWeight: '900', color: colors.ink, flex: 1, flexShrink: 1 },
   xpTrack: { height: 6, borderRadius: 3, backgroundColor: '#EFE6D2', marginTop: 5, overflow: 'hidden' },
   xpFill: { height: '100%', borderRadius: 3, backgroundColor: '#F0A21E' },
   xpText: { fontSize: 10, fontWeight: '800', color: '#8A7A5C', marginTop: 2 },
