@@ -88,13 +88,15 @@ let nativeReady = false;
  * How loud each sound plays (0 to 1). Everything sits well under full volume so the game stays subtle;
  * the sounds you hear constantly (taps, pops, coins, chirps) are the quietest, big moments a little louder.
  */
-const MASTER = 0.45;
+const MASTER = 0.3;
 const LEVEL: Partial<Record<FileName, number>> = {
-  tap: 0.45, pop: 0.55, coin: 0.6, thud: 0.6, whoosh: 0.6, bubbles: 0.6,
-  chirp1: 0.65, chirp2: 0.65, chirp3: 0.65, chirp4: 0.65,
-  hatch: 1, win: 1, levelup: 1, chest: 1,
+  tap: 0.45, pop: 0.5, coin: 0.55, thud: 0.5, whoosh: 0.5, bubbles: 0.55,
+  chirp1: 0.6, chirp2: 0.6, chirp3: 0.6, chirp4: 0.6,
+  // battle sounds repeat every turn and the punches are sharp, so they sit low
+  hit: 0.4, special: 0.45, guard: 0.4,
+  hatch: 0.8, win: 0.75, levelup: 0.75, chest: 0.75,
 };
-const volumeOf = (name: FileName) => MASTER * (LEVEL[name] ?? 0.8);
+const volumeOf = (name: FileName) => MASTER * (LEVEL[name] ?? 0.65);
 
 function playFile(name: FileName): boolean {
   try {
