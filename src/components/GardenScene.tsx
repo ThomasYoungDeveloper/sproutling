@@ -112,6 +112,11 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
   const size = PET * scale;
   const [pos] = useState(() => new Animated.ValueXY(home));
   const [lift] = useState(() => new Animated.Value(0));
+  // Toca-style feel: a swing that follows how fast you move it, and a squish (negative stretches).
+  const [swing] = useState(() => new Animated.Value(0));
+  const [squash] = useState(() => new Animated.Value(0));
+  const lastMove = useRef({ x: 0, t: 0 });
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [z, setZ] = useState(Math.round(home.y));
   const [flip, setFlip] = useState(false);
   const [carrying, setCarrying] = useState(false);
@@ -170,7 +175,13 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
             setMood(Math.random() < 0.5 ? 'dance' : 'sweat');
             setCarrying(true);
             buzz('medium', 'whoosh');
-            Animated.spring(lift, { toValue: 1, friction: 5, useNativeDriver: false }).start();
+            // Pops up into your hand with a little stretch.
+            squash.setValue(-1);
+            Animated.parallel([
+              Animated.spring(lift, { toValue: 1, friction: 5, tension: 90, useNativeDriver: false }),
+              Animated.spring(squash, { toValue: 0, friction: 3.5, tension: 120, useNativeDriver: false }),
+            ]).start();
+            lastMove.current = { x: start.current.x, t: Date.now() };
           };
           pickUpRef.current = pickUp;
           timer.current = setTimeout(pickUp, 220);
@@ -183,6 +194,14 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
           if (!held.current) return;
           pos.setValue({ x: at.current.x + dx, y: at.current.y + dy });
           setFlip(dx < 0);
+          // It dangles from your finger: moving fast swings it the other way, then it sways back.
+          const now = Date.now();
+          const vx = (e.nativeEvent.pageX - lastMove.current.x) / Math.max(8, now - lastMove.current.t);
+          lastMove.current = { x: e.nativeEvent.pageX, t: now };
+          const tilt = Math.max(-24, Math.min(24, -vx * 30));
+          Animated.spring(swing, { toValue: tilt, friction: 6, tension: 140, useNativeDriver: false }).start();
+          if (settle.current) clearTimeout(settle.current);
+          settle.current = setTimeout(() => Animated.spring(swing, { toValue: 0, friction: 2.2, tension: 60, useNativeDriver: false }).start(), 70);
         },
         onPanResponderRelease: (e) => {
           if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -194,11 +213,22 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
             held.current = false;
             setCarrying(false);
             at.current = { x: Math.max(40, Math.min(cb.current.worldW - 40, at.current.x + dx)), y: Math.max(FLOOR_MIN, Math.min(FLOOR_MAX, at.current.y + dy)) };
-            Animated.parallel([
-              Animated.spring(pos, { toValue: at.current, friction: 6, useNativeDriver: false }),
-              Animated.sequence([Animated.timing(lift, { toValue: -0.15, duration: 140, useNativeDriver: false }), Animated.spring(lift, { toValue: 0, friction: 4, useNativeDriver: false })]),
-            ]).start();
-            buzz('light', 'thud');
+            if (settle.current) clearTimeout(settle.current);
+            // Drops down, squishes on landing, then a happy little hop.
+            Animated.spring(pos, { toValue: at.current, friction: 6, useNativeDriver: false }).start();
+            Animated.spring(swing, { toValue: 0, friction: 3, useNativeDriver: false }).start();
+            Animated.sequence([
+              Animated.timing(lift, { toValue: 0, duration: 130, easing: Easing.in(Easing.quad), useNativeDriver: false }),
+              Animated.timing(squash, { toValue: 1, duration: 70, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+              Animated.parallel([
+                Animated.spring(squash, { toValue: 0, friction: 3, tension: 140, useNativeDriver: false }),
+                Animated.sequence([
+                  Animated.timing(lift, { toValue: 0.3, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+                  Animated.timing(lift, { toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: false }),
+                ]),
+              ]),
+            ]).start(({ finished }) => finished && buzz('light'));
+            setTimeout(() => buzz('medium', 'thud'), 130);
             setZ(Math.round(at.current.y));
             cb.current.onDrop(at.current.x, at.current.y);
           } else if (Math.abs(dx) + Math.abs(dy) < 10) {
@@ -209,13 +239,16 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
           if (timer.current) clearTimeout(timer.current);
           setScrollLock(false);
           cb.current.onCarry(false);
-          if (held.current) { held.current = false; setCarrying(false); cb.current.onCarry(false); pos.setValue(at.current); lift.setValue(0); }
+          if (held.current) { held.current = false; setCarrying(false); cb.current.onCarry(false); pos.setValue(at.current); lift.setValue(0); swing.setValue(0); squash.setValue(0); }
         },
       }),
     [lift, pos], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const y = Animated.add(pos.y, lift.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -38] }));
+  // Held up above your finger (so you can still see it), not under it.
+  const HOLD = 62;
+  const liftPx = lift.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -HOLD] });
+  const y = Animated.add(pos.y, liftPx);
   return (
     <Animated.View
       {...pan.panHandlers}
@@ -225,11 +258,38 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
       onAccessibilityTap={onTap}
       style={{ position: 'absolute', left: Animated.subtract(pos.x, size / 2), top: Animated.subtract(y, size), width: size, height: size + 22, zIndex: carrying ? 1000 : z, alignItems: 'center' }}
     >
+      {/* Its shadow stays on the ground and shrinks the higher it's lifted. */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: size - size * 0.09,
+          width: size * 0.62,
+          height: size * 0.16,
+          borderRadius: size,
+          backgroundColor: '#1E2A2A',
+          opacity: lift.interpolate({ inputRange: [-1, 0, 0.05, 1], outputRange: [0, 0, 0.2, 0.12], extrapolate: 'clamp' }),
+          transform: [{ translateY: Animated.multiply(liftPx, -1) }, { scale: lift.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 1, 0.55], extrapolate: 'clamp' }) }],
+        }}
+      />
       {partner ? (
         <View style={{ position: 'absolute', top: -14, zIndex: 2 }} pointerEvents="none">
           <PixelHeart size={22} />
         </View>
       ) : null}
+      <Animated.View
+        style={{
+          transform: [
+            // Swing from the top, like it's hanging from your finger; squish from the feet.
+            { translateY: -size / 2 },
+            { rotate: swing.interpolate({ inputRange: [-30, 30], outputRange: ['-30deg', '30deg'] }) },
+            { translateY: size / 2 },
+            { translateY: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [-size * 0.06, 0, size * 0.14] }) },
+            { scaleY: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.12, 1, 0.72] }) },
+            { scaleX: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.9, 1, 1.22] }) },
+          ],
+        }}
+      >
       <Animated.View
         style={{
           transform: [
@@ -241,6 +301,7 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
         }}
       >
         <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? (mood === 'dance' ? 'joy' : 'sleepy') : 'happy'} rays={false} noShadow={carrying} />
+      </Animated.View>
       </Animated.View>
       {carrying && mood === 'sweat' ? <Sweat size={size} /> : null}
       {carrying && mood === 'dance' ? <Notes size={size} /> : null}
