@@ -3,30 +3,32 @@ import { accountLevel } from './account';
 import { partnerOf } from './friendship';
 
 /**
- * The garden grows with your account level: more sprites can live there and more lots open for decorations.
- * Level 1 starts small and close; bigger gardens scroll sideways.
+ * The garden grows with your account level: more sprites can live there and more tiles open for decorations.
+ * The garden is a square plot (n by n tiles) that always fits the screen; `lots` is how many of its tiles are open.
  */
-export const GARDEN_LEVELS: { level: number; sprites: number; lots: number }[] = [
-  { level: 1, sprites: 1, lots: 1 },
-  { level: 2, sprites: 2, lots: 2 },
-  { level: 3, sprites: 2, lots: 3 },
-  { level: 5, sprites: 3, lots: 5 },
-  { level: 8, sprites: 4, lots: 7 },
-  { level: 12, sprites: 5, lots: 9 },
-  { level: 16, sprites: 6, lots: 11 },
-  { level: 20, sprites: 8, lots: 13 },
+export const GARDEN_LEVELS: { level: number; sprites: number; lots: number; n: number }[] = [
+  { level: 1, sprites: 1, lots: 4, n: 3 },
+  { level: 2, sprites: 2, lots: 5, n: 3 },
+  { level: 3, sprites: 2, lots: 6, n: 3 },
+  { level: 5, sprites: 3, lots: 9, n: 3 },
+  { level: 8, sprites: 4, lots: 15, n: 4 },
+  { level: 12, sprites: 5, lots: 20, n: 5 },
+  { level: 16, sprites: 6, lots: 25, n: 5 },
+  { level: 20, sprites: 8, lots: 36, n: 6 },
 ];
 export const MAX_LOTS = GARDEN_LEVELS[GARDEN_LEVELS.length - 1].lots;
 
-export function gardenSize(level: number): { sprites: number; lots: number; next?: { level: number; sprites: number; lots: number } } {
+export function gardenSize(level: number): { sprites: number; lots: number; n: number; next?: { level: number; sprites: number; lots: number; n: number } } {
   let cur = GARDEN_LEVELS[0];
   for (const g of GARDEN_LEVELS) if (level >= g.level) cur = g;
   const next = GARDEN_LEVELS.find((g) => g.level > level);
-  return { sprites: cur.sprites, lots: cur.lots, next };
+  return { sprites: cur.sprites, lots: cur.lots, n: cur.n, next };
 }
 
 /** Lots you have: your level's lots, and never fewer than you had before gardens grew with level. */
-export const lotCount = (s: GameState) => Math.min(MAX_LOTS, Math.max(gardenSize(accountLevel(s)).lots, s.lotFloor ?? 0));
+export const lotCount = (s: GameState) => Math.min(gridN(s) ** 2, Math.max(gardenSize(accountLevel(s)).lots, s.lotFloor ?? 0));
+/** How many tiles across (and down) the square garden is. */
+export const gridN = (s: GameState) => gardenSize(accountLevel(s)).n;
 export const spriteRoom = (s: GameState) => Math.max(1, gardenSize(accountLevel(s)).sprites);
 
 /** Who lives in the garden: your Partner first, then your picks, up to the room you have. */

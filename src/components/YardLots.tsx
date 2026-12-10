@@ -61,7 +61,7 @@ export function LotOutlines({ lots, width, onLot }: { lots: (string | null)[]; w
         const b = lotBox(i, width);
         const pts = `${b.skew},2 ${b.w - b.skew},2 ${b.w - 2},${b.h - 2} 2,${b.h - 2}`;
         return (
-          <Pressable key={i} onPress={() => { buzz('light'); onLot(i); }} style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, zIndex: 21 }} accessibilityRole="button" accessibilityLabel={`${Y.LOT_NAMES[i]} lot: ${id ? COSMETIC_BY_ID[id]?.name : 'empty'}. Change`}>
+          <Pressable key={i} onPress={() => { buzz('light'); onLot(i); }} style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, zIndex: 21 }} accessibilityRole="button" accessibilityLabel={`Lot ${i + 1}: ${id ? COSMETIC_BY_ID[id]?.name : 'empty'}. Change`}>
             <Svg width={b.w} height={b.h}>
               <Polygon points={pts} fill={id ? 'rgba(255,216,77,0.18)' : 'rgba(255,255,255,0.3)'} stroke={id ? '#FFC83D' : '#FFFFFF'} strokeWidth={2.5} strokeDasharray={id ? undefined : '7 6'} strokeLinejoin="round" />
               {id ? null : (
@@ -78,33 +78,32 @@ export function LotOutlines({ lots, width, onLot }: { lots: (string | null)[]; w
   );
 }
 
-/** Pick what goes on one lot. */
+/** Pick a decoration for a tile. Bigger pieces show their size; ones already out move here. */
 export function LotSheet({ state, lot, onPick, onClose, onShop }: { state: GameState; lot: number; onPick: (id: string | null) => void; onClose: () => void; onShop?: () => void }) {
-  const lots = Y.lotsOf(state);
-  const here = lots[lot];
+  const placed = Y.lotsOf(state);
   const owned = Y.ownedDecor(state);
   return (
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheet}>
-        <Text style={font.title}>{Y.LOT_NAMES[lot]}</Text>
-        <Text style={font.small}>Tap a decoration to place it here. Each one fits exactly one lot.</Text>
-        <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={styles.grid}>
+        <Text style={font.title}>Place a decoration</Text>
+        <Text style={font.small}>Tap one to put it on this tile. Bigger pieces take 2 tiles, and ones already in your garden move here.</Text>
+        <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={styles.grid}>
           {owned.map((c) => {
-            const on = here === c.id;
-            const elsewhere = !on && lots.includes(c.id) ? lots.indexOf(c.id) : -1;
+            const out = placed.includes(c.id);
+            const big = Y.sizeLabel(c.id) !== '1x1';
             return (
-              <Pressable key={c.id} onPress={() => { buzz('success'); onPick(c.id); }} style={[styles.tile, on && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${c.name}${elsewhere >= 0 ? `, now on the ${Y.LOT_NAMES[elsewhere].toLowerCase()} lot` : ''}`}>
+              <Pressable key={c.id} onPress={() => { buzz('success'); onPick(c.id); }} style={styles.tile} accessibilityRole="button" accessibilityLabel={`${c.name}, ${Y.sizeLabel(c.id)}${out ? ', in your garden now' : ''}`}>
                 <View style={styles.art}><DecorArt id={c.id} size={58} /></View>
                 <Text style={styles.name} numberOfLines={1}>{c.name}</Text>
-                {elsewhere >= 0 ? <Text style={styles.where} numberOfLines={1}>On {Y.LOT_NAMES[elsewhere].toLowerCase()}</Text> : null}
+                <Text style={[styles.where, big && { color: '#7B4FD0' }]} numberOfLines={1}>{Y.sizeLabel(c.id)}{Y.isGround(c.id) ? ' · flat' : ''}{out ? ' · out' : ''}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
         {owned.length < 3 ? <Text style={font.small}>Find more decorations in the General Store and in chests.</Text> : null}
         <View style={styles.row}>
-          {here ? <Button label="Empty lot" onPress={() => { buzz('light'); onPick(null); }} /> : <Button label="Back" onPress={onClose} />}
+          <Button label="Back" onPress={onClose} />
           {onShop ? <Button primary label="Shop decor" onPress={onShop} style={{ flex: 1 }} /> : null}
         </View>
       </View>

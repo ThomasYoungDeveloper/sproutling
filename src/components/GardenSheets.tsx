@@ -79,7 +79,7 @@ export function GardenCard({ petId, onClose, onDetails }: { petId: string; onClo
   );
 }
 
-/** The Garden button: decorate lots, or pick who lives here. */
+/** The Garden button: decorate, or pick who lives here. */
 export function GardenPicker({ onClose, onDecorate }: { onClose: () => void; onDecorate: () => void }) {
   const { state, apply } = useGame();
   const room = G.spriteRoom(state);
@@ -98,10 +98,10 @@ export function GardenPicker({ onClose, onDecorate }: { onClose: () => void; onD
     <Sheet onClose={onClose}>
       <Text style={font.title}>Your garden</Text>
       <Text style={font.small}>
-        Room for <Text style={{ fontWeight: '900' }}>{room} sprite{room === 1 ? '' : 's'}</Text> and {G.lotCount(state)} lot{G.lotCount(state) === 1 ? '' : 's'}.
-        {size.next ? ` Level ${size.next.level} makes room for ${size.next.sprites} sprites and ${size.next.lots} lots.` : ''}
+        Room for <Text style={{ fontWeight: '900' }}>{room} sprite{room === 1 ? '' : 's'}</Text> and {G.lotCount(state)} open tile{G.lotCount(state) === 1 ? '' : 's'} on a {G.gridN(state)}x{G.gridN(state)} plot.
+        {size.next ? ` Level ${size.next.level} makes room for ${size.next.sprites} sprites and ${size.next.lots} tiles${size.next.n > G.gridN(state) ? ` (${size.next.n}x${size.next.n})` : ''}.` : ''}
       </Text>
-      <Button primary label="Decorate lots" onPress={onDecorate} />
+      <Button primary label="Decorate" onPress={onDecorate} />
       <PerksPanel />
       <Text style={styles.section}>Who lives here ({living.length} of {room})</Text>
       <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={styles.grid}>

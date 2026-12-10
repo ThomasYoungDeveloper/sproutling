@@ -3,7 +3,7 @@ import { hasRainbow, tiersEarned } from './badges';
 import type { GameState, Skin } from './types';
 import { equippedMoves, ivsOf, personalityOf, type Ivs, type Personality, type Training } from './stats';
 import * as A from './actions';
-import { lotsOf } from './yard';
+import { gardenCard, lotsOf } from './yard';
 import { gardenPets } from './garden';
 import { partnerOf } from './friendship';
 import { scoreDay } from './scoring';
@@ -47,7 +47,7 @@ export interface PublicCard {
   /** A Rainbow badge tier earns a rainbow frame. */
   frame?: 'rainbow';
   /** Their garden, for visiting: decorations on each lot, who lives there (team ids) and their Partner. */
-  garden?: { lots: (string | null)[]; pets: string[]; partner?: string };
+  garden?: { lots: (string | null)[]; pets: string[]; partner?: string; grid?: { n: number; open: number; items: { id: string; at: number; turn?: boolean }[] } };
   /** Their trading stand: sprites up for trade (team ids) and what they're looking for. */
   stand?: { note?: string; listed: string[]; charms?: { id: string; n: number }[] };
 }
@@ -99,7 +99,7 @@ export function buildCard(s: GameState): PublicCard {
     showcase: (s.showcase ?? []).map((id) => ({ id, tier: s.badgeTiers?.[id] ?? 0 })).filter((x) => x.tier > 0),
     ...(hasRainbow(s) ? { frame: 'rainbow' as const } : {}),
     ...(s.stand && (s.stand.listed.length || s.stand.note || s.stand.charms?.length) ? { stand: { ...(s.stand.note ? { note: s.stand.note.slice(0, 120) } : {}), listed: s.stand.listed.filter((id) => s.pets.some((p) => p.id === id)).slice(0, STAND_SIZE), ...(standCharms(s).length ? { charms: standCharms(s) } : {}) } } : {}),
-    garden: { lots: lotsOf(s), pets: gardenPets(s).map((p) => p.id), ...(partnerOf(s) ? { partner: partnerOf(s)!.id } : {}) },
+    garden: { lots: lotsOf(s), grid: gardenCard(s), pets: gardenPets(s).map((p) => p.id), ...(partnerOf(s) ? { partner: partnerOf(s)!.id } : {}) },
   };
 }
 

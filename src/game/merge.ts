@@ -107,6 +107,7 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     activePetId: activePetId && pets.some((p) => p.id === activePetId) ? activePetId : pets[0]?.id ?? null,
     scene: pick(base.scene, mine.scene, theirs.scene),
     yardLots: pick(base.yardLots, mine.yardLots, theirs.yardLots),
+    yardItems: pick(base.yardItems, mine.yardItems, theirs.yardItems),
     decorV2: !!(mine.decorV2 || theirs.decorV2) || undefined,
     careV2: !!(mine.careV2 || theirs.careV2) || undefined,
     partnerId: pick(base.partnerId, mine.partnerId, theirs.partnerId),
