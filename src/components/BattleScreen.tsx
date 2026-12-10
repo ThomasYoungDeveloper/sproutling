@@ -164,10 +164,8 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
 
   /** Plays one step and keeps its line of text on screen long enough to read. */
   const playFrame = async (f: B.Frame) => {
-    const t0 = Date.now();
-    await playStep(f);
     const text = f.event.kind === 'end' ? '' : f.event.text ?? '';
-    if (text) await wait(Math.max(0, readMs(text) - (Date.now() - t0)));
+    await Promise.all([playStep(f), text ? wait(readMs(text)) : null]);
   };
 
   /** Animates one step of the turn, then shows the battle as it is after that step. */
