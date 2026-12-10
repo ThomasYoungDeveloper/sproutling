@@ -84,6 +84,18 @@ const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, A5 = 880, D5 = 587.33,
 /** Phone app: one preloaded player per sound, created on first use. */
 const players: Partial<Record<FileName, any>> = {};
 let nativeReady = false;
+/**
+ * How loud each sound plays (0 to 1). Everything sits well under full volume so the game stays subtle;
+ * the sounds you hear constantly (taps, pops, coins, chirps) are the quietest, big moments a little louder.
+ */
+const MASTER = 0.45;
+const LEVEL: Partial<Record<FileName, number>> = {
+  tap: 0.45, pop: 0.55, coin: 0.6, thud: 0.6, whoosh: 0.6, bubbles: 0.6,
+  chirp1: 0.65, chirp2: 0.65, chirp3: 0.65, chirp4: 0.65,
+  hatch: 1, win: 1, levelup: 1, chest: 1,
+};
+const volumeOf = (name: FileName) => MASTER * (LEVEL[name] ?? 0.8);
+
 function playFile(name: FileName): boolean {
   try {
     const { createAudioPlayer, setAudioModeAsync } = require('expo-audio');
@@ -94,7 +106,10 @@ function playFile(name: FileName): boolean {
       setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
     }
     let p = players[name];
-    if (!p) p = players[name] = createAudioPlayer(SOUND_FILES[name]);
+    if (!p) {
+      p = players[name] = createAudioPlayer(SOUND_FILES[name]);
+      p.volume = volumeOf(name);
+    }
     p.seekTo(0);
     p.play();
     return true;
