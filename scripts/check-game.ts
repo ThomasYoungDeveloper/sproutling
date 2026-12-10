@@ -1477,7 +1477,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const n: Record<string, number> = {};
   for (let i = 0; i < 20000; i++) { const z = SZ.rollSize(rng); n[z] = (n[z] ?? 0) + 1; }
   ok(Math.abs(n.M / 20000 - 0.55) < 0.02 && Math.abs((n.XXL ?? 0) / 20000 - 0.01) < 0.004, 'sizes roll at the advertised odds (M ~55%, XXL ~1%)');
-  ok(SZ.sizeOf({ id: 'abc' }) === SZ.sizeOf({ id: 'abc' }) && SZ.sizeOf({ id: 'abc', size: 'XL' }) === 'XL', 'older sprites get a fixed size from their id; hatched ones keep theirs');
+  ok(SZ.sizeOf({ id: 'abc' }) === 'M' && SZ.sizeOf({ id: 'abc', size: 'XL' }) === 'XL', 'sprites from before sizes are Medium; hatched ones keep their size');
   const g: any = newGame();
   ok(g.pets.every((p: any) => SZ.SIZES.includes(SZ.sizeOf(p))), 'every sprite has a size');
 }

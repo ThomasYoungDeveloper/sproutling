@@ -1,3 +1,4 @@
+import { rollSize } from './size';
 import type { GameState, OwnedPet, Rarity, Skin } from './types';
 import { SPECIES_BY_ID, speciesOfRarity } from './species';
 import { SHINY_CHANCE } from './rarity';
@@ -66,6 +67,7 @@ export function rollStarterPet(egg: StarterEgg, hatchedOn: string, rng: Rng = de
     ...(egg.skin ? { skin: egg.skin } : {}),
     personality: randomPersonality(rng),
     ivs: rollIvs(rng),
+    size: rollSize(rng),
   };
 }
 

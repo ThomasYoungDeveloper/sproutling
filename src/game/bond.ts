@@ -1,3 +1,4 @@
+import { rollSize } from './size';
 import type { Element, GameState, OwnedPet, Rarity } from './types';
 import type { WildEncounter } from './walkFinds';
 import { SPECIES_BY_ID } from './species';
@@ -133,6 +134,7 @@ export function befriend(s: GameState, encounterId: string, rng: Rng = defaultRn
       hatchedOn: A.todayKey(s),
       personality: randomPersonality(rng),
       ivs: rollIvs(rng),
+      size: rollSize(rng),
     };
     let next = update(s, encounterId, () => null);
     next = { ...next, pets: [...next.pets, joined], dex: { ...next.dex, [w.speciesId]: true }, stats: { ...next.stats, befriended: (next.stats?.befriended ?? 0) + 1 } };

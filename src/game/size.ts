@@ -1,5 +1,5 @@
 /**
- * Sprite sizes: every sprite has one, rolled when it hatches (older sprites get theirs worked out once from their id).
+ * Sprite sizes: every new sprite rolls one when it hatches. Sprites owned before sizes existed are all Medium.
  * Purely for looks, like skins: stats never change, and battles show everyone at normal size.
  */
 export type SpriteSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
@@ -29,13 +29,7 @@ function fromRoll(r: number): SpriteSize {
 
 export const rollSize = (rng: () => number = Math.random): SpriteSize => fromRoll(rng());
 
-function hash01(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 100000) / 100000;
-}
-
 export const readSize = (v: unknown): SpriteSize | undefined => (typeof v === 'string' && (SIZES as string[]).includes(v) ? (v as SpriteSize) : undefined);
 
-/** A sprite's size: the one it hatched with, or (for sprites from before sizes) a fixed one worked out from its id. */
-export const sizeOf = (p: { id?: string; size?: unknown }): SpriteSize => readSize(p.size) ?? fromRoll(hash01(`size:${p.id ?? ''}`));
+/** A sprite's size: the one it hatched with, or Medium for sprites from before sizes. */
+export const sizeOf = (p: { id?: string; size?: unknown }): SpriteSize => readSize(p.size) ?? 'M';
