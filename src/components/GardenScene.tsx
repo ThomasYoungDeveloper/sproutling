@@ -226,6 +226,12 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const [decorating, setDecorating] = useState(false);
   const [lotFor, setLotFor] = useState<number | null>(null);
   const [scrollOn, setScrollOn] = useState(true);
+  // Garden setup guide: 0 welcome, 1 who lives here, 2 place a decoration.
+  const [guide, setGuide] = useState<0 | 1 | 2 | null>(null);
+  useEffect(() => {
+    if (!state.gardenGuided && !state.careNote && state.tutorialDone && state.pets.length && guide === null) setGuide(0);
+  }, [state.gardenGuided, state.careNote, state.tutorialDone, state.pets.length, guide]);
+  const endGuide = () => { setGuide(null); apply((s) => ({ ...s, gardenGuided: true })); };
   const lots = Y.lotsOf(state);
   const n = lots.length;
   const back = Math.ceil(n / 2);
@@ -394,6 +400,39 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         </View>
       )}
 
+      {guide !== null ? (
+        <View style={styles.coachWrap} pointerEvents="box-none">
+          <PopIn key={guide}>
+            <View style={styles.coach}>
+              <Text style={styles.coachStep}>{guide === 0 ? 'NEW' : `STEP ${guide} OF 2`}</Text>
+              <Text style={styles.coachTitle}>{guide === 0 ? 'Meet your garden!' : guide === 1 ? 'Who lives in your garden?' : 'Place a decoration'}</Text>
+              <Text style={styles.coachBody}>
+                {guide === 0
+                  ? 'This is your garden: a home where your sprites hang out, play and nap. Fill it with decorations and watch it grow as you level up. Let’s set it up in two quick steps.'
+                  : guide === 1
+                    ? `You’re level ${ap.level}, so ${G.spriteRoom(state)} sprite${G.spriteRoom(state) === 1 ? '' : 's'} can live here. Pick the ones you want to show off. Level up for more sprites and more lots.`
+                    : 'Tap a glowing lot, then pick a decoration. Find more in the shop’s daily Decor stall and in chests.'}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <Pressable onPress={endGuide} style={styles.coachLater} accessibilityRole="button"><Text style={styles.coachLaterText}>Later</Text></Pressable>
+                <Pressable
+                  onPress={() => {
+                    buzz('light');
+                    if (guide === 0) setGuide(1);
+                    else if (guide === 1) overlay.open(<GardenPicker onClose={() => { overlay.close(); setGuide(2); }} onDecorate={() => { overlay.close(); setGuide(2); }} />);
+                    else { endGuide(); setDecorating(true); }
+                  }}
+                  style={styles.coachNext}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.coachNextText}>{guide === 2 ? 'Show me' : guide === 1 ? 'Pick sprites' : 'Next'}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </PopIn>
+        </View>
+      ) : null}
+
       {lotFor !== null ? (
         <LotSheet
           state={state}
@@ -480,6 +519,15 @@ const styles = StyleSheet.create({
   grew: { position: 'absolute', top: 150, alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 18, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center' },
   grewTitle: { fontSize: 18, fontWeight: '900', color: '#2FB58A' },
   grewSub: { fontSize: 12.5, fontWeight: '800', color: colors.muted },
+  coachWrap: { position: 'absolute', left: 16, right: 16, top: 150 },
+  coach: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  coachStep: { fontSize: 11, fontWeight: '900', color: '#2FB58A', letterSpacing: 0.3 },
+  coachTitle: { fontSize: 17, fontWeight: '900', color: colors.ink, marginTop: 2 },
+  coachBody: { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 4, lineHeight: 19 },
+  coachLater: { flex: 1, alignItems: 'center', borderWidth: 2, borderColor: '#DCE7E2', borderRadius: 14, paddingVertical: 9 },
+  coachLaterText: { fontWeight: '900', color: colors.ink },
+  coachNext: { flex: 1.4, alignItems: 'center', backgroundColor: '#2FB58A', borderRadius: 14, paddingVertical: 9 },
+  coachNextText: { fontWeight: '900', color: '#FFFFFF' },
   dock: { position: 'absolute', bottom: 22, alignSelf: 'center', flexDirection: 'row', gap: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 22, padding: 6 },
   dockBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14 },
   dockText: { fontWeight: '900', fontSize: 13 },
