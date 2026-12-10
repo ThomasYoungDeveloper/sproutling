@@ -43,6 +43,8 @@ type Phase = 'pick' | 'fight' | 'result';
 type Pop = { id: number; side: B.Side; text: string; color: string };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** How long a battle line stays up: enough to read it comfortably (about 1.6 to 3 seconds). */
+const readMs = (text: string) => Math.min(3000, Math.max(1600, 700 + text.length * 40));
 /** Mini type chart for one type: what to hit it with and what it beats. */
 const typeTip = (e: Element): Tip => ({
   title: `${B.ELEMENT_LABEL[e]} type`,
@@ -160,8 +162,16 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
     buzz('medium', 'whoosh');
   };
 
-  /** Animates one step of the turn, then shows the battle as it is after that step. */
+  /** Plays one step and keeps its line of text on screen long enough to read. */
   const playFrame = async (f: B.Frame) => {
+    const t0 = Date.now();
+    await playStep(f);
+    const text = f.event.kind === 'end' ? '' : f.event.text ?? '';
+    if (text) await wait(Math.max(0, readMs(text) - (Date.now() - t0)));
+  };
+
+  /** Animates one step of the turn, then shows the battle as it is after that step. */
+  const playStep = async (f: B.Frame) => {
     const ev = f.event;
     if (ev.kind === 'end') {
       setBattle(f.battle);
