@@ -337,14 +337,14 @@ export function useLiveBattle() {
       />,
     );
   const challenge = (f: Friend, onMsg?: (t: string) => void) =>
-    pick(`Live battle vs ${f.username}`, `${f.username} plays their own moves. You each pick a move every turn, and get a notification when it’s your turn. Up to ${B.TEAM_SIZE} pets.`, 'Send challenge ⚡', async (ids) => {
+    pick(`Live battle vs ${f.username}`, `A real-time battle: you both fight at the same moment. ${f.username} gets a notification; when they accept, open the battle and fight. Up to ${B.TEAM_SIZE} sprites.`, 'Send challenge ⚡', async (ids) => {
       const r = await L.challenge(f.id, B.liveTeamFrom(state, ids));
       close();
       buzz(r.ok ? 'success' : 'medium');
       onMsg?.(r.ok ? `Challenge sent! We’ll let you know when ${f.username} accepts.` : r.text);
     });
   const accept = (b: LiveBattle) =>
-    pick(`${b.friendName} challenged you!`, `Pick up to ${B.TEAM_SIZE} pets for a live battle. You each pick a move every turn.`, 'Accept ⚡', async (ids) => {
+    pick(`${b.friendName} challenged you!`, b.mode === 'rt' ? `Pick up to ${B.TEAM_SIZE} sprites. It’s real time: you both fight at the same moment, so open the battle when you’re both ready.` : `Pick up to ${B.TEAM_SIZE} pets for a live battle. You each pick a move every turn.`, 'Accept ⚡', async (ids) => {
       const r = await L.respond(b.id, true, B.liveTeamFrom(state, ids));
       close();
       const now = L.get(b.id);
@@ -358,6 +358,7 @@ function liveLine(b: LiveBattle) {
   if (b.status === 'declined') return 'Said not right now';
   if (b.status === 'cancelled') return 'Challenge expired';
   if (b.status === 'done') return b.won ? 'You won' : 'They won';
+  if (b.mode === 'rt') return 'Ready! Open it to fight in real time';
   if (b.myTurn) return `Turn ${b.turn + 1} · Your move!`;
   return `Turn ${b.turn + 1} · Waiting for their move`;
 }
@@ -480,7 +481,7 @@ export function BattleTiles({ tower, onFriends }: { tower: React.ReactNode; onFr
         <View style={[styles.arenaTile, { width: 36, height: 36, borderRadius: 11, backgroundColor: '#FDE7EC' }]}><Icon name="bolt" size={19} color="#D6456B" /></View>
         <View>
           <Text style={styles.tileTitle}>Battle a friend</Text>
-          <Text style={styles.tileSub} numberOfLines={2}>Live, turn by turn</Text>
+          <Text style={styles.tileSub} numberOfLines={2}>Live, in real time</Text>
         </View>
       </Pressable>
     </View>

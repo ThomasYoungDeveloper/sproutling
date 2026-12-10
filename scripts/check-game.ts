@@ -1581,4 +1581,26 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(r.state.items['charm:shard'] === 1 && r.state.items['charm:evade'] === 1 && r.state.items['charm:block'] === 1, 'charms move with a finished trade: you hand over yours and get theirs');
   ok(T.applyTradeMulti(r.state, 'tch1', [], [{ id: 'g1', speciesId: 'p05', nickname: 'Got', xp: 10, shiny: false }]) === null, 'a trade (and its charms) is never applied twice');
 }
+// --- live real-time battles: the host's fight, copied to the other phone ---
+{
+  const RT: any = require('../src/game/rt');
+  const Rn: any = require('../src/game/random');
+  const team = (sids: string[]) => ({ pets: sids.map((sid, i) => ({ id: sid + i, speciesId: sid, nickname: 'N' + i, xp: 4000, shiny: false })), buffs: [], care: 1, streak: 0 });
+  const c = team(['p35', 'p65']), o = team(['p27', 'p70']);
+  const host = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true });
+  const guest = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true });
+  const rng = Rn.seededRng('live');
+  for (let i = 0; i < 400 && !host.b.over; i++) {
+    RT.rtTick(host, 100, rng, false);
+    if (host.b.choose?.length) host.b.choose.forEach((sd: any) => RT.rtLead(host, B.team(host.b, sd).findIndex((f: any) => f.hp > 0), sd));
+    for (const side of ['me', 'them']) { const f = B.active(host.b, side as any); const m = B.allMoves(f).find((x: any) => RT.canRt(host, side, x)); if (m) RT.rtAct(host, side as any, { type: 'move', moveId: m.id }, rng); }
+  }
+  RT.rtApply(guest, JSON.parse(JSON.stringify(RT.rtSnap(host))));
+  const g = RT.rtFlip(guest);
+  ok(!!host.b.over && g.b.over === (host.b.over === 'win' ? 'lose' : 'win') && g.b.mine.map((f: any) => f.hp).join() === host.b.theirs.map((f: any) => f.hp).join() && Math.abs(g.en.me - host.en.them) < 0.01, 'a live fight looks the same on both phones, from each side');
+  ok(JSON.stringify(RT.rtSnap(host)).length < 3000, `live snapshots stay small (${JSON.stringify(RT.rtSnap(host)).length} bytes)`);
+  const paused = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true, hold: true });
+  const t0 = paused.t; RT.rtTick(paused, 500, rng, false);
+  ok(paused.t === t0 && RT.rtAct(paused, 'me', { type: 'move', moveId: 'tackle' }).length === 0, 'a live fight pauses while the other player is away');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

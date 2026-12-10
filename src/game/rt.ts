@@ -45,6 +45,10 @@ export interface RtState {
   ai: { plan?: string; nextAt: number };
   /** Average speed when the fight started: keeps the pace the same at every level. */
   spdRef: number;
+  /** Two real players: each side picks its own next pet when one faints. */
+  pvp?: boolean;
+  /** Paused (a live battle waiting for the other player to come back). */
+  hold?: boolean;
 }
 
 export function rtStart(b0: Battle): RtState {
@@ -81,7 +85,7 @@ export const secPerBolt = (s: RtState, side: Side) => {
   return r > 0 ? 1 / r : Infinity;
 };
 
-export const paused = (s: RtState) => !!s.b.over || (s.b.choose ?? []).includes('me');
+export const paused = (s: RtState) => !!s.b.over || !!s.hold || (s.pvp ? !!s.b.choose?.length : (s.b.choose ?? []).includes('me'));
 
 export function moveCost(m: MoveDef) {
   return rtCost(m);
@@ -114,6 +118,7 @@ function recordTimers(s: RtState) {
 
 /** The opposing side picks its next pet on its own when one faints. */
 function settleChoose(s: RtState) {
+  if (s.pvp) return;
   if (s.b.choose?.includes('them')) s.b.choose = s.b.choose.filter((x) => x !== 'them');
   if (s.b.choose && !s.b.choose.length) s.b.choose = undefined;
 }
@@ -157,7 +162,7 @@ export function rtAct(s: RtState, side: Side, a: RtAction, rng: Rng = defaultRng
     doMoveNow(s, side, m, rng, push);
     return events;
   }
-  if (paused(s) && side === 'me') return events;
+  if (paused(s) && (side === 'me' || s.pvp)) return events;
   if (s.t < s.cool[side]) return events;
   if (a.type === 'switch') {
     const t = team(s.b, side);
@@ -182,15 +187,86 @@ export function rtAct(s: RtState, side: Side, a: RtAction, rng: Rng = defaultRng
 }
 
 /** After one of your pets faints: send in the one you picked (the fight resumes). */
-export function rtLead(s: RtState, index: number): BattleEvent[] {
-  const t = s.b.mine;
-  if (!(s.b.choose ?? []).includes('me') || !t[index] || !alive(t[index])) return [];
-  s.b.mi = index;
-  s.b.choose = (s.b.choose ?? []).filter((x) => x !== 'me');
+export function rtLead(s: RtState, index: number, side: Side = 'me'): BattleEvent[] {
+  const t = team(s.b, side);
+  if (!(s.b.choose ?? []).includes(side) || !t[index] || !alive(t[index])) return [];
+  if (side === 'me') s.b.mi = index;
+  else s.b.ti = index;
+  s.b.choose = (s.b.choose ?? []).filter((x) => x !== side);
   if (!s.b.choose.length) s.b.choose = undefined;
-  if (s.windup?.side === 'them') s.windup.at = Math.max(s.windup.at, s.t + 600);
-  return [{ side: 'me', kind: 'switch', text: `Go, ${t[index].nickname}!` }];
+  if (s.windup && s.windup.side !== side) s.windup.at = Math.max(s.windup.at, s.t + 600);
+  return [{ side, kind: 'switch', text: `Go, ${t[index].nickname}!` }];
 }
+
+/* ---------------- Live real-time battles (two players) ---------------- */
+
+/** What changes during a fight, small enough to send several times a second. */
+export interface RtSnap {
+  t: number;
+  en: [number, number];
+  mi: number;
+  ti: number;
+  choose?: Side[];
+  over: Battle['over'];
+  hold?: boolean;
+  windup?: RtState['windup'];
+  maxMs: Record<string, number>;
+  cool: [number, number];
+  f: { k: string; hp: number; st?: { type: NonNullable<Battle['mine'][number]['status']>['type']; turns: number }; bf: Record<string, number>; sig?: boolean; hang?: boolean }[];
+}
+
+export function rtSnap(s: RtState): RtSnap {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    t: Math.round(s.t),
+    en: [r(s.en.me), r(s.en.them)],
+    mi: s.b.mi,
+    ti: s.b.ti,
+    ...(s.b.choose?.length ? { choose: s.b.choose } : {}),
+    over: s.b.over,
+    ...(s.hold ? { hold: true } : {}),
+    ...(s.windup ? { windup: s.windup } : {}),
+    maxMs: s.maxMs,
+    cool: [s.cool.me, s.cool.them],
+    f: [...s.b.mine, ...s.b.theirs].map((f) => ({ k: f.key, hp: f.hp, ...(f.status ? { st: { type: f.status.type, turns: Math.round(f.status.turns) } } : {}), bf: Object.fromEntries(Object.entries(f.buffs).map(([k, v]) => [k, Math.round(v ?? 0)])), ...(f.sigUsed ? { sig: true } : {}), ...(f.hangOn ? { hang: true } : {}) })),
+  };
+}
+
+/** Puts a snapshot onto a copy of the same battle (the other phone keeps the pets' fixed details). */
+export function rtApply(s: RtState, n: RtSnap) {
+  s.t = n.t;
+  s.en = { me: n.en[0], them: n.en[1] };
+  s.b.mi = n.mi;
+  s.b.ti = n.ti;
+  s.b.choose = n.choose?.length ? n.choose : undefined;
+  s.b.over = n.over;
+  s.hold = !!n.hold;
+  s.windup = n.windup;
+  s.maxMs = n.maxMs ?? {};
+  s.cool = { me: n.cool?.[0] ?? 0, them: n.cool?.[1] ?? 0 };
+  for (const x of n.f ?? []) {
+    const f = [...s.b.mine, ...s.b.theirs].find((y) => y.key === x.k);
+    if (!f) continue;
+    f.hp = Math.max(0, Math.min(f.maxHp, Number(x.hp) || 0));
+    f.status = x.st ? { type: x.st.type, turns: x.st.turns } : undefined;
+    f.buffs = { ...(x.bf ?? {}) } as typeof f.buffs;
+    f.sigUsed = !!x.sig;
+    f.hangOn = !!x.hang;
+  }
+}
+
+/** The same fight seen from the other side (for the opponent's phone). */
+export function rtFlip(s: RtState): RtState {
+  const sw = (x: Side): Side => (x === 'me' ? 'them' : 'me');
+  return {
+    ...s,
+    b: { ...s.b, mine: s.b.theirs, theirs: s.b.mine, mi: s.b.ti, ti: s.b.mi, ...(s.b.choose ? { choose: s.b.choose.map(sw) } : {}), over: s.b.over === 'win' ? 'lose' : s.b.over === 'lose' ? 'win' : null },
+    en: { me: s.en.them, them: s.en.me },
+    windup: s.windup ? { ...s.windup, side: sw(s.windup.side) } : undefined,
+    cool: { me: s.cool.them, them: s.cool.me },
+  };
+}
+export const flipEvent = (e: BattleEvent): BattleEvent => ({ ...e, side: e.side === 'me' ? 'them' : 'me', ...(e.target ? { target: e.target === 'me' ? 'them' : 'me' } : {}) });
 
 /** Moves time forward: energy, timers, burns, a big move landing, and the computer's choices. */
 export function rtTick(s: RtState, dt: number, rng: Rng = defaultRng, ai = true): BattleEvent[] {

@@ -24,6 +24,8 @@ interface Row {
   winner: string | null;
   deadline: string;
   updated_at: string;
+  /** 'rt': a real-time battle (both players online); 'turn': one move each per turn. */
+  mode?: 'turn' | 'rt';
 }
 
 /** A live battle seen from your side. */
@@ -48,6 +50,9 @@ export interface LiveBattle {
   /** The frames of the latest turn, from your side, to animate. */
   last: B.Frame[];
   myTeam: B.LiveTeam | null;
+  mode: 'turn' | 'rt';
+  challengerTeam: B.LiveTeam;
+  opponentTeam: B.LiveTeam | null;
 }
 
 interface Ctx {
@@ -55,7 +60,7 @@ interface Ctx {
   /** Battles waiting on you. */
   waiting: number;
   get: (id: string) => LiveBattle | undefined;
-  challenge: (friendId: string, team: B.LiveTeam) => Promise<{ ok: boolean; id?: string; text: string }>;
+  challenge: (friendId: string, team: B.LiveTeam, mode?: 'turn' | 'rt') => Promise<{ ok: boolean; id?: string; text: string }>;
   respond: (id: string, accept: boolean, team?: B.LiveTeam) => Promise<{ ok: boolean; text: string }>;
   move: (id: string, turn: number, action: B.Action) => Promise<{ ok: boolean; text: string }>;
   finish: (id: string, challengerWon: boolean) => Promise<void>;
@@ -108,6 +113,9 @@ export function viewOf(r: Row, me: string, name: string): LiveBattle {
     battle,
     last,
     myTeam: iChallenged ? r.challenger_team : r.opponent_team,
+    mode: r.mode === 'rt' ? 'rt' : 'turn',
+    challengerTeam: r.challenger_team,
+    opponentTeam: r.opponent_team,
   };
 }
 
@@ -165,8 +173,8 @@ export function LiveBattleProvider({ children }: { children: React.ReactNode }) 
     if (data) upsert(data as Row);
   };
 
-  const challenge: Ctx['challenge'] = async (friendId, team) => {
-    const { data, error } = await supabase.rpc('live_challenge', { friend: friendId, team });
+  const challenge: Ctx['challenge'] = async (friendId, team, mode = 'rt') => {
+    const { data, error } = await supabase.rpc('live_challenge', { friend: friendId, team, mode });
     if (error) return { ok: false, text: say('') };
     const res = String(data);
     if (!/^[0-9a-f-]{36}$/.test(res)) return { ok: false, text: say(res) };

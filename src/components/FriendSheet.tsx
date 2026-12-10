@@ -149,7 +149,7 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
               accessibilityLabel="Battle"
             >
               <Icon name="swords" size={18} color="#FFFFFF" />
-              <Text style={styles.actionText}>{battles.some((b) => b.friendId === live.id && b.myTurn) ? 'Your move!' : 'Battle'}</Text>
+              <Text style={styles.actionText}>{battles.some((b) => b.friendId === live.id && b.myTurn) ? (battles.some((b) => b.friendId === live.id && b.mode === 'rt' && b.status === 'active') ? 'Fight!' : 'Your move!') : 'Battle'}</Text>
             </Pressable>
             <Pressable
               onPress={() => {

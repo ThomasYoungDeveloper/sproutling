@@ -29,6 +29,7 @@ import { stageFor } from '../game/scoring';
 import * as B from '../game/battle';
 import { GESTURE_LABEL, gestureFor, rtCost, rtPower, type MoveDef } from '../game/stats';
 import * as RT from '../game/rt';
+import { useLiveRt, dropHostFight } from './useLiveRt';
 import Svg, { Circle } from 'react-native-svg';
 import { moveTint, moveTypeLabel } from './CharmIcon';
 import { GestureGame } from './GestureGame';
@@ -99,7 +100,9 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   const [game, setGame] = useState<MoveDef | null>(null);
   const [arenaW, setArenaW] = useState(390);
   /** Real-time battles (everything except turn-by-turn live battles with a friend). */
-  const rtOn = !live;
+  const lbNow = live ? L.get(live) : undefined;
+  const liveRt = !!live && lbNow?.mode === 'rt';
+  const rtOn = !live || liveRt;
   const rt = useRef<RT.RtState | null>(null);
   const [, setTick] = useState(0);
   const rtDone = useRef(false);
@@ -341,6 +344,15 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   // Live battles: play each new turn as soon as it arrives.
   useEffect(() => {
     if (!live || !lb || phase === 'result') return;
+    if (liveRt) {
+      // Real time: the fight runs over the live channel. Here we only catch a give-up or a claimed win.
+      if (lb.status === 'done' && !rtDone.current) {
+        rtDone.current = true;
+        dropHostFight(live);
+        endBattle(lb.won ?? false, lrt.view?.b ?? lb.battle);
+      }
+      return;
+    }
     if (lb.theirReact && lb.theirReact.at !== reactAt) {
       setReactAt(lb.theirReact.at);
       setBubble(lb.theirReact.e);
@@ -453,10 +465,22 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   fxRef.current = fxEvent;
   const endRef = useRef<(won: boolean, after: B.Battle | null) => Promise<void>>(async () => {});
   endRef.current = endBattle;
+  const lrt = useLiveRt(lbNow, liveRt && phase !== 'result', (evs, v) => evs.forEach((e) => fxRef.current(e, v.b)));
+  // A live real-time fight ends when the snapshot says so (on both phones).
+  const liveOver = liveRt ? lrt.view?.b.over ?? null : null;
+  useEffect(() => {
+    if (!liveRt || !liveOver || rtDone.current) return;
+    rtDone.current = true;
+    const after = lrt.view!.b;
+    setTimeout(() => {
+      endRef.current(liveOver === 'win', after);
+      if (live) dropHostFight(live);
+    }, 1500);
+  }, [liveOver]);
 
   // Real-time: the clock runs while you fight.
   useEffect(() => {
-    if (!rtOn || phase !== 'fight') return;
+    if (!rtOn || liveRt || phase !== 'fight') return;
     let last = Date.now();
     const id = setInterval(() => {
       const st = rt.current;
@@ -478,6 +502,11 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   }, [phase, rtOn]);
 
   const rtDo = (a: RT.RtAction) => {
+    if (liveRt) {
+      setSwitching(false);
+      lrt.act(a);
+      return;
+    }
     const st = rt.current;
     if (!st || st.b.over) return;
     const evs = RT.rtAct(st, 'me', a);
@@ -495,6 +524,11 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
     }
   };
   const rtSendIn = (i: number) => {
+    if (liveRt) {
+      lrt.lead(i);
+      faint.me.setValue(1);
+      return;
+    }
     const st = rt.current;
     if (!st) return;
     RT.rtLead(st, i).forEach((e) => fxEvent(e, st.b));
@@ -520,7 +554,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   }
 
   if (!battle) return null;
-  const st = rtOn ? rt.current : null;
+  const st = liveRt ? lrt.view : rtOn ? rt.current : null;
   const view = st ? st.b : battle;
   const me = B.active(view, 'me');
   const them = B.active(view, 'them');
@@ -542,7 +576,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         {st?.windup ? <Windup st={st} /> : null}
         {bubble ? <View style={[styles.bubble, { top: 64, right: 120 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{bubble}</Text></PopIn></View> : null}
         {myBubble ? <View style={[styles.bubble, { bottom: 150, left: 110 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{myBubble}</Text></PopIn></View> : null}
-        {live ? <View style={styles.liveTag}><Text style={styles.liveTagText}>● LIVE · Turn {(lb?.turn ?? 0) + 1}</Text></View> : null}
+        {live ? <View style={styles.liveTag}><Text style={styles.liveTagText}>{liveRt ? '● LIVE' : `● LIVE · Turn ${(lb?.turn ?? 0) + 1}`}</Text></View> : null}
         {pops.map((p) => (
           <DamagePop key={p.id} side={p.side} text={p.text} color={p.color} onDone={() => setPops((list) => list.filter((x) => x.id !== p.id))} />
         ))}
@@ -567,7 +601,22 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
       {tip ? <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]}><InfoPop tip={tip} onClose={() => setTip(null)} /></View> : null}
 
       <View style={styles.panel}>
-        {phase === 'fight' && st ? (
+        {phase === 'fight' && liveRt && st && !st.b.over && !lrt.together ? (
+          <LiveWait
+            name={opponent.name}
+            first={lrt.awayMs === Infinity}
+            awayMs={lrt.awayMs}
+            onClaim={async () => {
+              if (!live || rtDone.current) return;
+              rtDone.current = true;
+              await L.finish(live, lrt.host);
+              dropHostFight(live);
+              endRef.current(true, st.b);
+            }}
+            onGiveUp={() => { if (live) { L.forfeit(live); dropHostFight(live); } }}
+            onClose={onClose}
+          />
+        ) : phase === 'fight' && st ? (
           <RtPanel
             st={st}
             line={line}
@@ -587,7 +636,18 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
               apply(() => after);
               rtDo({ type: 'potion', heal: H.POTION_HEAL[k], label: H.POTION_ITEM[k] });
             }}
+            runLabel={liveRt ? (sureQuit ? 'Tap again to give up' : 'Give up') : 'Run away'}
             onRun={() => {
+              if (liveRt) {
+                if (!sureQuit) {
+                  setSureQuit(true);
+                  setTimeout(() => setSureQuit(false), 4000);
+                } else if (live) {
+                  L.forfeit(live);
+                  dropHostFight(live);
+                }
+                return;
+              }
               if (special && rt.current && !ended.current) {
                 ended.current = true;
                 special.onEnd(false, rt.current.b, team);
@@ -1200,9 +1260,27 @@ function RtMoveButton({ m, st, foe, onPress }: { m: MoveDef; st: RT.RtState; foe
   );
 }
 
-function RtPanel({ st, line, switching, setSwitching, onAct, onSendIn, special, potions, onPotion, onRun }: {
+/** A live real-time battle waiting for the other player (to open it, or to come back). */
+function LiveWait({ name, first, awayMs, onClaim, onGiveUp, onClose }: { name: string; first: boolean; awayMs: number; onClaim: () => void; onGiveUp: () => void; onClose: () => void }) {
+  const long = !first && awayMs > 60_000;
+  return (
+    <View style={{ gap: 10, alignItems: 'center', paddingVertical: 6 }}>
+      <Text style={styles.pickTitle}>{first ? `Waiting for ${name}…` : `${name} left the battle`}</Text>
+      <Text style={[styles.tip, { textAlign: 'center' }]}>
+        {first ? `The fight starts as soon as ${name} opens it too. You can leave and come back; it waits for you both.` : long ? `They’ve been gone over a minute. You can claim the win, or keep waiting.` : 'The fight is paused until they’re back.'}
+      </Text>
+      {long ? <Button primary label="Claim the win" onPress={onClaim} /> : null}
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <Pressable onPress={onClose} accessibilityRole="button"><Text style={styles.link}>Close for now</Text></Pressable>
+        <Pressable onPress={onGiveUp} accessibilityRole="button"><Text style={styles.run}>Give up</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+function RtPanel({ st, line, switching, setSwitching, onAct, onSendIn, special, potions, onPotion, onRun, runLabel = 'Run away' }: {
   st: RT.RtState; line: string; switching: boolean; setSwitching: (v: boolean) => void; onAct: (a: RT.RtAction) => void; onSendIn: (i: number) => void;
-  special: boolean; potions: { k: 'small' | 'full'; n: number }[]; onPotion: (k: 'small' | 'full') => void; onRun: () => void;
+  special: boolean; potions: { k: 'small' | 'full'; n: number }[]; onPotion: (k: 'small' | 'full') => void; onRun: () => void; runLabel?: string;
 }) {
   const b = st.b;
   const me = B.active(b, 'me');
@@ -1287,7 +1365,7 @@ function RtPanel({ st, line, switching, setSwitching, onAct, onSendIn, special, 
           <Text style={styles.link}>Swap sprite</Text>
         </Pressable>
         <Pressable onPress={onRun} accessibilityRole="button">
-          <Text style={styles.run}>Run away</Text>
+          <Text style={styles.run}>{runLabel}</Text>
         </Pressable>
       </View>
     </>
