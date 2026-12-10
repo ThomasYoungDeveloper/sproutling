@@ -19,6 +19,7 @@ import { levelFor, stageFor } from '../game/scoring';
 import { GIFTS_PER_DAY, GIFT_COINS } from '../game/actions';
 import { activeToday, copyText, lastSeen, shareInvite } from './friendsShared';
 import { TradesCard } from '../components/SocialPanels';
+import { MyStandCard, MyStandSheet } from '../components/Stand';
 import TeamCard from '../components/TeamCard';
 import RanksCard from '../components/RanksCard';
 import RankTag from '../components/RankTag';
@@ -195,6 +196,8 @@ export default function FriendsScreen({ initialAdd, onUsedInitialAdd, initialGui
       ))}
 
       <TradesCard />
+
+      <MyStandCard onEdit={() => overlay.open(<MyStandSheet onClose={overlay.close} />)} />
 
       <Card>
         <SectionHead title="Friends" meta={friends.length ? (giftsLeft > 0 ? `${giftsLeft} of ${GIFTS_PER_DAY} gifts left today` : `More gifts in ${resetIn}`) : undefined} />

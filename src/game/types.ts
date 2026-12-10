@@ -197,6 +197,8 @@ export interface GameState {
   trailsSeen?: import('./trails').TrailId[];
   /** The sprite you walk with (defaults to your active sprite). */
   buddyId?: string;
+  /** Your trading stand: sprites up for trade (up to 6) and what you're looking for. Friends see it on your profile. */
+  stand?: { note?: string; listed: string[] };
   /** The garden setup guide was shown (or skipped). */
   gardenGuided?: boolean;
   /** Garden perks switched on (Legendary decorations; up to 3). Unset means the first 3 placed. */

@@ -48,6 +48,9 @@ export interface Trade {
   counters: T.TradePet[] | null;
   /** Set on a request: the friend's pet that was asked for (offer is the pet given for it). */
   want: T.TradePet | null;
+  /** Coins each side added on top of its sprites. */
+  offerCoins?: number;
+  counterCoins?: number;
   expiresAt: string | null;
   updatedAt: string;
 }
@@ -77,12 +80,12 @@ interface Ctx {
   busyPetIds: Set<string>;
   /** Trades waiting on you (an offer to answer, or a counter-offer to confirm). */
   tradesForMe: number;
-  offerTrade: (friendId: string, petIds: string[]) => Promise<{ ok: boolean; text: string }>;
-  counterTrade: (tradeId: string, petIds: string[], takeIds?: string[]) => Promise<{ ok: boolean; text: string }>;
+  offerTrade: (friendId: string, petIds: string[], coins?: number) => Promise<{ ok: boolean; text: string }>;
+  counterTrade: (tradeId: string, petIds: string[], takeIds?: string[], coins?: number) => Promise<{ ok: boolean; text: string }>;
   confirmTrade: (tradeId: string) => Promise<{ ok: boolean; text: string }>;
   cancelTrade: (tradeId: string) => Promise<void>;
   /** Ask a friend for one of their pets, offering one of yours. */
-  requestTrade: (friendId: string, want: T.TradePet, petIds: string[]) => Promise<{ ok: boolean; text: string }>;
+  requestTrade: (friendId: string, want: T.TradePet, petIds: string[], coins?: number) => Promise<{ ok: boolean; text: string }>;
   /** Swap the pets on an offer you sent for a friend's pet (cancels the old offer, sends the new one). */
   changeRequest: (tradeId: string, petIds: string[]) => Promise<{ ok: boolean; text: string }>;
   /** Say yes to a friend's request: the swap happens right away. */
@@ -159,7 +162,7 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
       supabase.from('profiles').select('friend_code').eq('id', me).maybeSingle(),
       supabase.from('friendships').select('id, requester, addressee, status, created_at').order('created_at', { ascending: false }),
       supabase.from('gifts').select('recipient').eq('sender', me).eq('day', utcDay()),
-      supabase.from('trades').select('id, from_user, to_user, status, offer_pet, counter_pet, offer_pets, counter_pets, want_pet, expires_at, updated_at').order('updated_at', { ascending: false }).limit(60),
+      supabase.from('trades').select('id, from_user, to_user, status, offer_pet, counter_pet, offer_pets, counter_pets, want_pet, expires_at, updated_at, offer_coins, counter_coins').order('updated_at', { ascending: false }).limit(60),
     ]);
     if (links.error) {
       setError('Couldn’t load your friends. Try again in a moment.');
@@ -214,6 +217,8 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
             offers: (Array.isArray(t.offer_pets) && t.offer_pets.length ? t.offer_pets : [t.offer_pet]) as T.TradePet[],
             counters: (Array.isArray(t.counter_pets) && t.counter_pets.length ? t.counter_pets : t.counter_pet ? [t.counter_pet] : null) as T.TradePet[] | null,
             want: (t.want_pet as T.TradePet | null) ?? null,
+            offerCoins: (t as { offer_coins?: number }).offer_coins ?? 0,
+            counterCoins: (t as { counter_coins?: number }).counter_coins ?? 0,
             expiresAt: t.expires_at ?? null,
             updatedAt: expired ? t.expires_at! : t.updated_at,
           };
@@ -321,7 +326,8 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
       .forEach((t) => {
         const give = t.fromMe ? t.offers : t.counters!;
         const get = t.fromMe ? t.counters! : t.offers;
-        const r = T.applyTradeMulti(s, t.id, give.map((p) => p.id), get);
+        // Coins go with the sprites: you pay what you added and get what they added, less the 10% fee.
+        const r = T.applyTradeMulti(s, t.id, give.map((p) => p.id), get, { pay: t.fromMe ? t.offerCoins ?? 0 : t.counterCoins ?? 0, get: t.fromMe ? t.counterCoins ?? 0 : t.offerCoins ?? 0 });
         if (r) {
           s = r.state;
           done.push({ gave: give, got: r, friend: t.friendName });
@@ -349,15 +355,19 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
     pet_busy: 'That pet is already in another trade.',
     not_found: 'That trade isn’t open anymore.',
     already_asked: 'You already have an offer waiting for that pet.',
+    bad_coins: 'You can add up to 2,000 coins to a trade.',
+    coin_limit: 'You can put up to 2,000 coins into trades a day. Try fewer coins, or tomorrow.',
   };
 
   const offerTrade = useCallback(
-    async (friendId: string, petIds: string[]) => {
+    async (friendId: string, petIds: string[], coins = 0) => {
       const s = stateRef.current;
       const check = T.canOfferGroup(s, petIds, busyPetIds);
       if (!check.ok) return { ok: false, text: check.reason };
+      const cc = T.canAddCoins(s, coins);
+      if (!cc.ok) return { ok: false, text: cc.reason };
       const pets = petIds.map((id) => T.toTradePet(s.pets.find((p) => p.id === id)!));
-      const { data, error: err } = await supabase.rpc('trade_offer', { friend: friendId, pets, want: null });
+      const { data, error: err } = await supabase.rpc('trade_offer', { friend: friendId, pets, want: null, coins });
       await refresh();
       if (err) return { ok: false, text: 'Couldn’t reach Sproutling. Try again in a moment.' };
       return data === 'sent' ? { ok: true, text: 'Trade offer sent! They’ll pick what to offer back.' } : { ok: false, text: TRADE_MESSAGES[data as string] ?? 'Something went wrong.' };
@@ -366,12 +376,14 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const counterTrade = useCallback(
-    async (tradeId: string, petIds: string[], takeIds?: string[]) => {
+    async (tradeId: string, petIds: string[], takeIds?: string[], coins = 0) => {
       const s = stateRef.current;
       const check = T.canOfferGroup(s, petIds, busyPetIds);
       if (!check.ok) return { ok: false, text: check.reason };
+      const cc = T.canAddCoins(s, coins);
+      if (!cc.ok) return { ok: false, text: cc.reason };
       const pets = petIds.map((id) => T.toTradePet(s.pets.find((p) => p.id === id)!));
-      const { data, error: err } = await supabase.rpc('trade_counter', { trade_id: tradeId, pets, take_ids: takeIds?.length ? takeIds : null });
+      const { data, error: err } = await supabase.rpc('trade_counter', { trade_id: tradeId, pets, take_ids: takeIds?.length ? takeIds : null, coins });
       await refresh();
       if (err) return { ok: false, text: 'Couldn’t reach Sproutling. Try again in a moment.' };
       return data === 'ok' ? { ok: true, text: 'Offer sent back! The trade happens when they confirm.' } : { ok: false, text: TRADE_MESSAGES[data as string] ?? 'Something went wrong.' };
@@ -399,12 +411,14 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
   );
 
   const requestTrade = useCallback(
-    async (friendId: string, want: T.TradePet, petIds: string[]) => {
+    async (friendId: string, want: T.TradePet, petIds: string[], coins = 0) => {
       const s = stateRef.current;
       const check = T.canOfferGroup(s, petIds, busyPetIds);
       if (!check.ok) return { ok: false, text: check.reason };
+      const cc = T.canAddCoins(s, coins);
+      if (!cc.ok) return { ok: false, text: cc.reason };
       const pets = petIds.map((id) => T.toTradePet(s.pets.find((p) => p.id === id)!));
-      const { data, error: err } = await supabase.rpc('trade_offer', { friend: friendId, pets, want });
+      const { data, error: err } = await supabase.rpc('trade_offer', { friend: friendId, pets, want, coins });
       await refresh();
       if (err) return { ok: false, text: 'Couldn’t reach Sproutling. Try again in a moment.' };
       return data === 'sent' ? { ok: true, text: 'Offer sent! The trade happens if they accept.' } : { ok: false, text: TRADE_MESSAGES[data as string] ?? 'Something went wrong.' };

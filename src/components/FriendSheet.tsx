@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { useFriends, type Friend } from '../state/FriendsContext';
 import { Button, RarityBadge } from './ui';
 import { GardenVisit } from './GardenScene';
+import { StandView } from './Stand';
 import PetSprite from './PetSprite';
 import { buzz, PopIn } from './fx';
 import { colors, font, space } from '../theme';
@@ -210,6 +211,8 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
           {!live.giftedToday && giftsLeft > 0 ? <Text style={[font.tiny, { textAlign: 'center' }]}>{giftsLeft} of {GIFTS_PER_DAY} gifts left today</Text> : <Text style={[font.tiny, { textAlign: 'center' }]}>{live.giftedToday ? `You can gift ${live.username} again in ${resetIn}.` : `More gifts in ${resetIn}.`}</Text>}
           {!friendOpponent(live) ? <Text style={[font.tiny, { textAlign: 'center' }]}>{live.username} needs to hatch a pet before you can battle.</Text> : null}
           {msg ? <Text style={[font.small, { textAlign: 'center', color: colors.mintDark }]}>{msg}</Text> : null}
+
+          {card?.stand ? <StandView card={card} name={possessive} onPick={(p) => setAskPet(p)} /> : null}
 
           {card && card.team.length > 0 ? (
             <View style={styles.teamCard}>

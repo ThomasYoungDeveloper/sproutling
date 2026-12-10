@@ -2,7 +2,8 @@ import { useResetIn } from '../lib/useResetIn';
 import { HIDDEN } from '../game/features';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { accountLevel } from '../game/account';
 import { Text } from './ScaledText';
 import { Icon, type IconName } from './Icon';
 import { useLive, type LiveBattle } from '../state/LiveBattleContext';
@@ -37,11 +38,14 @@ function TradePicker({
   confirm,
   initial,
   skipBusy,
+  theirCoins = 0,
 }: {
   title: string;
   subtitle: string;
-  onSend: (petIds: string[], takeIds?: string[]) => Promise<{ ok: boolean; text: string }>;
+  onSend: (petIds: string[], takeIds?: string[], coins?: number) => Promise<{ ok: boolean; text: string }>;
   onClose: () => void;
+  /** Coins they added (shown on your side as what you'd get, after the fee). */
+  theirCoins?: number;
   /** The pets you'd get (a request, or the friend's offer). */
   get?: TradePet[];
   /** Countering a multi-pet offer: you can leave some of their pets out. */
@@ -56,6 +60,7 @@ function TradePicker({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [take, setTake] = useState<string[]>(() => (takeFrom ?? []).map((p) => p.id));
+  const [coins, setCoins] = useState(0);
   const busySet = skipBusy?.length ? new Set([...busyPetIds].filter((id) => !skipBusy.includes(id))) : busyPetIds;
   const pets = [...state.pets]
     .sort((a, b) => b.xp - a.xp)
@@ -97,13 +102,15 @@ function TradePicker({
             ) : null}
             {takeFrom && takeFrom.length > 1 ? <Text style={[font.small, { textAlign: 'center' }]}>Tap their pets to leave any out.</Text> : null}
             {mine.length && getting.length ? <FairBar give={mine} get={getting} /> : null}
+            {theirCoins > 0 ? <Text style={styles.coinsIn}>They added {theirCoins.toLocaleString()} coins: you get {T.afterFee(theirCoins).toLocaleString()} after the 10% fee</Text> : null}
+            <CoinAdd value={coins} onChange={setCoins} />
           </View>
         );
       }}
       onConfirm={async (ids) => {
         if (msg?.ok) return onClose();
         setBusy(true);
-        const r = await onSend(ids, takeFrom && take.length < takeFrom.length ? take : undefined);
+        const r = await onSend(ids, takeFrom && take.length < takeFrom.length ? take : undefined, coins);
         setBusy(false);
         setMsg(r);
         if (r.ok) {
@@ -113,6 +120,38 @@ function TradePicker({
       }}
       onClose={onClose}
     />
+  );
+}
+
+/** Add coins to your side of a trade: tap to type, or quick-add. */
+function CoinAdd({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const { state } = useGame();
+  const level = accountLevel(state);
+  if (level < T.COINS_FROM_LEVEL) return <Text style={[font.tiny, { textAlign: 'center' }]}>Adding coins to trades opens at level {T.COINS_FROM_LEVEL}.</Text>;
+  const max = Math.min(T.MAX_TRADE_COINS, state.coins);
+  const set = (n: number) => onChange(Math.max(0, Math.min(max, Math.round(n))));
+  return (
+    <View style={styles.coinBox}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={styles.coinLabel}>Add coins</Text>
+        <TextInput
+          value={value ? String(value) : ''}
+          onChangeText={(t) => set(Number(t.replace(/[^0-9]/g, '')) || 0)}
+          placeholder="0"
+          keyboardType="number-pad"
+          style={styles.coinInput}
+          accessibilityLabel="Coins to add"
+        />
+        <Text style={styles.coinMax}>of {state.coins.toLocaleString()}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[50, 100, 500].map((n) => (
+          <Pressable key={n} onPress={() => { buzz('light'); set(value + n); }} style={styles.coinQuick} accessibilityRole="button"><Text style={styles.coinQuickText}>+{n}</Text></Pressable>
+        ))}
+        {value ? <Pressable onPress={() => set(0)} style={styles.coinQuick} accessibilityRole="button"><Text style={styles.coinQuickText}>Clear</Text></Pressable> : null}
+      </View>
+      {value ? <Text style={font.tiny}>They get {T.afterFee(value).toLocaleString()} after the 10% fee. Up to {T.MAX_TRADE_COINS.toLocaleString()} coins a day in trades.</Text> : null}
+    </View>
   );
 }
 
@@ -167,7 +206,7 @@ export function useTradeOffer() {
       <TradePicker
         title={`Trade with ${friend.username}`}
         subtitle="Pick up to 3 of your pets to offer. They’ll choose pets to offer back, then you decide if it’s a deal."
-        onSend={(ids) => offerTrade(friend.id, ids)}
+        onSend={(ids, _t, coins) => offerTrade(friend.id, ids, coins)}
         onClose={close}
       />,
     );
@@ -194,7 +233,7 @@ export function AskForPet({ friend, pet, onClose }: { friend: Friend; pet: ViewP
           subtitle={`Pick up to 3 of your pets to offer for ${want.nickname}. They’re held for this trade until ${friend.username} answers. Offers last 3 days.`}
           get={[want]}
           confirm={`Send offer to ${friend.username}`}
-          onSend={(ids) => requestTrade(friend.id, want, ids)}
+          onSend={(ids, _t, coins) => requestTrade(friend.id, want, ids, coins)}
           onClose={onClose}
         />
       </View>
@@ -496,7 +535,8 @@ function TradeRow({ t, onDismiss }: { t: Trade; onDismiss?: () => void }) {
                 subtitle={`For their ${names(t.offers)}. ${t.friendName} gets the final say.`}
                 get={t.offers}
                 takeFrom={t.offers.length > 1 ? t.offers : undefined}
-                onSend={(ids, takeIds) => counterTrade(t.id, ids, takeIds)}
+                onSend={(ids, takeIds, coins) => counterTrade(t.id, ids, takeIds, coins)}
+                theirCoins={t.offerCoins ?? 0}
                 onClose={close}
               />,
             )
@@ -545,6 +585,11 @@ function TradeRow({ t, onDismiss }: { t: Trade; onDismiss?: () => void }) {
         <PetStack ps={theirs} empty={t.fromMe ? 'They pick' : 'You pick'} top={t.want || mine.length > 1 || theirs.length > 1 ? 'YOU GET' : undefined} onPress={!closed ? (p) => view(p, t.friendName) : undefined} />
       </View>
       {!closed && mine.length && theirs.length && (mine.length > 1 || theirs.length > 1) ? <FairBar give={mine} get={theirs} /> : null}
+      {(t.offerCoins || t.counterCoins) && !closed ? (() => {
+        const pay = t.fromMe ? t.offerCoins ?? 0 : t.counterCoins ?? 0;
+        const get = t.fromMe ? t.counterCoins ?? 0 : t.offerCoins ?? 0;
+        return <Text style={styles.coinsIn}>{[pay ? `You add ${pay.toLocaleString()} coins` : '', get ? `you get ${T.afterFee(get).toLocaleString()} coins (after the 10% fee)` : ''].filter(Boolean).join(', ')}</Text>;
+      })() : null}
       {closed ? (
         <View style={styles.closedRow}>
           <Text style={[font.small, { color: colors.ink, flex: 1 }]}>{text}</Text>
@@ -595,6 +640,13 @@ export function TradesCard() {
 }
 
 const styles = StyleSheet.create({
+  coinBox: { backgroundColor: '#FFF6E3', borderRadius: 14, padding: 10, gap: 6 },
+  coinLabel: { fontSize: 13, fontWeight: '900', color: '#8A5A00' },
+  coinInput: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1.5, borderColor: '#F2D38A', paddingHorizontal: 10, paddingVertical: 6, fontSize: 16, fontWeight: '900', color: colors.ink },
+  coinMax: { fontSize: 11, fontWeight: '800', color: colors.muted },
+  coinQuick: { backgroundColor: '#FFFFFF', borderRadius: 999, borderWidth: 1.5, borderColor: '#F2D38A', paddingHorizontal: 12, paddingVertical: 5 },
+  coinQuickText: { fontSize: 12, fontWeight: '900', color: '#8A5A00' },
+  coinsIn: { fontSize: 12, fontWeight: '800', color: '#8A5A00', textAlign: 'center' },
   arenaTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   arenaTile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buffHead: { fontSize: 12, fontWeight: '600', color: colors.muted, letterSpacing: 0.3, marginTop: 6 },

@@ -105,6 +105,7 @@ export function mergeSaves(base: GameState | null, mine: GameState, theirs: Game
     partnerId: pick(base.partnerId, mine.partnerId, theirs.partnerId),
     gardenPets: pick(base.gardenPets, mine.gardenPets, theirs.gardenPets),
     perksOn: pick(base.perksOn, mine.perksOn, theirs.perksOn),
+    stand: pick(base.stand, mine.stand, theirs.stand),
     gardenGuided: !!(mine.gardenGuided || theirs.gardenGuided) || undefined,
     lotFloor: Math.max(mine.lotFloor ?? 0, theirs.lotFloor ?? 0) || undefined,
     gardenSeen: pick(base.gardenSeen, mine.gardenSeen, theirs.gardenSeen),

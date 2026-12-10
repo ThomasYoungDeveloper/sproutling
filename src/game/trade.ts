@@ -1,3 +1,5 @@
+import * as A from './actions';
+import { accountLevel } from './account';
 import { readSize, sizeOf, type SpriteSize } from './size';
 import type { GameState, OwnedPet, Skin } from './types';
 import { SKINS, noteSkin } from './skins';
@@ -77,6 +79,7 @@ export function canOffer(s: GameState, petId: string, busy: Set<string>): OfferC
   if (pet.id === s.activePetId) return { ok: false, reason: 'Your active pet can’t be traded. Pick a different active pet first.' };
   if (s.expedition?.petId === pet.id) return { ok: false, reason: `${pet.nickname} is out on a trip.` };
   if (busy.has(pet.id)) return { ok: false, reason: 'That pet is already in another trade.' };
+  if (pet.hatchedOn && pet.hatchedOn === A.todayKey(s) && !pet.fromTrade) return { ok: false, reason: `${pet.nickname} just hatched. It can be traded from tomorrow.` };
   return { ok: true };
 }
 
@@ -148,6 +151,8 @@ export function canGive(s: GameState, petId: string, busy: Set<string>): OfferCh
   if (s.pets.length <= 1) return { ok: false, reason: 'You can’t trade your only pet.' };
   if (s.expedition?.petId === pet.id) return { ok: false, reason: `${pet.nickname} is out on a trip. Try again when they’re back.` };
   if (busy.has(pet.id)) return { ok: false, reason: 'That pet is already in another trade.' };
+  // New sprites can't be traded on the day they hatch (stops instant flipping).
+  if (pet.hatchedOn && pet.hatchedOn === A.todayKey(s) && !pet.fromTrade) return { ok: false, reason: `${pet.nickname} just hatched. It can be traded from tomorrow.` };
   return { ok: true };
 }
 
@@ -181,6 +186,8 @@ export function tradeValue(p: TradePet): number {
 export const groupValue = (ps: TradePet[]) => ps.reduce((a, p) => a + tradeValue(p), 0);
 
 export interface AppliedMultiTrade {
+  coinsIn?: number;
+  coinsOut?: number;
   state: GameState;
   received: OwnedPet[];
   newSpecies: string[];
@@ -190,7 +197,7 @@ export interface AppliedMultiTrade {
  * Swaps every pet in a finished trade at once (all or nothing). Safe to call more than once per trade.
  * Received pets get ids from the trade, so applying the same trade on two devices can't make copies.
  */
-export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[], gets: TradePet[]): AppliedMultiTrade | null {
+export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[], gets: TradePet[], coins: { pay: number; get: number } = { pay: 0, get: 0 }): AppliedMultiTrade | null {
   if (s.appliedTrades?.[tradeId]) return null;
   if (!gets.length || gets.some((g) => !SPECIES_BY_ID[g.speciesId])) return null;
   let next = s;
@@ -215,5 +222,20 @@ export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[]
   const pets = next.pets.filter((p) => !gone.has(p.id));
   const activePetId = pets.some((p) => p.id === next.activePetId) ? next.activePetId : received[0].id;
   const applied: Record<string, true> = { ...(s.appliedTrades ?? {}), [tradeId]: true };
-  return { state: { ...next, pets, activePetId, appliedTrades: applied }, received, newSpecies };
+  // Coins: pay what you added (never below zero), receive what they added less the 10% fee.
+  const coinsNow = Math.max(0, next.coins - Math.max(0, coins.pay)) + afterFee(Math.max(0, coins.get));
+  return { state: { ...next, pets, activePetId, appliedTrades: applied, coins: coinsNow }, received, newSpecies, coinsIn: afterFee(Math.max(0, coins.get)), coinsOut: Math.max(0, coins.pay) };
+}
+
+/** Coins in trades: a 10% fee on coins you receive, up to 2,000 a trade and 2,000 a day (checked by the server too), from account level 5. */
+export const TRADE_FEE = 0.1;
+export const MAX_TRADE_COINS = 2000;
+export const COINS_FROM_LEVEL = 5;
+export const afterFee = (n: number) => Math.floor(n * (1 - TRADE_FEE));
+export function canAddCoins(s: GameState, coins: number): OfferCheck {
+  if (!coins) return { ok: true };
+  if (coins < 0 || coins > MAX_TRADE_COINS) return { ok: false, reason: `You can add up to ${MAX_TRADE_COINS.toLocaleString()} coins to a trade.` };
+  if (accountLevel(s) < COINS_FROM_LEVEL) return { ok: false, reason: `Coins in trades open at level ${COINS_FROM_LEVEL}.` };
+  if (s.coins < coins) return { ok: false, reason: `You have ${s.coins.toLocaleString()} coins.` };
+  return { ok: true };
 }

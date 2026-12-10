@@ -113,7 +113,7 @@ ok(C.moodFor(A.today(K), new Date(2027, 1, 1, 12).getTime()) !== ('hungry' as an
 ok(Math.abs(C.careMultiplier(A.today(K)) - 1.3) < 1e-9, 'everyone gets the full 1.3x XP bonus without chores');
 ok(!C.reminders(K).some((r) => r.id === 'feed' || r.id === 'play' || r.id === 'treat'), 'no care reminders');
 // Trading
-let TR = { ...t, pets: [...t.pets, { id: 'extra1', speciesId: 'p02', nickname: 'Extra', xp: 60, shiny: false, hatchedOn: '' }] } as GameState;
+let TR = { ...t, pets: [...t.pets.map((p) => ({ ...p, hatchedOn: '2020-01-01' })), { id: 'extra1', speciesId: 'p02', nickname: 'Extra', xp: 60, shiny: false, hatchedOn: '' }] } as GameState;
 const notActive = TR.pets.find((p) => p.id !== TR.activePetId)!;
 ok(!T.canOffer(TR, TR.activePetId!, new Set()).ok, 'active pet cannot be traded');
 ok(T.canOffer(TR, notActive.id, new Set()).ok && !T.canOffer(TR, notActive.id, new Set([notActive.id])).ok, 'pet in another trade cannot be offered');
@@ -1486,5 +1486,18 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const shinies = (st: any) => { let n = 0; for (let i = 0; i < 20000; i++) { const h = A.hatch({ ...st, eggs: [egg] }, 'e', Rn.seededRng('sh' + i)); if (h?.pet.shiny) n++; } return n / 20000; };
   const plain = shinies(base), lucky = shinies(swapped);
   ok(lucky > plain * 1.1 && Math.abs(lucky - 1 / 80) < 0.004, `Shiny luck makes shinies about 25% more common (${(plain * 100).toFixed(2)}% to ${(lucky * 100).toFixed(2)}%)`);
+}
+// --- coins in trades ---
+{
+  const Tm: any = require('../src/game/trade');
+  const low: any = { ...TR, coins: 5000, account: { floor: 1 } };
+  const hi: any = { ...TR, coins: 5000, account: { floor: 6 } };
+  ok(!Tm.canAddCoins(low, 500).ok && Tm.canAddCoins(hi, 500).ok && !Tm.canAddCoins(hi, 2500).ok && !Tm.canAddCoins({ ...hi, coins: 100 }, 500).ok, 'coins in trades: from level 5, up to 2,000, only what you have');
+  const give = TR.pets.find((p) => p.id !== TR.activePetId)!;
+  const get = { id: 'zz', speciesId: 'p05', nickname: 'Got', xp: 10, shiny: false };
+  const r = Tm.applyTradeMulti({ ...hi }, 'tc1', [give.id], [get], { pay: 300, get: 1000 })!;
+  ok(r.state.coins === 5000 - 300 + 900 && r.coinsIn === 900, 'you pay what you add and get theirs less the 10% fee');
+  const fresh = { ...hi, pets: [...hi.pets, { id: 'new1', speciesId: 'p06', nickname: 'Newbie', xp: 0, shiny: false, hatchedOn: A.todayKey(hi) }] };
+  ok(!Tm.canOffer(fresh, 'new1', new Set()).ok, 'a sprite can’t be traded on the day it hatched');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

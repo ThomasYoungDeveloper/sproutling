@@ -47,6 +47,8 @@ export interface PublicCard {
   frame?: 'rainbow';
   /** Their garden, for visiting: decorations on each lot, who lives there (team ids) and their Partner. */
   garden?: { lots: (string | null)[]; pets: string[]; partner?: string };
+  /** Their trading stand: sprites up for trade (team ids) and what they're looking for. */
+  stand?: { note?: string; listed: string[] };
 }
 
 const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; ivs?: Ivs; size?: SpriteSize }, away = false): CardPet => ({
@@ -69,6 +71,8 @@ const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: num
 
 /** Friends see all your pets (up to 30), strongest first; battles use the first 3. */
 export const TEAM_SIZE = 30;
+/** Up to this many sprites on a trading stand. */
+export const STAND_SIZE = 6;
 
 export function buildCard(s: GameState): PublicCard {
   const active = A.activePet(s);
@@ -89,6 +93,7 @@ export function buildCard(s: GameState): PublicCard {
     badges: tiersEarned(s),
     showcase: (s.showcase ?? []).map((id) => ({ id, tier: s.badgeTiers?.[id] ?? 0 })).filter((x) => x.tier > 0),
     ...(hasRainbow(s) ? { frame: 'rainbow' as const } : {}),
+    ...(s.stand && (s.stand.listed.length || s.stand.note) ? { stand: { ...(s.stand.note ? { note: s.stand.note.slice(0, 120) } : {}), listed: s.stand.listed.filter((id) => s.pets.some((p) => p.id === id)).slice(0, STAND_SIZE) } } : {}),
     garden: { lots: lotsOf(s), pets: gardenPets(s).map((p) => p.id), ...(partnerOf(s) ? { partner: partnerOf(s)!.id } : {}) },
   };
 }
