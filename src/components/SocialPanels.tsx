@@ -330,7 +330,6 @@ export function useLiveBattle() {
         subtitle={subtitle}
         pets={state.pets.map((p) => ({ pet: p }))}
         max={B.TEAM_SIZE}
-        initial={B.defaultTeam(state)}
         confirmLabel={(n) => (n ? label : 'Pick at least 1 pet')}
         onConfirm={(ids) => onPick(ids)}
         onClose={close}

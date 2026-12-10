@@ -406,7 +406,6 @@ export function usePickWalker() {
                   ? `${p.nickname} is knocked out and resting. Its HP starts coming back within a few minutes.`
                   : undefined,
           }))}
-        initial={[...state.pets].sort((a, b) => b.xp - a.xp).filter((p) => levelFor(p.xp) >= place.minLevel && !H.isKnockedOut(p)).sort((a, b) => H.hpPct(b) - H.hpPct(a)).slice(0, 1).map((p) => p.id)}
         confirmLabel={() => 'Off you go!'}
         onConfirm={([id]) => {
           buzz('success');
