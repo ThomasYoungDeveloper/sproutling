@@ -3,7 +3,8 @@ import { HIDDEN } from '../game/features';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
 import PotionIcon, { POTION_COLOR } from './PotionIcon';
-import { Animated, AppState, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import { supabase } from '../lib/supabase';
@@ -932,7 +933,7 @@ function SignatureCutIn({ name, pet, color }: { name: string; pet: string; color
 }
 
 function Result({ won, lines, special, reward, raid, rp, points, name, onRematch, onClose }: { won: boolean; lines?: ResultLine[] | null; special?: SpecialBattle; reward: B.BattleReward | null; raid: { dmg: number; boss: string } | null; rp: number | null; points: number | null; name: string; onRematch?: () => void; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const nm = name === 'Wild pets' ? 'the wild pets' : name;
   return (
     <View style={{ alignItems: 'center', gap: 8 }}>

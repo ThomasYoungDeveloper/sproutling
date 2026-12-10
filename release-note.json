@@ -1,1 +1,1 @@
-{"message": "Fixed the garden getting cut off at the sides on some phones, including foldables. You can also pinch to zoom in on your garden again and drag around; zooming out stops when the whole garden fills the screen."}
+{"message": "Every screen now fits the space your phone actually gives the app, so nothing should spill off the sides on foldables like the iPhone Duo or in landscape."}

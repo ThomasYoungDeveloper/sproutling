@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import {  } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Rays } from './fx';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -300,7 +301,7 @@ function NestView({ egg }: { egg: Egg }) {
 }
 
 function NestReveal({ egg, overflow, onClose }: { egg: Egg; overflow: boolean; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const info = RARITY_INFO[egg.rarity];
   const lucky = egg.bred?.lucky;
   return (

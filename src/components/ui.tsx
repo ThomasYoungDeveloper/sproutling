@@ -1,7 +1,8 @@
 import { gradeInfo } from '../game/stats';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View, type ViewStyle, type StyleProp, type LayoutChangeEvent } from 'react-native';
-import { useWindowDimensions } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
+import {  } from 'react-native';
 import { Text } from './ScaledText';
 import { colors, radius, space, font, cardStyle, TAP } from '../theme';
 import type { Rarity } from '../game/types';
@@ -124,6 +125,6 @@ export function FitSheet({ onClose, center, children }: { onClose?: () => void; 
 
 /** Side padding that keeps a full-screen page to a readable column on wide screens (iPad, unfolded phones). */
 export function useSidePad(max = 560, min = 16) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   return Math.max(min, (width - max) / 2);
 }

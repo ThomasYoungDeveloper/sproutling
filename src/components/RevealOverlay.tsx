@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SnackIcon from './SnackIcon';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import PotionIcon, { POTION_COLOR } from './PotionIcon';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { ChestKind, OwnedPet, Rarity, Stage } from '../game/types';
@@ -175,7 +176,7 @@ function BeatFlash() {
 
 /* ---------------- Egg: tap to climb, then it opens, then each extra gets its own beat ---------------- */
 function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const [phase, setPhase] = useState<'tap' | 'flash' | 'reveal'>('tap');
   const sp = SPECIES_BY_ID[r.pet.speciesId];
   const info = RARITY_INFO[sp.rarity];
@@ -341,7 +342,7 @@ function DuplicateChoice({ pet, onDone }: { pet: OwnedPet; onDone: () => void })
 
 /* ---------------- Trade: your pet waves goodbye, theirs pops in ---------------- */
 function TradeReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'trade' }>; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const [phase, setPhase] = useState<'swap' | 'reveal'>('swap');
   const out = React.useRef(new Animated.Value(0)).current;
   const got = SPECIES_BY_ID[r.got.speciesId];
@@ -421,7 +422,7 @@ function BigChest({ kind, open }: { kind: ChestKind; open: boolean }) {
 }
 
 function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const [taps, setTaps] = useState(0);
   const [phase, setPhase] = useState<'tap' | 'flash' | 'loot'>('tap');
   const shake = useShake(taps, 10 + taps * 6);
@@ -557,7 +558,7 @@ function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; on
 
 /* ---------------- Grow: pet reaches a new stage ---------------- */
 function GrowReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'grow' }>; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const sp = SPECIES_BY_ID[r.pet.speciesId];
   useEffect(() => buzz('success', 'levelup'), []);
   return (

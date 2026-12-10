@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import Svg, { Circle, Defs, Pattern, Rect, SvgXml } from 'react-native-svg';
 import { Text } from './ScaledText';
 import PetSprite from './PetSprite';
@@ -363,7 +364,7 @@ function Notes({ size }: { size: number }) {
 export default function GardenScene({ onShop, onDressUp, onAccount, account }: { onShop?: () => void; onDressUp?: () => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null } }) {
   const { state, apply } = useGame();
   const overlay = useOverlay();
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW } = useScreenSize();
   const coinT = useCoinTarget(state.coins);
   const [decorating, setDecorating] = useState(false);
   const [lotFor, setLotFor] = useState<number | null>(null);
@@ -680,7 +681,7 @@ function PlotView({ L, n, open, items, decorating = false, sel = null, moving = 
 
 /** A friend's garden, read only: their scene, decorations and the sprites who live there. */
 export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?: number }) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW } = useScreenSize();
   const g = card.garden;
   // Newer apps send the grid; older ones only the list, laid out in order here.
   const n = g?.grid?.n ?? Math.max(3, Math.ceil(Math.sqrt(Math.max(1, (g?.lots ?? []).filter(Boolean).length * 1.5))));

@@ -4,7 +4,8 @@ import { useResetIn } from '../lib/useResetIn';
 import Coin from './Coin';
 import React, { useState } from 'react';
 import PotionIcon from './PotionIcon';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import { useGame } from '../state/GameContext';
 import { FitSheet, Button } from './ui';
@@ -30,7 +31,7 @@ function RewardLabel({ r, big }: { r: A.LoginReward; big?: boolean }) {
 
 export default function DailyLoginSheet({ onClose }: { onClose: () => void }) {
   const { state, apply } = useGame();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const wobble = useIdleWobble();
   const status = A.loginStatus(state);
   const resetIn = useResetIn();

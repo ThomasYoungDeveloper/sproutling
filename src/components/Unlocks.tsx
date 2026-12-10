@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useGame } from '../state/GameContext';
@@ -190,7 +191,7 @@ function CountUp({ to }: { to: number }) {
 export function LevelUpPopup({ onGo }: { onGo: (f: U.FeatureInfo) => void }) {
   const { state, apply } = useGame();
   const m = U.levelMoment(state);
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [page, setPage] = useState(0);
   const level = m?.level;
   const [burst2, setBurst2] = useState(0);
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
 /** A badge tier-up: rays, the old medal turns into the new one, confetti and the reward. One tier at a time. */
 export function BadgeTierUp() {
   const { state, apply } = useGame();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const p = pendingTierUp(state);
   const pop = useRef(new Animated.Value(0)).current;
   const key = p ? `${p.b.id}:${p.claimed + 1}` : '';

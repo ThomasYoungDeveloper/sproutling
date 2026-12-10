@@ -3,6 +3,7 @@ import Coin from './src/components/Coin';
 import React, { useEffect, useRef, useState } from 'react';
 import { useScrollLock } from './src/lib/scrollLock';
 import { Animated, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { ScreenSizeProvider } from './src/lib/screenSize';
 import { Text } from './src/components/ScaledText';
 import { Icon } from './src/components/Icon';
 import { CoinFlyRoot, useCoinTarget } from './src/components/CoinFly';
@@ -513,7 +514,7 @@ function SideSafe({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}>{children}</View>
+      <View style={{ flex: 1, marginLeft: insets.left, marginRight: insets.right }}><ScreenSizeProvider>{children}</ScreenSizeProvider></View>
     </View>
   );
 }

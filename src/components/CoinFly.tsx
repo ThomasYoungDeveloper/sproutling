@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { RollingNumber, buzz } from './fx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGame } from '../state/GameContext';
@@ -51,7 +52,7 @@ export function CoinFlyProvider({ coins, children }: { coins: number; children: 
   const [flight, setFlight] = useState<Flight | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   const bump = useRef(new Animated.Value(0)).current;
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const insets = useSafeAreaInsets();
 
   const register = useCallback((t: Target) => {

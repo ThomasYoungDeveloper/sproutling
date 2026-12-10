@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from '../components/ScaledText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -90,7 +91,7 @@ function Sky({ dark }: { dark?: boolean }) {
 
 function MeadowStep({ picked, onPick, onTake, onSignIn }: { picked: number | null; onPick: (i: number) => void; onTake: () => void; onSignIn: () => void }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height } = useScreenSize();
   return (
     <View style={styles.full}>
       <Sky />
@@ -167,7 +168,7 @@ function TapStep({ look, onHatch }: { look: (typeof EGG_LOOKS)[number]; onHatch:
 
 function HatchedStep({ p, onSave }: { p: PendingStarter; onSave: (nick: string) => void }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const sp = SPECIES_BY_ID[p.pet.speciesId];
   const [nick, setNick] = useState(p.pet.nickname !== sp.name ? p.pet.nickname : '');
   const info = RARITY_INFO[sp.rarity];

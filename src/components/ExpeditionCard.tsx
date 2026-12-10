@@ -7,7 +7,8 @@ import { CoinText } from './Coin';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
 import { PixelHeart } from './PixelHeart';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, ScrollView } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, ScrollView } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -169,7 +170,7 @@ function Walker({ speciesId, xp, hat, pct }: { speciesId: string; xp: number; ha
 }
 
 function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const sp = SPECIES_BY_ID[loot.speciesId];
   // Shorter phones (SE, mini, big text): a smaller scene so the button stays close.
   const short = height < 760;

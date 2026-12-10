@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './ScaledText';
@@ -177,7 +178,7 @@ export function TeachFlow({ moveId, onClose }: { moveId: string; onClose: () => 
 
 /** The fun part: the charm floats over, pops, and the sprite glows in the move's color. */
 export function TeachMoment({ pet, move, onAdd, onLater }: { pet: OwnedPet; move: MoveDef; onAdd: () => void; onLater: () => void }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const tint = moveTint(move);
   const fly = useRef(new Animated.Value(0)).current;
   const burst = useRef(new Animated.Value(0)).current;

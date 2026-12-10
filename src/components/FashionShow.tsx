@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import { supabase } from '../lib/supabase';
@@ -82,7 +83,7 @@ function Stage({ pet, size = 120 }: { pet: ShowPet; size?: number }) {
 export default function FashionShow() {
   const { state, apply } = useGame();
   const overlay = useOverlay();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const [board, setBoard] = useState<Board | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

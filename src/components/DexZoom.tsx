@@ -1,6 +1,7 @@
 import { SIZE_INFO, SIZES, sizeOf } from '../game/size';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import PetSprite from './PetSprite';
 import { Backdrop, skyNow } from './PetScene';
@@ -22,7 +23,7 @@ export default function DexZoom({ speciesId, start, onClose }: { speciesId: stri
   const { state } = useGame();
   const overlay = useOverlay();
   const sp = SPECIES_BY_ID[speciesId];
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const cardW = Math.min(360, width - 32);
   const stageH = Math.min(cardW - 40, height < 760 ? 220 : 290);
   const styles_ = dexStyles(state, speciesId);

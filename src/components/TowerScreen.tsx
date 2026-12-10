@@ -1,6 +1,7 @@
 import { MOVES } from '../game/stats';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -65,7 +66,7 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   // The header grows on narrow screens or with big text: keep the tower's top prize below it.
   const [headH, setHeadH] = useState(0);
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const t = T.towerOf(state);
   const theme = T.themeFor(t.week);
   const mates = useGuildFloors(t.week);

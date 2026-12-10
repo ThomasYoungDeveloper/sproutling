@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useGame } from '../state/GameContext';
@@ -62,7 +63,7 @@ export function useCelebrations(ready: boolean) {
 
 export function QuestBanner({ banner, onDone }: { banner: Banner; onDone: () => void }) {
   const y = useRef(new Animated.Value(-120)).current;
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   useEffect(() => {
     buzz('success', 'none');
     play('chime');
@@ -99,7 +100,7 @@ function BigChest() {
 /** All three habits done: rays, confetti, a bouncing chest and your streak. */
 export function DayComplete({ onClose, onChests }: { onClose: () => void; onChests: () => void }) {
   const { state } = useGame();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const pop = useRef(new Animated.Value(0)).current;
   const drop = useRef(new Animated.Value(0)).current;
   const streak = A.streak(state);

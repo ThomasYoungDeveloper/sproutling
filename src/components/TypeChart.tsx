@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import Svg, { Circle, Defs, G, Marker, Path, Text as SvgText } from 'react-native-svg';
 import { Text } from './ScaledText';
 import { FitSheet } from './ui';
@@ -111,7 +112,7 @@ function Wheel({ sel, onPick, size }: { sel: Element | null; onPick: (e: Element
 /** The type chart: a rock-paper-scissors wheel. Tap a type to see what it beats and what beats it. */
 export default function TypeChart({ onClose, initial = null }: { onClose: () => void; initial?: Element | null }) {
   const [sel, setSel] = useState<Element | null>(initial);
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const insets = useSafeAreaInsets();
   const size = Math.min(340, width - 40);
   const pick = (e: Element) => setSel((s) => (s === e ? null : e));

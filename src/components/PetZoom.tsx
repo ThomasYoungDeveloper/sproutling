@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import SkinLabel from './SkinLabel';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import PetSprite from './PetSprite';
 import { Backdrop, skyNow } from './PetScene';
@@ -24,7 +25,7 @@ interface ZoomPet {
 /** A big close-up of a pet in its scene, with its hat and aura. Tap anywhere to close. */
 export default function PetZoom({ pet, scene, onClose, dex }: { pet: ZoomPet; scene?: string; onClose: () => void; /** Pet-dex view: no level, plus the species' description. */ dex?: boolean }) {
   const sp = SPECIES_BY_ID[pet.speciesId];
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const size = Math.min(320, width - 80);
   const pop = useRef(new Animated.Value(0)).current;
   const bob = useRef(new Animated.Value(0)).current;

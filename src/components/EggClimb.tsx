@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useScreenSize } from '../lib/screenSize';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { eggArt } from './eggArt';
 import { Text } from './ScaledText';
@@ -77,7 +78,7 @@ function Ring({ id }: { id: number }) {
  * When the climbing is done, the next tap opens it. The player can't tell which tap that will be.
  */
 export default function EggClimb({ rarity, grade, bonus, title, color, spots, onOpen, eggId }: { rarity: Rarity; grade: number; bonus: boolean; title?: string; color?: string; spots?: string[]; onOpen: () => void; eggId?: string }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const climbs = gradeTier(grade) + 1 + (bonus ? 1 : 0);
   const [taps, setTaps] = useState(0);
   const [opening, setOpening] = useState(false);
