@@ -44,7 +44,7 @@ type Pop = { id: number; side: B.Side; text: string; color: string };
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** How long a battle line stays up: enough to read it comfortably (about 1.6 to 3 seconds). */
-const readMs = (text: string) => Math.min(3000, Math.max(1600, 700 + text.length * 40));
+const readMs = (text: string) => Math.min(1900, Math.max(950, 400 + text.length * 26));
 /** Mini type chart for one type: what to hit it with and what it beats. */
 const typeTip = (e: Element): Tip => ({
   title: `${B.ELEMENT_LABEL[e]} type`,
