@@ -70,6 +70,8 @@ export interface OwnedPet {
   xp: number;
   shiny: boolean;
   hatchedOn: string;
+  /** Size rolled at hatch (just for looks). Older sprites have none and use one worked out from their id. */
+  size?: import('./size').SpriteSize;
   /** A rare color variant, if this pet has one. */
   skin?: Skin;
   /** Battle personality (older pets get one worked out from their id). */

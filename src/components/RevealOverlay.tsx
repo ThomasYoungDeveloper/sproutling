@@ -1,3 +1,4 @@
+import { isSpecialSize, SIZE_INFO, sizeOf } from '../game/size';
 import { postMoment } from '../lib/moments';
 import { AdBonusButton } from './Ads';
 import { addCoins } from '../game/adBonus';
@@ -172,7 +173,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
           <View style={styles.rayBox}>
             <Rays color={r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
             <PopIn from={0.1}>
-              <PetSprite species={sp} stage="baby" size={220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+              <PetSprite species={sp} stage="baby" size={Math.round(220 * Math.min(1.3, Math.max(0.7, SIZE_INFO[sizeOf(r.pet)].scale)))} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
             </PopIn>
           </View>
           {r.pet.skin ? <SkinBanner skin={r.pet.skin} /> : null}
@@ -199,6 +200,14 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
           {r.pet.shiny ? (
             <PopIn delay={430}>
               <Text style={styles.shinyTag}>✦ SHINY ✦  1 in 100. Its colors are one of a kind.</Text>
+            </PopIn>
+          ) : null}
+          {isSpecialSize(sizeOf(r.pet)) ? (
+            <PopIn delay={440}>
+              <View style={[styles.sizeCall, { borderColor: SIZE_INFO[sizeOf(r.pet)].color }]}>
+                <Text style={[styles.sizeCallText, { color: SIZE_INFO[sizeOf(r.pet)].color }]}>{sizeOf(r.pet)}! {SIZE_INFO[sizeOf(r.pet)].label}</Text>
+                <Text style={styles.sizeCallSub}>Only about 1 in {Math.round(100 / SIZE_INFO[sizeOf(r.pet)].chance)} hatch this {sizeOf(r.pet) === 'XS' ? 'small' : 'big'}</Text>
+              </View>
             </PopIn>
           ) : null}
           <PopIn delay={460}>
@@ -507,6 +516,9 @@ function ShinyFlash() {
 }
 
 const styles = StyleSheet.create({
+  sizeCall: { alignSelf: 'center', backgroundColor: '#fff', borderWidth: 3, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 6, alignItems: 'center', transform: [{ rotate: '-3deg' }] },
+  sizeCallText: { fontWeight: '800', fontSize: 20 },
+  sizeCallSub: { fontSize: 12, fontWeight: '600', color: '#6C8079' },
   dupe: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center', gap: 6, maxWidth: 320, marginTop: 6 },
   dupeTag: { fontSize: 12, fontWeight: '900', letterSpacing: 0.6, color: '#8A56D6' },
   dupeText: { fontSize: 13, fontWeight: '700', color: '#1F2A2E', textAlign: 'center' },

@@ -1,3 +1,4 @@
+import { sizeOf, type SpriteSize } from './size';
 import { hasRainbow, tiersEarned } from './badges';
 import type { GameState, Skin } from './types';
 import { equippedMoves, ivsOf, personalityOf, type Ivs, type Personality, type Training } from './stats';
@@ -22,6 +23,7 @@ export interface CardPet {
   train?: Training;
   foodBoost?: Training;
   moves?: string[];
+  size?: SpriteSize;
 }
 
 /** The public snapshot of a player that friends can see. Never includes meals, sleep or other health details. */
@@ -42,7 +44,7 @@ export interface PublicCard {
   frame?: 'rainbow';
 }
 
-const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; ivs?: Ivs }, away = false): CardPet => ({
+const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; ivs?: Ivs; size?: SpriteSize }, away = false): CardPet => ({
   id: p.id,
   ...(away ? { away: true } : {}),
   speciesId: p.speciesId,
@@ -52,6 +54,7 @@ const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: num
   ...(p.skin ? { skin: p.skin } : {}),
   personality: personalityOf(p),
   ivs: ivsOf(p),
+  size: sizeOf(p),
   ...(p.train ? { train: p.train } : {}),
   ...(p.foodBoost ? { foodBoost: p.foodBoost } : {}),
   moves: equippedMoves(p).map((m) => m.id),

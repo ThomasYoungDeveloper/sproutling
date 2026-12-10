@@ -1,3 +1,4 @@
+import { SizeBadge } from './SizeBadge';
 import SkinLabel from './SkinLabel';
 import { FriendHearts } from './FriendHearts';
 import * as Fr from '../game/friendship';
@@ -94,6 +95,7 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 <RarityBadge rarity={sp.rarity} />
                 {pet.skin ? <SkinLabel skin={pet.skin} /> : null}
+                <SizeBadge pet={pet} long />
                 <Pressable onPress={() => setInfo('types')} style={[styles.chip, styles.elChip, { backgroundColor: ELEMENT_COLOR[sp.element] }]} accessibilityRole="button" accessibilityLabel={`${ELEMENT_LABEL[sp.element]} type. Open the type chart`}><ElementBadge element={sp.element} size={18} /><Text style={styles.chipText}>{ELEMENT_LABEL[sp.element]}</Text></Pressable>
                 <Pressable onPress={() => setInfo('personality')} style={[styles.chip, styles.natureChip]} accessibilityRole="button" accessibilityLabel={`Nature: ${pers.label}. Tap for more`}>
                   <Text style={[styles.chipText, { color: '#6E56CF' }]}>{pers.label}{nb ? ` +${nb.amount} ${St.STAT_INFO[nb.stat].short}` : ''}</Text>

@@ -12,6 +12,7 @@ import { gradeOf, statsFor } from '../game/stats';
 import { ELEMENT_COLOR, ELEMENT_LABEL } from '../game/battle';
 import { RARITIES } from '../game/rarity';
 import type { Element , OwnedPet } from '../game/types';
+import { SizeBadge } from './SizeBadge';
 import { HpBar, HP_COLOR, HP_LABEL } from './HpCard';
 import { hpState, hpPct } from '../game/hp';
 
@@ -182,7 +183,10 @@ export default function PetPicker({
                 <View style={[styles.lv, on && { right: 30 }]} pointerEvents="none"><Text style={styles.lvText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>Lv {levelFor(p.pet.xp)} · {gradeOf(p.pet)}%</Text></View>
                 {on && max > 1 ? <View style={styles.num}><Text style={styles.numText}>{order + 1}</Text></View> : null}
                 {on && max === 1 ? <View style={styles.num}><Text style={styles.numText}>✓</Text></View> : null}
-                <Text style={styles.name} numberOfLines={1}>{p.pet.nickname}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+                  <Text style={styles.name} numberOfLines={1}>{p.pet.nickname}</Text>
+                  <SizeBadge pet={p.pet} />
+                </View>
                 {p.showHp ? (
                   <View style={{ alignSelf: 'stretch', gap: 2 }}>
                     <HpBar pet={p.pet} height={6} />

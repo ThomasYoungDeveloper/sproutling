@@ -1,5 +1,6 @@
 import { newGame } from '../src/game/seed';
 import * as YARD from '../src/game/yard';
+import * as SZ from '../src/game/size';
 import * as KOS from '../src/game/cosmetics';
 import * as WATCH from '../src/game/watch';
 import * as A from '../src/game/actions';
@@ -1469,6 +1470,16 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   // daily coin limit
   const lim: any = { ...s, careNeeds: { ...CN.careOf(s), poopsPaid: CN.POOPS_PAID_PER_DAY } };
   ok(CN.popPoop(lim, CN.careOf(lim).poops![0].id).coins === 0, 'poop coins stop after 12 a day');
+}
+// --- sprite sizes ---
+{
+  let r = 1; const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const n: Record<string, number> = {};
+  for (let i = 0; i < 20000; i++) { const z = SZ.rollSize(rng); n[z] = (n[z] ?? 0) + 1; }
+  ok(Math.abs(n.M / 20000 - 0.55) < 0.02 && Math.abs((n.XXL ?? 0) / 20000 - 0.01) < 0.004, 'sizes roll at the advertised odds (M ~55%, XXL ~1%)');
+  ok(SZ.sizeOf({ id: 'abc' }) === SZ.sizeOf({ id: 'abc' }) && SZ.sizeOf({ id: 'abc', size: 'XL' }) === 'XL', 'older sprites get a fixed size from their id; hatched ones keep theirs');
+  const g: any = newGame();
+  ok(g.pets.every((p: any) => SZ.SIZES.includes(SZ.sizeOf(p))), 'every sprite has a size');
 }
 // --- garden lots ---
 {

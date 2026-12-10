@@ -1,3 +1,4 @@
+import { SizeBadge } from './SizeBadge';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -104,6 +105,7 @@ export default function FriendPetSheet({ pet, owner, action, onClose }: { pet: V
                 <View style={[styles.chip, { backgroundColor: colors.ink }]}><Text style={styles.chipText}>Lv {lv}</Text></View>
                 <RarityBadge rarity={sp.rarity} />
                 <View style={[styles.chip, { backgroundColor: ELEMENT_COLOR[sp.element] }]}><Text style={styles.chipText}>{ELEMENT_LABEL[sp.element]}</Text></View>
+                <SizeBadge pet={pet} long />
                 {pet.shiny ? <Text style={[font.tiny, { color: '#C99212', fontWeight: '800' }]}>✦ Shiny</Text> : null}
               </View>
               {sp.name !== pet.nickname ? <Text style={styles.sub}>{sp.name}</Text> : null}

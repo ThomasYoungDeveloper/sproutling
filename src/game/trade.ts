@@ -1,3 +1,4 @@
+import { readSize, sizeOf, type SpriteSize } from './size';
 import type { GameState, OwnedPet, Skin } from './types';
 import { SKINS, noteSkin } from './skins';
 import { makeId, type Rng, defaultRng } from './random';
@@ -20,6 +21,7 @@ export interface TradePet {
   train?: Training;
   foodBoost?: Training;
   moves?: string[];
+  size?: SpriteSize;
 }
 
 export const toTradePet = (p: OwnedPet): TradePet => ({
@@ -29,6 +31,7 @@ export const toTradePet = (p: OwnedPet): TradePet => ({
   xp: Math.max(0, Math.floor(p.xp)),
   shiny: !!p.shiny,
   hatchedOn: p.hatchedOn,
+  size: sizeOf(p),
   ...(p.skin ? { skin: p.skin } : {}),
   ivs: ivsOf(p),
   personality: personalityOf(p),
@@ -99,6 +102,7 @@ export function applyTrade(s: GameState, tradeId: string, giveId: string, get: T
     xp: Math.max(0, Math.floor(get.xp)),
     shiny: !!get.shiny,
     hatchedOn: get.hatchedOn ?? '',
+    ...(readSize(get.size) ? { size: readSize(get.size) } : {}),
     ...(get.skin && SKINS.includes(get.skin) ? { skin: get.skin } : {}),
     ...(readIvs(get.ivs) ? { ivs: readIvs(get.ivs) } : {}),
     ...(get.personality && PERSONALITIES[get.personality] ? { personality: get.personality } : {}),

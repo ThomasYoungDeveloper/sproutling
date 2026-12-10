@@ -1,3 +1,4 @@
+import { SIZE_INFO, SIZES, sizeOf } from '../game/size';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './ScaledText';
@@ -50,6 +51,9 @@ export default function DexZoom({ speciesId, start, onClose }: { speciesId: stri
     if (k !== i && k >= 0 && k < found.length) setI(k);
   };
   const cur = found[i] ?? found[0];
+  // Size records for this kind of sprite: your biggest and tiniest.
+  const sized = state.pets.filter((p) => p.speciesId === speciesId).map((p) => SIZES.indexOf(sizeOf(p)));
+  const sizeLine = sized.length > 1 ? `Your biggest: ${SIZES[Math.max(...sized)]} · tiniest: ${SIZES[Math.min(...sized)]}` : sized.length === 1 ? `Size: ${SIZE_INFO[SIZES[sized[0]]].label}` : null;
   const owned = cur.owned;
   const line = owned.length
     ? `You have ${owned.length}: ${owned.slice(0, 3).map((p) => `Lv ${levelFor(p.xp)}`).join(', ')}${owned.length > 3 ? '…' : ''}`
@@ -86,6 +90,7 @@ export default function DexZoom({ speciesId, start, onClose }: { speciesId: stri
             <View style={[styles.stylePill, { backgroundColor: styleColor(cur.key) }]}><Text style={styles.stylePillTxt}>{styleLabel(cur.key)}</Text></View>
           </View>
           <Text style={styles.owned}>{line}</Text>
+          {sizeLine ? <Text style={styles.owned}>{sizeLine}</Text> : null}
           {owned.length ? (
             <Pressable onPress={() => overlay.open(<PetSheet petId={owned[0].id} onClose={overlay.close} />)} style={({ pressed }) => [styles.btn, pressed && { opacity: 0.85 }]} accessibilityRole="button">
               <Text style={styles.btnTxt}>See this sprite</Text>

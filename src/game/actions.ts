@@ -1,3 +1,4 @@
+import { rollSize } from './size';
 import { accountLevel, ensureAccount, levelReward } from './account';
 import { ensureBadges } from './badges';
 import type { ChestKind, DayLog, Egg, Element, GameState, Meal, OwnedPet, Rarity, Skin } from './types';
@@ -377,6 +378,7 @@ export function hatch(s: GameState, eggId: string, rng: Rng = defaultRng): Hatch
     ...(skin ? { skin } : {}),
     personality: randomPersonality(rng),
     ivs: egg.bred?.parentIvs ? inheritIvs(rng, egg.bred.parentIvs[0], egg.bred.parentIvs[1], egg.bred.lucky ?? 0) : rollIvs(rng),
+    size: rollSize(rng),
   };
   const isNew = !s.dex[species.id];
   return {
@@ -418,7 +420,7 @@ export const nextDay = (s: GameState): GameState => ({ ...s, dayOffset: s.dayOff
 export function chooseStarter(s: GameState, rng: Rng = defaultRng): Hatched {
   const pool = SPECIES.filter((x) => x.rarity === 'common');
   const species = pickOne(pool, rng);
-  const pet: OwnedPet = { id: makeId(rng), speciesId: species.id, nickname: species.name, xp: 0, shiny: rng() < SHINY_CHANCE, hatchedOn: todayKey(s) };
+  const pet: OwnedPet = { id: makeId(rng), speciesId: species.id, nickname: species.name, xp: 0, shiny: rng() < SHINY_CHANCE, hatchedOn: todayKey(s), size: rollSize(rng) };
   let next: GameState = { ...s, pets: [pet], activePetId: pet.id, dex: { ...s.dex, [species.id]: true } };
   next = grantChest(next, 'bronze', 'Welcome gift', rng);
   return { state: next, pet, isNew: true };

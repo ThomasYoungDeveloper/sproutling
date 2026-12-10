@@ -1,3 +1,4 @@
+import { SIZE_INFO, sizeOf } from '../game/size';
 import Coin from './Coin';
 import BagSheet from './BagSheet';
 import React, { useEffect, useRef, useState } from 'react';
@@ -466,6 +467,8 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
     return () => clearInterval(t);
   }, []);
   const [width, setWidth] = useState(0);
+  // Big and tiny sprites look it at home (capped so a Jumbo still fits the yard).
+  const sizeScale = Math.min(1.45, SIZE_INFO[sizeOf(pet)].scale);
   const lots = Y.lotsOf(state);
   const [decorating, setDecorating] = useState(false);
   const openLot = (i: number) =>
@@ -1091,7 +1094,7 @@ export default function PetScene({ onTrinketsEmpty, onDressUp, onShop, onAccount
         }}
       />
       <Animated.View pointerEvents="box-none" style={[styles.petSpot, { left: width / 2 - PET_SIZE / 2, top: HOME_FEET - PET_SIZE - 6, transform: placeTransform }]}>
-        <Animated.View pointerEvents="box-none" style={{ transform: [{ scale: depth }] }}>
+        <Animated.View pointerEvents="box-none" style={{ transform: [{ translateY: ((PET_SIZE + 6) * (1 - sizeScale)) / 2 }, { scale: Animated.multiply(depth, sizeScale) }] }}>
           <View style={styles.petShadow} />
           <Animated.View {...petPan.panHandlers} style={[Platform.OS === 'web' ? ({ cursor: held ? 'grabbing' : 'grab', touchAction: 'none', userSelect: 'none' } as any) : null, { transform: [{ translateY: lift }, { scale: lift.interpolate({ inputRange: [-200, -26, 0], outputRange: [1.12, 1.1, 1], extrapolate: 'clamp' }) }, { rotate: wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }] }]}>
           <View accessible accessibilityRole="button" onAccessibilityTap={() => { lastAct.current = Date.now(); doPlay(); }} accessibilityLabel={`Play with ${pet.nickname}. Rub to pet, press and hold to pick up`}>
