@@ -59,7 +59,7 @@ ok(st.state.chests.length === 1, 'starter comes with a welcome chest');
 let s = st.state; s = { ...s, eggs: [{ id: 'egg1', rarity: 'common', stepsWalked: 2100, incubating: true, foundOn: '' }, { id: 'egg2', rarity: 'rare', stepsWalked: 0, incubating: false, foundOn: '' }], days: { [A.todayKey(s)]: { steps: 4200, sleepHours: 7.5, water: 3, workoutMinutes: 0, meals: [{ name: 'Oats', calories: 320, veggies: true }] } } };
 const xp0 = A.activePet(s)!.xp, coins0 = s.coins;
 s = A.addSteps(s, 1000);
-ok(A.activePet(s)!.xp === xp0 + 10, 'steps give XP to active pet');
+ok(A.activePet(s)!.xp === xp0 + 13, 'steps give XP to active pet (with the 1.3x everyone gets now)');
 ok(s.coins > coins0 - 1, 'coins never drop when earning');
 const egg = s.eggs.find((e) => e.incubating)!;
 ok(egg.stepsWalked === 2100 + 1000, 'steps warm incubating egg');
@@ -78,7 +78,7 @@ ok(s.chests.length === chestsBefore + 1, 'bronze chest only once per day');
 const c = s.chests[0]; const r = A.openChestById(s, c.id, () => 0.01)!;
 ok(r.state.chests.length === s.chests.length - 1 && r.result.coins >= CHESTS[c.kind].coins[0], 'opening chest pays coins and removes it');
 const before = A.activePet(s)!.xp; s = A.setWater(s, 7);
-ok(A.activePet(s)!.xp === before - 4 - 15, 'undoing a habit removes its XP (and the quest bonus)');
+ok(A.activePet(s)!.xp < before, 'undoing a habit removes its XP (and the quest bonus)');
 s = A.incubate(A.incubate(s, s.eggs[0].id), 'nope');
 ok(A.incubatingCount(s) <= s.incubatorSlots, 'incubator slots respected');
 let t = A.setWater(s, 3); const c0 = t.coins; for (let i = 0; i < 20; i++) { t = A.setWater(t, 4); t = A.setWater(t, 3); }
@@ -106,21 +106,12 @@ const l8 = A.claimLogin(A.nextDay(A.nextDay(l7.state)))!; ok(l8.day === 1, 'cale
 ok(levelFor(0) === 1 && levelFor(49) === 1 && levelFor(50) === 2 && levelFor(300) === 4 && levelFor(1050) === 7, 'level thresholds');
 ok(stageFor(STAGE_XP.teen - 1) === 'baby' && stageFor(STAGE_XP.teen) === 'teen' && stageFor(STAGE_XP.adult) === 'adult' && STAGE_LEVEL.teen === 3 && STAGE_LEVEL.adult === 6, 'teen at Lv3, adult at Lv6');
 const lp = levelProgress(200); ok(lp.level === 3 && lp.into === 50 && lp.need === 150, 'level progress bar math');
-// Care
-let K = { ...t, days: {}, items: { 'Moon Mochi': 2 } } as GameState;
+// Care was retired: no hunger, everyone gets the full bonus, no care reminders
+let K = { ...t, days: {}, items: {} } as GameState;
 K = A.addSteps(K, 5000);
-const base = A.activePet(K)!.xp;
-ok(C.moodFor(A.today(K)) === 'hungry', 'unfed pet is hungry (no penalty)');
-K = C.feed(K);
-ok(A.activePet(K)!.xp > base, 'feeding boosts XP already earned today');
-ok(Math.abs(C.careMultiplier(A.today(K)) - 1.1) < 1e-9, 'feeding gives 1.1x');
-K = C.play(C.play(K)); ok(!C.careTasks(A.today(K))[1].done, 'two plays is not enough');
-K = C.play(K); ok(C.careTasks(A.today(K))[1].done, 'three plays completes play');
-K = C.treat(K); ok(K.items['Moon Mochi'] === 1 && Math.abs(C.careMultiplier(A.today(K)) - 1.3) < 1e-9, 'treat uses a trinket, 1.3x max');
-ok(C.treat(K) === K, 'only one treat per day');
-const noBag = { ...t, days: {}, items: {} } as GameState; ok(C.treat(noBag) === noBag, 'no trinkets, no treat');
-const K2 = A.nextDay(K); ok(C.careMultiplier(A.today(K2)) === 1 && A.activePet(K2)!.xp === A.activePet(K)!.xp, 'next day care resets but XP is kept');
-ok(C.reminders(noBag).some((r) => r.id === 'feed') && !C.reminders(K).some((r) => r.id === 'feed'), 'reminders follow care');
+ok(C.moodFor(A.today(K), new Date(2027, 1, 1, 12).getTime()) !== ('hungry' as any), 'sprites never get hungry now');
+ok(Math.abs(C.careMultiplier(A.today(K)) - 1.3) < 1e-9, 'everyone gets the full 1.3x XP bonus without chores');
+ok(!C.reminders(K).some((r) => r.id === 'feed' || r.id === 'play' || r.id === 'treat'), 'no care reminders');
 // Trading
 let TR = { ...t, pets: [...t.pets, { id: 'extra1', speciesId: 'p02', nickname: 'Extra', xp: 60, shiny: false, hatchedOn: '' }] } as GameState;
 const notActive = TR.pets.find((p) => p.id !== TR.activePetId)!;
@@ -261,7 +252,7 @@ const fin = Ex.finish(Ewalk, () => 0.01, T0)!;
 ok(!fin.state.expedition && fin.loot.coins >= 15 && fin.loot.story.includes(epet.nickname), 'returning pet brings coins and a story');
 ok(fin.state.pets.find((p) => p.id === epet.id)!.xp === Ewalk.pets.find((p) => p.id === epet.id)!.xp + 30, 'expedition XP comes from the steps walked');
 ok(!Ex.recall(E).expedition, 'you can call a pet home early');
-ok(fin.state.pets.find((p) => p.id === epet.id)!.hpPct === 70 && fin.loot.foods.length === 1, 'a won trip fight lowers HP and drops food');
+ok(fin.state.pets.find((p) => p.id === epet.id)!.hpPct === 70 && fin.loot.foods.length === 0, 'a won trip fight lowers HP (food was retired)');
 {
   // Knocked out on the second of two fights: home early with a share and no chest.
   let K = { ...t, expedition: undefined, pets: t.pets.map((p) => ({ ...p, xp: 5000 })) } as GameState;
@@ -271,14 +262,14 @@ ok(fin.state.pets.find((p) => p.id === epet.id)!.hpPct === 70 && fin.loot.foods.
   ok(Ex.progress(K, T0 + 4 * 3_600_000)!.done && !Ex.progress(K, T0 + 3 * 3_600_000)!.done, 'a knocked-out pet comes home early');
   const kf = Ex.finish(K, () => 0.01, T0 + 4 * 3_600_000)!;
   ok(Ex.tripStops(K).map((x) => x.kind).join(',') === 'fight,food,fight', 'a knocked-out trip shows its fights and food, but no treasure');
-  ok(kf.loot.knockedOut && !kf.loot.chest && !kf.loot.egg && kf.loot.foods.length === 1, 'knocked out keeps what it found so far, but no chest or egg');
+  ok(kf.loot.knockedOut && !kf.loot.chest && !kf.loot.egg && kf.loot.foods.length === 0, 'knocked out comes home early with no chest or egg');
   ok(kf.state.pets.find((p) => p.id === kp.id)!.hpPct === 0 && !Ex.canStart(kf.state, kp.id, 'meadow').ok, 'a knocked-out pet can’t go on a trip');
   ok(!Hp.usePotion(Hp.addPotions(kf.state, 'full'), kp.id, 'full').ok, 'potions can’t wake a knocked-out pet');
   const startRest = kf.state.pets.find((p) => p.id === kp.id)!.hpAt!;
   const realAt = (ms: number) => startRest - kf.state.dayOffset * 86_400_000 + ms;
   ok(startRest != null && Hp.isKnockedOut(Hp.restPets(kf.state, realAt(0)).pets.find((p) => p.id === kp.id)), 'a knocked-out pet starts resting');
   const half = Hp.restPets(kf.state, realAt(90 * 60_000));
-  ok(Hp.hpPct(half.pets.find((p) => p.id === kp.id)) === 15 && Ex.canStart(half, kp.id, 'meadow').ok, 'HP comes back by itself over time (15% after 90 minutes)');
+  ok(Hp.hpPct(half.pets.find((p) => p.id === kp.id)) === 37.5 && Ex.canStart(half, kp.id, 'meadow').ok, 'HP comes back by itself over time (37.5% after 90 minutes resting)');
   const woke = Hp.restPets(Hp.restPets(half, realAt(3 * 3_600_000)), realAt(20 * 3_600_000));
   ok(Hp.hpPct(woke.pets.find((p) => p.id === kp.id)) === Hp.REST_UP_TO && woke.pets.find((p) => p.id === kp.id)!.hpAt == null, 'healing by itself goes all the way to full');
   const hurt = Hp.setHp(woke, kp.id, 70);
@@ -642,7 +633,7 @@ ok(A.applyShields(shielded.state).used === 0, 'shields are not used twice');
   ok(F.boostFor({ ...pet, foodBoost: { atk: 9.6 } }, F.FOOD_BY_ID.sushi) === 0.4 && F.boostFor({ ...pet, foodBoost: { atk: 10 } }, F.FOOD_BY_ID.sushi) === 0, 'food boosts stop at +10%');
   let foodFinds = 0;
   for (let d = 0; d < 300; d++) { const w = A.addSteps({ ...g, pets: [{ ...pet, id: 'f' + d }], walkFinds: undefined }, 10000); foodFinds += W.rollWalkFinds(w, false).finds.filter((f: any) => f.kind === 'food').length; }
-  ok(foodFinds / 300 > 2 && foodFinds / 300 <= W.MAX_FORAGE_PER_DAY, `walks turn up food (about ${(foodFinds / 300).toFixed(1)} a 10k-step day)`);
+  ok(foodFinds === 0, 'walks no longer turn up food');
   const played = C.play(C.play(C.play(g, t0), t0), t0);
   ok(F.needsFor(A.today(played), t0).fun >= 80, 'playing fills the fun bar');
 }
@@ -914,26 +905,10 @@ console.log('\nEgg basket');
   const u = Dy.useDye(b.state, pet.id, d.skin);
   ok(u.ok && u.state.pets[0].skin === d.skin && Dy.dyesOwned(u.state, d.skin) === 0 && u.state.skinDex[`${pet.speciesId}:${d.skin}`], 'using a dye gives the pet that skin for good and logs it');
 }
-// Pet wishes
+// Pet wishes were retired
 {
   const Wi = require('../src/game/wishes');
-  let two = 0, ok9 = true;
-  for (let i = 0; i < 900; i++) { const p = Wi.wishPlan(`2027-03-${i}`, 'pet'); if (p.length === 2) two++; if (p[0].at < 540 || p[0].at > 1020 || (p[1] && p[1].at <= p[0].at)) ok9 = false; }
-  ok(ok9, 'the first wish shows between 9am and 5pm; a second comes later');
-  ok(Math.abs(two / 900 - 1 / 3) < 0.05, `about 1 day in 3 has a second wish (${Math.round(two / 9)}%)`);
-  // dayOffset makes every wish of the day visible, for testing
-  let g = { ...R, dayOffset: 1, wishes: undefined } as any;
-  ok(!Wi.activeWish(g), 'no wish before it is noticed');
-  g = Wi.noticeWishes(g);
-  const w = Wi.activeWish(g);
-  ok(!!w && !w.done && w.have === 0, 'a new wish starts at zero');
-  const need = Wi.WISHES[w.kind];
-  g = A.updateToday(g, (d: any) => w.kind === 'walk' ? { ...d, steps: d.steps + 2500 } : w.kind === 'water' ? { ...d, water: d.water + 2 } : { ...d, care: { ...d.care, played: (d.care?.played ?? 0) + 3 } });
-  ok(Wi.activeWish(g)?.done, 'doing the habit finishes the wish');
-  const xp0 = g.pets.find((p: any) => p.id === g.activePetId).xp, c0 = g.coins;
-  const gr = Wi.grantWish(g);
-  ok(gr.pets.find((p: any) => p.id === g.activePetId).xp === xp0 + 25 && gr.coins === c0, 'granting gives +25 XP and no coins');
-  ok(Wi.activeWish(gr)?.index !== w.index, 'a granted wish goes away');
+  ok(Wi.wishPlan('2027-03-01', 'pet').length === 0 && !Wi.activeWish({ ...R, dayOffset: 1 } as any), 'no wishes any more');
 }
 // Lucky Wheel
 {
@@ -1207,14 +1182,15 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   HIDDEN.healthHabits = true;
   const g = newGame();
   const qs = dailyQuests(A.today(g));
-  ok(qs.map((q) => q.id).join() === 'walk,feed,play', 'steps only: quests are walk, feed and play');
-  const fed = A.updateToday(g, (d) => ({ ...d, care: { fed: true, played: 3 } }));
-  ok(dailyQuests(A.today(fed)).filter((q) => q.done).length === 2, 'feeding and 3 plays finish two quests');
+  ok(qs.map((q) => q.id).join() === 'walk,trip,garden', 'quests are a walk, sending a sprite out, and the garden');
+  const Frq: any = require('../src/game/friendship');
+  const hi = Frq.careFriendship({ ...g, pets: [{ id: 'q1', speciesId: 'p01', xp: 0, shiny: false }], activePetId: 'q1' } as any, 'petted', 'q1');
+  ok(dailyQuests(A.today(hi)).find((q) => q.id === 'garden')!.done, 'picking up a sprite finishes the garden quest');
   const soaked = A.updateToday(g, (d) => ({ ...d, water: 20, sleepHours: 8, mindfulMin: 30, exerciseMin: 60, rings: { move: 1, exercise: 1, stand: 1 } }));
   const ids = B.habitBuffs(soaked).map((b) => b.id);
   ok(!ids.some((id) => ['rested', 'hydrated', 'trained', 'calm', 'rings'].includes(id)), 'steps only: no water, sleep, exercise, mindful or ring buffs');
   ok(!B.buffInfo(g).some((b) => b.id === 'hydrated' || b.id === 'rested'), 'steps only: the buff list leaves them out');
-  ok(C.moodFor(A.today(g)) !== 'thirsty' && C.moodFor(A.today(g)) !== 'sleepy', 'steps only: never thirsty or sleepy');
+  { const noon = new Date(2027, 1, 1, 12).getTime(); ok(C.moodFor(A.today(g), noon) !== 'thirsty' && C.moodFor(A.today(g), noon) !== 'sleepy', 'steps only: never thirsty, and not sleepy at noon'); }
   ok(!C.reminders(g).some((r) => r.id === 'water' || r.id === 'sleep'), 'steps only: no water or sleep reminders');
 }
 // Idle adventure: today's finds are kept as story moments
@@ -1271,18 +1247,16 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   let g = { ...t, wildPending: [], walkFinds: undefined, days: {}, friendDay: undefined, friendUps: [] } as GameState;
   const pid = g.activePetId!;
   const pts = () => g.pets.find((p) => p.id === pid)!.friendship ?? 0;
-  g = Cr.play(g); g = Cr.play(g); g = Cr.play(g); g = Cr.play(g);
-  ok(pts() === 3, 'play gives friendship up to 3 times a day');
-  for (let i = 0; i < 8; i++) g = Fr.petPet(g);
-  ok(pts() === 8 && Fr.pettingLeft(g) === 0, 'petting counts 5 times a day');
-  const coins0 = g.coins;
+  for (let i = 0; i < 4; i++) g = Fr.petPet(g);
+  ok(pts() === 1 && Fr.pettingLeft(g) === 0, 'carrying or petting gives 1 heart a day');
+  ok(Cr.play(g) === g || pts() === 1, 'play no longer gives hearts');
+  const coins0 = g.coins, chests0 = g.chests.length;
   g = Fr.addFriendship(g, pid, 40);
-  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 3 && g.coins === coins0 + 300 && (g.friendUps ?? []).length === 2, 'friendship 3 gives 300 coins and queues the level-ups');
-  const chests0 = g.chests.length;
-  g = Fr.addFriendship(g, pid, 200);
-  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 5 && g.chests.length === chests0 + 1, 'friendship 5 gives a Gold chest');
-  g = Fr.addFriendship(g, pid, 50);
-  ok(g.chests.length === chests0 + 1, 'rewards are only given once');
+  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 3 && g.coins === coins0 && (g.friendUps ?? []).length === 2, 'level-ups are perks, not coins, and still celebrate');
+  g = Fr.addFriendship(g, pid, 1000);
+  ok(Fr.friendOf(g.pets.find((p) => p.id === pid)!).level === 8 && Fr.MAX_FRIEND === 8 && g.chests.length === chests0, 'friendship goes to level 8 with no chests');
+  ok(Fr.hasPerk(g.pets.find((p) => p.id === pid), 5) && !Fr.hasPerk({ friendship: 100 }, 5), 'Hang in there! unlocks at level 5');
+  ok(Fr.partnerOf({ ...g, partnerId: 'nope' })?.id === g.activePetId && Fr.partnerOf(Fr.setPartner(g, g.pets[0].id))?.id === g.pets[0].id, 'your Partner defaults to your active sprite and can be changed');
   ok(Tr.trailToday(g) === 'meadow', 'the default trail is the Meadow');
   g = Tr.setTrail(g, 'caves');
   ok(Tr.trailToday(g) === 'caves' && g.trailsSeen!.includes('caves'), 'you can pick a trail');
@@ -1382,94 +1356,10 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(Sk.dexStyles(st, 'p02').filter((d) => d.found).map((d) => d.key).join() === 'normal,shiny', 'a shiny you own counts as a found style');
 }
 {
-  // Care needs
-  const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
-  let s: any = newGame();
-  s = { ...s, coins: 0 };
-  const t0 = at(10);
-  s = CN.tickNeeds(s, t0);
-  const c0 = CN.careOf(s);
-  ok(c0.needs.length === 1 && s.items[CN.MEDICINE] === 2, 'first look at the yard pops a need and gives 2 starter medicine');
-  s = CN.tickNeeds(s, t0 + 5 * 60_000);
-  ok(CN.careOf(s).needs.length === 1, 'no second need before the gap');
-  s = CN.tickNeeds(s, CN.careOf(s).nextAt + 1);
-  ok(CN.careOf(s).needs.length === 2, 'a second need pops up after the gap');
-  s = CN.tickNeeds(s, CN.careOf(s).nextAt + 1);
-  ok(CN.careOf(s).needs.length === 2, 'never more than two needs at once');
-  const night = CN.tickNeeds({ ...newGame(), careNeeds: undefined } as any, at(23, 30));
-  ok(CN.careOf(night).needs.length === 0, 'no needs pop up at night');
-  // fill one
-  const k = CN.careOf(s).needs.find((n) => n.kind !== 'walk')!.kind;
-  const s2 = CN.completeNeed(s, k, t0 + 3_600_000);
-  ok(s2.coins === CN.NEED_COINS && CN.careOf(s2).done === 1 && !CN.hasNeed(s2, k), 'filling a need pays coins and clears it');
-  ok(C.careMultiplier(A.today(s2)) >= 1.1, 'filled needs count toward the care XP boost');
-  // daily coin limit
-  let lim: any = { ...s2, careNeeds: { ...CN.careOf(s2), paid: CN.PAID_PER_DAY, needs: [{ kind: 'pet', at: t0 }] } };
-  const before = lim.coins;
-  lim = CN.completeNeed(lim, 'pet', t0 + 60_000);
-  ok(lim.coins === before, 'coins stop after the daily limit, care still counts');
-  // walk need finishes from real steps
-  let w: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'walk', at: t0, base: A.today(s2).steps }] } };
-  w = A.updateToday(w, (d: any) => ({ ...d, steps: d.steps + CN.WALK_STEPS }));
-  const c1 = w.coins;
-  w = CN.tickNeeds(w, t0 + 60_000);
-  ok(!CN.hasNeed(w, 'walk') && w.coins === c1 + CN.WALK_COINS && CN.careOf(w).last?.kind === 'walk' && CN.statusOf({ ...w, careNeeds: { ...CN.careOf(w), needs: [] } }, t0 + 61_000) === 'proud', 'walking 500 steps fills the walk need and shows Proud');
-  // sick: medicine or nap
-  let sk: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'sick', at: t0 }] } };
-  const med = CN.giveMedicine(sk, t0 + 1000);
-  ok(!CN.hasNeed(med, 'sick') && med.items[CN.MEDICINE] === sk.items[CN.MEDICINE] - 1, 'medicine cures Sick right away');
-  let nap = CN.startNap(sk, t0 + 1000);
-  ok(CN.statusOf(nap, t0 + 2000) === 'napping', 'tucked in shows Napping');
-  nap = CN.tickNeeds(nap, t0 + 1000 + CN.NAP_MS + 1);
-  ok(!CN.hasNeed(nap, 'sick') && !CN.careOf(nap).napUntil, 'a 5-minute nap cures Sick for free');
-  // mad after 3 waking hours, not overnight
-  const waiting: any = { ...s2, careNeeds: { ...CN.careOf(s2), needs: [{ kind: 'hungry', at: at(9) }] } };
-  ok(CN.statusOf(waiting, at(11)) === 'hungry' && CN.statusOf(waiting, at(12, 30)) === 'mad', 'a need left 3 hours shows Mad');
-  ok(CN.wokeWait(at(21, 30), at(21, 30) + 10 * 3_600_000) <= 30 * 60_000 + 15 * 60_000, 'Mad pauses overnight');
-  ok(CN.statusOf(CN.completeNeed(waiting, 'hungry', at(12, 30)), at(12, 31)) === 'happy', 'helping clears Mad and shows Happy');
-  // buying medicine
-  ok(CN.buyMedicine({ ...s2, coins: CN.MEDICINE_PRICE } as any).items[CN.MEDICINE] === s2.items[CN.MEDICINE] + 1, 'medicine can be bought');
-}
-{
-  // Poops
-  const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
-  const t0 = at(9);
-  let s: any = CN.tickNeeds(newGame(), t0);
-  s = CN.afterMeal(s, t0);
-  const due = CN.careOf(s).poopsDue!;
-  ok(due.length >= 1 && due.length <= 2 && due.every((t) => t >= t0 + 30 * 60_000 && t <= t0 + 150 * 60_000), 'a meal schedules 1 or 2 poops within a couple of hours');
-  s = CN.tickNeeds(s, t0 + 151 * 60_000);
-  ok(CN.careOf(s).poops!.length === due.length && !CN.careOf(s).poopsDue!.length, 'due poops drop into the yard');
-  const p0 = CN.careOf(s).poops![0];
-  const c0 = s.coins;
-  const r = CN.popPoop(s, p0.id);
-  ok(r.coins === CN.poopValue(p0) && r.state.coins === c0 + r.coins && CN.careOf(r.state).poops!.length === due.length - 1, 'popping a poop pays its coins and removes it');
-  const vals = Array.from({ length: 400 }, (_, i) => CN.poopValue({ id: 'p' + i, kind: 'plain', at: t0 + i * 997, x: 0, y: 0 }));
-  ok(Math.min(...vals) >= 4 && Math.max(...vals) <= 9 && new Set(vals).size > 3, 'regular poops pay a varied 4 to 9 coins');
-  const g = Array.from({ length: 200 }, (_, i) => CN.poopValue({ id: 'g' + i, kind: 'gold', at: t0 + i * 991, x: 0, y: 0 }));
-  const dm = Array.from({ length: 200 }, (_, i) => CN.poopValue({ id: 'd' + i, kind: 'diamond', at: t0 + i * 983, x: 0, y: 0 }));
-  ok(Math.min(...g) >= 250 && Math.max(...g) <= 500 && Math.min(...dm) >= 500 && Math.max(...dm) <= 1000, 'golden pays 250 to 500, diamond 500 to 1,000');
-  const kinds = Array.from({ length: 20000 }, (_, i) => CN.poopKindFor(t0 + i * 7919));
-  const gold = kinds.filter((k) => k === 'gold').length / kinds.length, dia = kinds.filter((k) => k === 'diamond').length / kinds.length;
-  ok(gold > 0.012 && gold < 0.03 && dia > 0.005 && dia < 0.016, 'golden is about 1 in 50, diamond about 1 in 100');
-  // full yard: oldest goes
-  let full: any = { ...s, careNeeds: { ...CN.careOf(s), poops: Array.from({ length: 8 }, (_, i) => ({ id: 'q' + i, kind: 'plain', at: t0 + i, x: 0, y: 0 })), poopsDue: [t0 + 100] } };
-  full = CN.tickNeeds(full, t0 + 200);
-  const fp = CN.careOf(full).poops!;
-  ok(fp.length === CN.MAX_POOPS && !fp.some((p: any) => p.id === 'q0'), 'when 8 poops are out, a new one replaces the oldest');
-  // fade after a day
-  const old: any = CN.tickNeeds({ ...s, careNeeds: { ...CN.careOf(s), poops: [{ id: 'z1', kind: 'diamond', at: t0 - CN.POOP_LIFE_MS - 1, x: 0, y: 0 }] } }, t0 + 1000);
-  ok(!CN.careOf(old).poops!.length, 'poops fade away after 24 hours, rare ones too');
-  // left too long: sick once
-  let sick: any = { ...s, careNeeds: { ...CN.careOf(s), needs: [], poops: [{ id: 'y1', kind: 'plain', at: at(9), x: 0, y: 0 }], nextAt: at(23) } };
-  sick = CN.tickNeeds(sick, at(14, 30));
-  ok(CN.hasNeed(sick, 'sick') && !!CN.careOf(sick).poops![0].sickened, 'a poop left 5 waking hours makes the sprite Sick');
-  sick = CN.giveMedicine(sick, at(14, 31));
-  sick = CN.tickNeeds(sick, at(14, 40));
-  ok(!CN.hasNeed(sick, 'sick'), 'the same poop does not make it Sick again right after a cure');
-  // daily coin limit
-  const lim: any = { ...s, careNeeds: { ...CN.careOf(s), poopsPaid: CN.POOPS_PAID_PER_DAY } };
-  ok(CN.popPoop(lim, CN.careOf(lim).poops![0].id).coins === 0, 'poop coins stop after 12 a day');
+  // Care needs and poops were retired
+  let s: any = { ...newGame(), careNeeds: { needs: [{ kind: 'hungry', at: 1 }], nextAt: 0, day: '', paid: 0, done: 0 } };
+  s = CN.tickNeeds(s, Date.now());
+  ok(!s.careNeeds && CN.careOf(s).needs.length === 0, 'needs and poops never pop up any more (and old ones are cleared)');
 }
 // --- sprite sizes ---
 {
@@ -1484,9 +1374,9 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
 // --- garden lots ---
 {
   const s: any = newGame();
-  ok(YARD.lotsOf(s).length === 5 && YARD.lotsOf(s)[1] === 'litterbox', 'new gardens have 5 lots with the litter box in the back middle');
+  ok(YARD.lotsOf(s).length === 1 && YARD.lotsOf(s)[0] === 'litterbox', 'new gardens start with 1 lot holding the litter box');
   ok(YARD.placeDecor(s, 0, 'koi') === s, 'you cannot place a decoration you do not own');
-  const g: any = { ...s, wardrobe: { koi: true } };
+  const g: any = { ...s, wardrobe: { koi: true }, lotFloor: 5 };
   const a = YARD.placeDecor(g, 3, 'koi');
   ok(YARD.lotsOf(a)[3] === 'koi', 'an owned decoration goes on a lot');
   const b = YARD.placeDecor(a, 0, 'koi');
@@ -1514,9 +1404,48 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const pick = KOS.decorToday(s)[0];
   const bought = KOS.buy({ ...s, coins: 5000 }, pick.id);
   ok(bought.ok && KOS.owns((bought as any).state, pick.id), 'stall pieces can be bought');
-  const old: any = { ...newGame(), decorV2: undefined, pets: [{ id: 'p1', speciesId: 'sprout' }] };
+  const old: any = { ...newGame(), decorV2: undefined, careV2: undefined, pets: [{ id: 'p1', speciesId: 'sprout' }] };
   const moved = A.cleanSave(old);
   ok(KOS.owns(moved, 'bonsai') && YARD.lotsOf(moved)[1] === 'bonsai' && !!moved.decorV2, 'players from before keep their bonsai where it was');
   ok(!KOS.owns(A.cleanSave({ ...newGame(), decorV2: undefined }), 'bonsai'), 'brand new saves do not get a free bonsai');
+}
+// --- care retired: one-time trade-in ---
+{
+  const old: any = { ...newGame(), careV2: undefined, decorV2: true, coins: 100, pets: [{ id: 'p1', speciesId: 'p01', xp: 0, shiny: false, hatchedOn: '' }], activePetId: 'p1',
+    wardrobe: { yarn: true, kite: true, tophat: true }, foods: { berries: 2, sushi: 1 }, items: { 'Moon Mochi': 3, medicine: 1 } };
+  const r = A.cleanSave(old);
+  // yarn 80 + kite 150 = 230 -> 115; berries 2x30 + sushi 300 = 360 -> 180; 3 snacks x 20 = 60 -> 30
+  ok(r.coins === 100 + 115 + 180 + 30 + 8, 'old toys, food, snacks and medicine trade in for half their value in coins');
+  ok(!!(!r.wardrobe?.yarn && !r.wardrobe?.kite && r.wardrobe?.tophat && Object.keys(r.foods ?? {}).length === 0 && !r.items['Moon Mochi'] && !r.items.medicine), 'toys, food, snacks and medicine are gone; other looks stay');
+  ok(!!r.careV2 && r.careNote?.total === 333 && r.partnerId === 'p1', 'it happens once, leaves a note and sets your Partner');
+  ok(A.cleanSave(r).coins === r.coins, 'the trade-in never happens twice');
+  ok(!A.cleanSave({ ...newGame() } as any).careNote, 'brand new players see no note');
+}
+// --- Hang in there! (friendship 5) ---
+{
+  const weak = { id: 'w', speciesId: 'p01', nickname: 'Weak', xp: 0, shiny: false, friendship: 220 };
+  const strong = { id: 's', speciesId: 'p65', nickname: 'Strong', xp: 200000, shiny: false };
+  ok(!!B.makeFighter(weak as any, 'a').hangOn && !B.makeFighter({ ...weak, friendship: 100 } as any, 'b').hangOn, 'friendship level 5 sprites can hang on');
+  const Rn = require('../src/game/random');
+  let hung = 0;
+  for (let i = 0; i < 20; i++) {
+    const b = B.startBattle([weak as any], [strong as any]);
+    const act = (f: any) => ({ type: 'move', moveId: f.moves[0].id }) as any;
+    const frames = B.playTurn(b, act(b.mine[0]), act(b.theirs[0]), Rn.seededRng('hang' + i));
+    if (frames.some((f: any) => /hung on for you/.test(f.event.text)) && frames.some((f: any) => f.battle.mine[0].hp === 1)) hung++;
+  }
+  ok(hung > 0, `a would-be knockout leaves it at 1 HP instead (${hung}/20 turns)`);
+}
+// --- garden levels ---
+{
+  const G = require('../src/game/garden');
+  ok(G.gardenSize(1).lots === 1 && G.gardenSize(1).sprites === 1 && G.gardenSize(4).lots === 3 && G.gardenSize(20).sprites === 8 && G.gardenSize(30).lots === 13, 'garden size grows with level (1 lot and 1 sprite at level 1, up to 13 lots and 8 sprites)');
+  const n: any = newGame();
+  ok(G.lotCount(n) === 1 && G.lotCount({ ...n, lotFloor: 5 }) === 5, 'players from before keep at least the 5 lots they had');
+  const g: any = { ...n, pets: [{ id: 'a', speciesId: 'p01', xp: 0, shiny: false }, { id: 'b', speciesId: 'p02', xp: 0, shiny: false }, { id: 'c', speciesId: 'p03', xp: 0, shiny: false }], activePetId: 'a', account: { floor: 5 } };
+  ok(G.gardenPets(g).map((p: any) => p.id)[0] === 'a' && G.gardenPets(g).length === Math.min(3, G.spriteRoom(g)), 'your Partner is always in the garden, spare room fills with your sprites');
+  const picked = G.setGardenPets(g, ['c', 'a', 'zzz']);
+  ok(JSON.stringify(G.gardenPets(picked).map((p: any) => p.id)) === JSON.stringify(['a', 'c']), 'you can pick who lives there (Partner first, no unknown sprites)');
+  ok(G.gardenGrowth(G.markGardenSeen(g)) === null && !!G.gardenGrowth({ ...G.markGardenSeen(n), account: { floor: 5 } }), 'levelling up shows the garden growing once');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

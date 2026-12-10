@@ -163,6 +163,8 @@ export interface PetLike {
   personality?: Personality;
   train?: Training;
   moves?: string[];
+  /** Friendship hearts: level 5 (220) unlocks Hang in there! */
+  friendship?: number;
 }
 
 export interface Fighter {
@@ -190,7 +192,12 @@ export interface Fighter {
   /** Legendary and Epic pets: a free signature move, once per battle. */
   sig?: MoveDef;
   sigUsed?: boolean;
+  /** Friendship level 5: once per battle, a hit that would knock it out leaves it at 1 HP. */
+  hangOn?: boolean;
 }
+
+/** Hearts for friendship level 5 (see friendship.ts FRIEND_POINTS). */
+export const HANG_ON_HEARTS = 220;
 
 export function makeFighter(p: PetLike, key: string, buffs: HabitBuff[] = [], care = 1, streak = 0): Fighter {
   const sp = SPECIES_BY_ID[p.speciesId];
@@ -217,6 +224,7 @@ export function makeFighter(p: PetLike, key: string, buffs: HabitBuff[] = [], ca
     ...(SIGNATURES[p.speciesId] ? { sig: SIGNATURES[p.speciesId] } : {}),
     buffs: {},
     ...(buffs.some((x) => x.id === 'calm') ? { calm: true } : {}),
+    ...((p.friendship ?? 0) >= HANG_ON_HEARTS ? { hangOn: true } : {}),
   };
 }
 
@@ -466,12 +474,15 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     const guard = foe.buffs.guard ? 0.6 : 1;
     const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (HIDDEN.gestures ? 0.88 + rng() * 0.12 : 0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
     const damage = Math.max(1, Math.round(raw));
-    foe.hp = Math.max(0, foe.hp - damage);
+    const hung = foe.hp - damage <= 0 && !!foe.hangOn;
+    foe.hp = hung ? 1 : Math.max(0, foe.hp - damage);
+    if (hung) foe.hangOn = false;
     let text = `${actor.nickname} used ${move.name}!`;
     if (effect > 1) text += ' Super effective!';
     if (effect < 1) text += ' Not very effective…';
     if (crit) text += ' Critical hit!';
     push({ side, kind: 'move', move, damage, effect, crit, target: other(side), text });
+    if (hung) push({ side: other(side), kind: 'heal', healed: 0, text: `${foe.nickname} hung on for you! (1 HP)` });
     if (move.splash) {
       const bench = team(b, other(side)).filter((x) => x !== foe && alive(x));
       bench.forEach((x) => (x.hp = Math.max(1, x.hp - Math.round(damage * move.splash!))));
@@ -568,7 +579,7 @@ export function liveTeamFrom(s: GameState, ids: string[]): LiveTeam {
     .map((id) => s.pets.find((p) => p.id === id))
     .filter(Boolean)
     .slice(0, TEAM_SIZE)
-    .map((p) => ({ id: p!.id, speciesId: p!.speciesId, nickname: p!.nickname, xp: p!.xp, shiny: p!.shiny, skin: p!.skin, look: p!.look, personality: p!.personality, train: p!.train, moves: p!.moves, ivs: p!.ivs, foodBoost: p!.foodBoost }) as PetLike);
+    .map((p) => ({ id: p!.id, speciesId: p!.speciesId, nickname: p!.nickname, xp: p!.xp, shiny: p!.shiny, skin: p!.skin, look: p!.look, personality: p!.personality, train: p!.train, moves: p!.moves, ivs: p!.ivs, foodBoost: p!.foodBoost, friendship: p!.friendship }) as PetLike);
   return { pets, buffs: setup.buffs, care: setup.care, streak: setup.streak };
 }
 

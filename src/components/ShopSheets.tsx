@@ -355,7 +355,7 @@ export function WardrobeSheet({ onClose, onShop }: { onClose: () => void; onShop
           </PopIn>
         </View>
         <View style={styles.tabs}>
-          {(['hat', 'aura', 'scene', 'toy'] as Slot[]).map((s) => (
+          {(['hat', 'aura', 'scene'] as Slot[]).map((s) => (
             <Pressable key={s} onPress={() => setTab(s)} style={[styles.tab, tab === s && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === s }}>
               <Text style={[styles.tabText, tab === s && { color: '#fff' }]}>{SLOT_TITLE[s]}</Text>
             </Pressable>

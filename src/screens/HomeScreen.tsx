@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/ScaledText';
 import { useGame } from '../state/GameContext';
-import PetScene from '../components/PetScene';
+import GardenScene from '../components/GardenScene';
 import { AdventureCard, StepsCard } from '../components/Adventure';
 import { HealthNudge } from '../components/HealthNudge';
 import { useOverlay } from '../components/Overlay';
@@ -60,7 +60,7 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
 
   return (
     <View>
-      {pet ? <PetScene onShop={openShop} onDressUp={openWardrobe} onAccount={onAccount} account={account} /> : null}
+      {pet ? <GardenScene onShop={openShop} onDressUp={openWardrobe} onAccount={onAccount} account={account} /> : null}
       <View style={styles.homeSheet}>
       {banner}
       <UnlockCard onGo={(g) => (g === 'shop' ? openShop() : g === 'home' ? undefined : onNavigate?.(g))} />

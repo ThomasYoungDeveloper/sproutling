@@ -27,7 +27,10 @@ export interface PlannedWish {
 }
 
 /** The day's wishes, the same all day for this player: one between 9am and 5pm, sometimes a second 3 to 5 hours later. */
+/** Wishes were retired with care (the only one left, a walk, repeated the step quest). */
+export const WISHES_ON = false;
 export function wishPlan(day: string, who: string): PlannedWish[] {
+  if (!WISHES_ON) return [];
   const rng = seededRng(`wish:${who}:${day}`);
   // Steps only: no water wishes (two kinds left).
   const kinds: WishKind[] = HIDDEN.healthHabits ? ['walk', 'play', 'snack'] : ['walk', 'water', 'play'];

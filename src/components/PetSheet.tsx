@@ -13,7 +13,6 @@ import { buzz, PopIn } from './fx';
 import { colors, font, space } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { levelFor, stageFor } from '../game/scoring';
-import * as FD from '../game/food';
 import { ELEMENT_COLOR, ELEMENT_LABEL, NORMAL_COLOR } from '../game/battle';
 import * as St from '../game/stats';
 import * as A from '../game/actions';
@@ -252,10 +251,6 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
               <View style={styles.section}>
                 <Text style={styles.title}>Nature: {pers.label}</Text>
                 <Text style={styles.body}>{nb ? `${St.STAT_INFO[nb.stat].label} grows faster every level (+${nb.amount} now).` : `${pers.text}.`} Born with it.</Text>
-              </View>
-              <View style={styles.section}>
-                <Text style={styles.title}>Favorite food</Text>
-                <Text style={styles.body}>{(() => { const t = FD.tasteOf(pet); const fav = pet.tasted?.includes(t.fav) ? FD.FOOD_BY_ID[t.fav]?.name : null; const no = pet.tasted?.includes(t.dislike) ? FD.FOOD_BY_ID[t.dislike]?.name : null; return fav || no ? [fav ? `Loves ${fav}` : null, no ? `not a fan of ${no}` : null].filter(Boolean).join(', ') + '.' : 'Not found yet. Try feeding it new foods.'; })()}</Text>
               </View>
               <View style={styles.section}>
                 <View style={styles.titleRow}>

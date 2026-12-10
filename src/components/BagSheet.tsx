@@ -17,7 +17,7 @@ import * as Dy from '../game/dyes';
 import type { Skin } from '../game/types';
 import CrystalIcon from './CrystalIcon';
 
-/** Everything you're carrying in one place: food, potions, crystals and treasures, each with what it does. */
+/** Everything you're carrying in one place: potions, crystals and treasures, each with what it does. */
 export default function BagSheet({ onClose, onFeed }: { onClose: () => void; onFeed?: () => void }) {
   const { state } = useGame();
   const insets = useSafeAreaInsets();
@@ -39,7 +39,7 @@ export default function BagSheet({ onClose, onFeed }: { onClose: () => void; onF
         <View style={styles.grab} />
         <Text style={font.title}>Your bag</Text>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
-          {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and trips fill your bag with food, potions and snacks.</Text> : null}
+          {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and trips fill your bag with potions, crystals and treasures.</Text> : null}
           {dyes.length ? (
             <Section title="Dyes" hint="Gives one pet that skin for good.">
               {dyes.map((d) => (

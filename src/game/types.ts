@@ -19,6 +19,10 @@ export interface Meal {
 
 export interface DayLog {
   steps: number;
+  /** A sprite was sent on a walk (trip) today: a daily quest. */
+  tripStarted?: boolean;
+  /** You picked up or petted a sprite in the garden today: a daily quest. */
+  gardenPet?: boolean;
   sleepHours: number;
   water: number;
   /** Hidden for now (kept so goal-based nutrition and workouts can come back later). */
@@ -88,7 +92,7 @@ export interface OwnedPet {
   moves?: string[];
   /** Game time (ms) until this pet can breed again. */
   restUntil?: number;
-  /** Friendship points with you (see friendship.ts): 1 to 5 hearts. */
+  /** Friendship hearts earned with you (see friendship.ts): levels 1 to 8. */
   friendship?: number;
   /** The highest friendship level whose reward was given. */
   friendRewarded?: number;
@@ -193,6 +197,18 @@ export interface GameState {
   trailsSeen?: import('./trails').TrailId[];
   /** The sprite you walk with (defaults to your active sprite). */
   buddyId?: string;
+  /** Your Partner: the main sprite that earns hearts from all your steps (shown with a heart in the garden). */
+  partnerId?: string;
+  /** Sprites you picked to live in the garden (your Partner is always there). */
+  gardenPets?: string[];
+  /** Lots you had before gardens grew with level (you never lose a lot). */
+  lotFloor?: number;
+  /** Garden size last shown, so a level-up can show the garden growing. */
+  gardenSeen?: { lots: number; sprites: number };
+  /** Set once care, food, wishes and toys were retired and old items traded in. */
+  careV2?: boolean;
+  /** The one-time "No more chores" note: what the trade-in gave (cleared once seen). */
+  careNote?: import('./careRetire').TradeIn;
   /** Friendship from care, counted per day so it can't be farmed. */
   friendDay?: { day: string; pets: Record<string, { fed?: number; played?: number; treat?: number; petted?: number }> };
   /** Friendship level-ups waiting to be celebrated. */

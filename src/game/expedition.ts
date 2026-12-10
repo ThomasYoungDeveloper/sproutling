@@ -129,10 +129,8 @@ export function start(s: GameState, petId: string, placeId: string, now = Date.n
   const rng = seededRng(`loot:${petId}:${placeId}:${startedAt}`);
   const wins = fights.filter((f) => f.won).length;
   const foods: string[] = [];
-  for (let i = 0; i < wins; i++) {
-    const pool = WALK_FOODS.filter((f) => f.rarity === (rng() < 0.75 ? 'common' : 'uncommon'));
-    foods.push((pool[Math.floor(rng() * pool.length)] ?? WALK_FOODS[0]).id);
-  }
+  // Food was retired: the rolls stay so the rest of the loot comes out the same.
+  for (let i = 0; i < wins; i++) rng() < 0.75 && rng();
   const done = lost < 0;
   const planned: PlannedLoot = {
     foods,
@@ -140,10 +138,10 @@ export function start(s: GameState, petId: string, placeId: string, now = Date.n
     egg: done && place.egg && rng() * 100 < place.egg.chance ? (pickWeighted(place.egg.rarity as Record<Rarity, number>, rng) as Rarity) : null,
     item: done && rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null,
   };
-  return {
+  return A.updateToday({
     ...s,
     expedition: { petId, placeId, startedAt, startSteps: totalSteps(s), fights, planned, ...(lost >= 0 ? { koAt: fights[lost].at ?? 0.5 } : {}) },
-  };
+  }, (d) => ({ ...d, tripStarted: true }));
 }
 
 /** A trip's length on the clock (the same for every pet). */
@@ -197,12 +195,9 @@ export function tripPotion(s: GameState, kind: H.PotionKind, now = Date.now()): 
   if (lost < 0 && e.koAt) {
     // Now it makes it home: roll the treasure at the end, and food for the new wins.
     const rng = seededRng(`loot:${seed}`);
-    const foods = [...(planned?.foods ?? [])];
+    const foods: string[] = [];
     const wins = newFights.filter((f) => f.won).length;
-    while (foods.length < wins) {
-      const pool = WALK_FOODS.filter((f) => f.rarity === (rng() < 0.75 ? 'common' : 'uncommon'));
-      foods.push((pool[Math.floor(rng() * pool.length)] ?? WALK_FOODS[0]).id);
-    }
+    for (let i = (planned?.foods ?? []).length; i < wins; i++) rng() < 0.75 && rng();
     planned = {
       foods,
       chest: place.chest && rng() * 100 < place.chest.chance ? place.chest.kind : null,
@@ -316,14 +311,8 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   if (place.id !== 'meadow') next = A.updateToday(next, (d) => ({ ...d, bigTrip: true }));
   const cosmetic = !knockedOut && place.cosmeticChance && rng() * 100 < place.cosmeticChance ? rollChestCosmetic(next, 'gold', () => 0) : null;
   // Each wild pet beaten on the way drops a piece of food.
-  const foods: string[] = planned ? planned.foods.slice(0, wins) : [];
-  if (!planned) {
-    for (let i = 0; i < wins; i++) {
-      const pool = WALK_FOODS.filter((f) => f.rarity === (rng() < 0.75 ? 'common' : 'uncommon'));
-      foods.push((pool[Math.floor(rng() * pool.length)] ?? WALK_FOODS[0]).id);
-    }
-  }
-  for (const id of foods) next = addFood(next, id);
+  const foods: string[] = [];
+  if (!planned) for (let i = 0; i < wins; i++) rng() < 0.75 && rng();
   if (pet && fights.length) next = H.setHp(next, pet.id, fights[fights.length - 1].hpAfter);
   if (pet) next = { ...next, pets: next.pets.map((x) => (x.id === pet.id ? { ...x, xp: x.xp + xp } : x)) };
   if (chest) next = A.grantChest(next, chest, `Found at ${place.name}`, rng);

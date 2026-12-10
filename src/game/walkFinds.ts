@@ -12,7 +12,7 @@ import { TRAIL_MODS, STOP_EVERY, STOP_REWARDS, SHRINE_COSMETIC_CHANCE, stopsReac
 import { grantCosmetic, rollChestCosmetic } from './cosmetics';
 import { autoForks, openMilestones, runTrailFights } from './trailFights';
 import type { Moment } from './adventure';
-import { addFriendship, buddyOf, friendLevel, WALK_FRIEND } from './friendship';
+import { addFriendship, buddyOf, friendLevel, partnerOf, WALK_FRIEND } from './friendship';
 import { archiveDay } from './journal';
 import { FAVORITE_TREAT } from './bond';
 
@@ -29,7 +29,7 @@ export const EGG_CHANCE = 2; // % per 1,000 verified steps
 export const MAX_EGGS_PER_DAY = 1;
 /** Food found while walking: its own roll, so it never takes the place of a chest or egg. */
 export const FORAGE_CHANCE = 35; // % per 1,000 steps
-export const MAX_FORAGE_PER_DAY = 4;
+export const MAX_FORAGE_PER_DAY = 0; // food was retired
 const FOOD_ODDS: Partial<Record<Rarity, number>> = { common: 70, uncommon: 22, rare: 7, epic: 1 };
 
 /** A Small Potion now and then (at most one a day). */
@@ -40,7 +40,7 @@ export const MAX_WILD_PER_DAY = 3;
 /** Little coin finds that make walks feel busier. */
 export const COIN_CHANCE = 30; // % per 1,000 steps
 export const MAX_COIN_FINDS_PER_DAY = 6;
-export const MAX_SNACKS_PER_DAY = 3;
+export const MAX_SNACKS_PER_DAY = 0; // snacks were retired
 const WILD_ODDS: Partial<Record<Rarity, number>> = { common: 55, uncommon: 30, rare: 12, epic: 3 };
 
 export interface WildEncounter {
@@ -137,7 +137,9 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
     }
     // Walk buddy: friendship every 2,000 steps, and treats it sniffs out (more at higher friendship).
     const brng = rngFor ? rngFor(k + 400000) : seededRng(`buddy:${s.pets[0]?.id ?? 'me'}:${day}:${k}`);
-    if (buddy && k % 2 === 0) next = addFriendship(next, buddy.id, WALK_FRIEND);
+    // Your Partner earns a heart every 2,000 steps you walk.
+    const partner = partnerOf(next);
+    if (partner && k % 2 === 0) next = addFriendship(next, partner.id, WALK_FRIEND);
     if (buddy && fav && snacks < MAX_SNACKS_PER_DAY) {
       const sure = buddyLv >= 2 && k === 2 && snacks === 0;
       const chance = (buddyLv >= 4 ? 20 : 10) + mods.snack;

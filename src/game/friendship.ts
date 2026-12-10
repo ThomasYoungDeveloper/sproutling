@@ -2,27 +2,35 @@ import type { GameState, OwnedPet } from './types';
 import * as A from './actions';
 
 /**
- * Friendship: 1 to 5 hearts per sprite, earned by caring for it and walking together.
- * Care counts a little each day (so it can't be farmed); granting a wish and walking add more.
- * Each new level gives one small thing.
+ * Friendship: hearts you earn with each sprite, levels 1 to 8. Your Partner earns hearts from all your steps;
+ * finishing trails and beating Guardians add more, and a little comes from carrying or petting it in the garden.
+ * Every level is a perk for that sprite (walk perks, plus "Hang in there!" which works in every battle).
  */
 
-/** Points needed to reach each level (index 0 = level 1). */
-export const FRIEND_POINTS = [0, 15, 40, 80, 140];
+/** Hearts needed to reach each level (index 0 = level 1). */
+export const FRIEND_POINTS = [0, 15, 40, 80, 140, 220, 320, 450];
 export const MAX_FRIEND = FRIEND_POINTS.length;
 
-export const FRIEND_UNLOCKS: Record<number, string> = {
-  2: 'Walk buddy finds +1 snack a day',
-  3: '300 coins',
-  4: 'Walk buddy finds its favorite treat more often',
-  5: 'A Gold chest',
+export const FRIEND_PERKS: Record<number, { name: string; text: string }> = {
+  2: { name: 'Lucky finder', text: 'trail loot +5% on its walks' },
+  3: { name: 'Quick feet', text: 'dodges 1 in 10 attacks in auto battles' },
+  4: { name: 'Tough', text: 'takes 10% less damage on walks' },
+  5: { name: 'Hang in there!', text: 'once per battle, a hit that would knock it out leaves it at 1 HP' },
+  6: { name: 'Second wind', text: 'heals 5% HP after every win on walks' },
+  7: { name: 'Gift giver', text: 'brings home a bonus find from every trail' },
+  8: { name: 'Best friends', text: 'a heart aura look, and rests back to full twice as fast' },
 };
+/** Old name, kept for screens that list rewards. */
+export const FRIEND_UNLOCKS: Record<number, string> = Object.fromEntries(Object.entries(FRIEND_PERKS).map(([k, v]) => [k, `${v.name}: ${v.text}`]));
+export const hasPerk = (p: Pick<OwnedPet, 'friendship'> | undefined, level: number) => !!p && friendLevel(p.friendship ?? 0) >= level;
 
-/** Points for each kind of care, and how many times a day it counts. */
-export const CARE_POINTS = { fed: { pts: 2, max: 1 }, played: { pts: 1, max: 3 }, treat: { pts: 2, max: 1 }, petted: { pts: 1, max: 5 } } as const;
+/** Hearts from carrying or petting in the garden: 1 a day per sprite. Treats, feeding and play were retired. */
+export const CARE_POINTS = { fed: { pts: 0, max: 0 }, played: { pts: 0, max: 0 }, treat: { pts: 0, max: 0 }, petted: { pts: 1, max: 1 } } as const;
 export type CareKind = keyof typeof CARE_POINTS;
-export const WISH_FRIEND = 5;
-export const WALK_FRIEND = 1; // per 2,000 steps as walk buddy
+export const WISH_FRIEND = 0;
+export const WALK_FRIEND = 1; // per 2,000 steps, for your Partner
+export const TRAIL_FRIEND = 3;
+export const GUARDIAN_FRIEND = 5;
 
 export function friendLevel(points: number): number {
   let lv = 1;
@@ -52,8 +60,6 @@ export function addFriendship(s: GameState, petId: string | undefined, n: number
   if (after > before) {
     const rewarded = pet.friendRewarded ?? 1;
     for (let lv = Math.max(before, rewarded) + 1; lv <= after; lv++) {
-      if (lv === 3) next = { ...next, coins: next.coins + 300 };
-      if (lv === 5) next = A.grantChest(next, 'gold', `Best friends with ${pet.nickname}`);
       next = { ...next, friendUps: [...(next.friendUps ?? []), { petId: pet.id, level: lv }] };
     }
     next = { ...next, pets: next.pets.map((p) => (p.id === pet.id ? { ...p, friendRewarded: Math.max(after, rewarded) } : p)) };
@@ -64,6 +70,7 @@ export function addFriendship(s: GameState, petId: string | undefined, n: number
 /** Friendship from one bit of care for the active sprite, within today's limits. */
 export function careFriendship(s: GameState, kind: CareKind, petId = s.activePetId): GameState {
   if (!petId) return s;
+  if (kind === 'petted' && !A.today(s).gardenPet) s = A.updateToday(s, (d) => ({ ...d, gardenPet: true }));
   const day = A.todayKey(s);
   const rec = s.friendDay?.day === day ? s.friendDay : { day, pets: {} };
   const mine = rec.pets[petId] ?? {};
@@ -85,6 +92,12 @@ export const petPet = (s: GameState) => careFriendship(s, 'petted');
 /** Shows the oldest waiting level-up; call clearFriendUp once it's been celebrated. */
 export const nextFriendUp = (s: GameState) => s.friendUps?.[0] ?? null;
 export const clearFriendUp = (s: GameState): GameState => ({ ...s, friendUps: (s.friendUps ?? []).slice(1) });
+
+/** Your Partner: your pick if you still have it, otherwise your active sprite. */
+export function partnerOf(s: GameState): OwnedPet | undefined {
+  return s.pets.find((p) => p.id === s.partnerId) ?? A.activePet(s) ?? s.pets[0];
+}
+export const setPartner = (s: GameState, petId: string): GameState => (s.pets.some((p) => p.id === petId) ? { ...s, partnerId: petId } : s);
 
 /** The sprite you walk with: your pick if you still have it, otherwise your active sprite. */
 export function buddyOf(s: GameState): OwnedPet | undefined {

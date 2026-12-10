@@ -87,7 +87,7 @@ export function LotSheet({ state, lot, onPick, onClose, onShop }: { state: GameS
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheet}>
-        <Text style={font.title}>{Y.LOT_NAMES[lot]} lot</Text>
+        <Text style={font.title}>{Y.LOT_NAMES[lot]}</Text>
         <Text style={font.small}>Tap a decoration to place it here. Each one fits exactly one lot.</Text>
         <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={styles.grid}>
           {owned.map((c) => {

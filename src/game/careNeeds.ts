@@ -130,6 +130,8 @@ function pick(c: CareNeedState, now: number): NeedKind {
  * need when it's time (only while awake, at most two at once).
  */
 export function tickNeeds(s: GameState, now = Date.now()): GameState {
+  // Care needs and poops were retired with the garden update.
+  if (true as boolean) return s.careNeeds ? { ...s, careNeeds: undefined } : s;
   let c = careOf(s);
   let next = s;
   if (!c.starter) {

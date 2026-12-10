@@ -33,9 +33,9 @@ export function careTasks(d: DayLog): CareTask[] {
 }
 
 /** 1.0× with no care, up to 1.3× with all three care tasks done. */
-export function careMultiplier(d: DayLog): number {
-  const done = Math.max(careTasks(d).filter((t) => t.done).length, Math.min(3, d.care?.needs ?? 0));
-  return 1 + done * CARE_BONUS;
+export function careMultiplier(_d: DayLog): number {
+  // Care chores were retired: everyone gets the full bonus the chores used to give.
+  return 1 + 3 * CARE_BONUS;
 }
 
 /** Today's XP after the care boost. This is what pets and coins actually receive. */
@@ -56,13 +56,10 @@ export const MOOD_INFO: Record<Mood, { label: string; emoji: string; color: stri
 
 /** How the active pet feels right now, from your habits and its care. */
 export function moodFor(d: DayLog, now = Date.now()): Mood {
-  const n = needsFor(d, now);
-  if (!HIDDEN.healthHabits && d.sleepHours > 0 && d.sleepHours < 6) return 'sleepy';
-  if (n.food < 35) return 'hungry';
-  if (!HIDDEN.healthHabits && d.water < 3) return 'thirsty';
-  if (n.fun < 35) return 'bored';
-  if (allFull(n) || (careMultiplier(d) >= 1 + 3 * CARE_BONUS - 1e-9 && scoreDay(d).total >= 100)) return 'joy';
-  return 'happy';
+  // No hunger or boredom any more: sprites are happy, sleepy late at night, joyful on a big walking day.
+  const h = new Date(now).getHours();
+  if (h >= 22 || h < 6) return 'sleepy';
+  return scoreDay(d).total >= 100 ? 'joy' : 'happy';
 }
 
 export function moodLine(mood: Mood, name: string): string {
@@ -131,8 +128,8 @@ export function reminders(s: GameState): Reminder[] {
   if (badges) out.push({ id: 'badges', icon: '🏅', text: badges === 1 ? 'A badge just upgraded! Tap to see it' : `${badges} badges just upgraded! Tap to see them`, action: 'badges' });
   if (ex?.done) out.push({ id: 'expedition', icon: '🎒', text: `Your pet is back from ${ex.place.name}!` });
   if (ready) out.push({ id: 'ready', icon: '🥚', text: ready === 1 ? 'An egg is ready to hatch!' : `${ready} eggs are ready to hatch!`, action: 'eggs' });
-  if (!c.fed) out.push({ id: 'feed', icon: '🍙', text: `Feed ${name} for +10% XP today`, action: 'feed' });
-  if ((c.played ?? 0) < PLAYS_NEEDED) out.push({ id: 'play', icon: '🎾', text: `Play with ${name} (${Math.min(c.played ?? 0, PLAYS_NEEDED)}/${PLAYS_NEEDED}) for +10% XP`, action: 'play' });
+  if (false as boolean) out.push({ id: 'feed', icon: '🍙', text: `Feed ${name} for +10% XP today`, action: 'feed' });
+  if (false as boolean) out.push({ id: 'play', icon: '🎾', text: `Play with ${name} (${Math.min(c.played ?? 0, PLAYS_NEEDED)}/${PLAYS_NEEDED}) for +10% XP`, action: 'play' });
   if (!HIDDEN.healthHabits && d.sleepHours === 0) out.push({ id: 'sleep', icon: '🌙', text: 'Log last night’s sleep', action: 'sleep' });
   const wLeft = waterGoalOf(d) - d.water;
   if (!HIDDEN.healthHabits && wLeft > 0) out.push({ id: 'water', icon: '💧', text: `${glassesText(wLeft)} more glass${wLeft === 1 ? '' : 'es'} of water for today’s quest`, action: 'water' });
@@ -142,7 +139,7 @@ export function reminders(s: GameState): Reminder[] {
     .sort((a, b) => a.left - b.left)[0];
   if (close && close.left <= 1500) out.push({ id: 'egg', icon: '👣', text: `Your ${RARITY_INFO[close.e.rarity].label} egg hatches in ${close.left.toLocaleString()} steps!`, action: 'steps' });
   if (d.steps < stepGoalOf(d)) out.push({ id: 'steps', icon: '👟', text: `${(stepGoalOf(d) - d.steps).toLocaleString()} steps to today’s walking quest`, action: 'steps' });
-  if (!c.treat && trinketCount(s) > 0) out.push({ id: 'treat', icon: '✨', text: `Give ${name} a treat from your bag for +10% XP`, action: 'treat' });
+  if (false as boolean) out.push({ id: 'treat', icon: '✨', text: `Give ${name} a treat from your bag for +10% XP`, action: 'treat' });
   const over = A.overflowEggs(s).length;
   if (over) out.push({ id: 'eggwait', icon: '🥚', text: over === 1 ? 'An egg is waiting! Your basket is full' : `${over} eggs are waiting! Your basket is full`, action: 'eggs' });
   if (s.chests.length) out.push({ id: 'chests', icon: '🎁', text: s.chests.length === 1 ? 'You have a chest to open' : `You have ${s.chests.length} chests to open`, action: 'chests' });

@@ -37,11 +37,11 @@ export function dailyQuests(d: DayLog): Quest[] {
   const wg = waterGoalOf(d);
   const walk = { id: 'walk', label: `Walk ${sg.toLocaleString()} steps`, done: d.steps >= sg, progress: `${Math.min(d.steps, sg).toLocaleString()} / ${sg.toLocaleString()}` };
   if (HIDDEN.healthHabits) {
-    const plays = d.care?.played ?? 0;
+    // Care was retired: quests are a walk, sending a sprite out, and saying hi in the garden.
     return [
       walk,
-      { id: 'feed', label: 'Feed your pet', done: !!d.care?.fed, progress: d.care?.fed ? 'Done' : '0 / 1' },
-      { id: 'play', label: 'Play with your pet 3 times', done: plays >= 3, progress: `${Math.min(plays, 3)} / 3` },
+      { id: 'trip', label: 'Send a sprite on a walk', done: !!d.tripStarted, progress: d.tripStarted ? 'Done' : '0 / 1' },
+      { id: 'garden', label: 'Pick up a sprite in your garden', done: !!d.gardenPet, progress: d.gardenPet ? 'Done' : '0 / 1' },
     ];
   }
   return [

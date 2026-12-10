@@ -5,6 +5,7 @@ export function newGame(): GameState {
   return {
     version: 1,
     decorV2: true,
+    careV2: true,
     coins: 50,
     activePetId: null,
     pets: [],

@@ -388,7 +388,9 @@ const HOME_SCENE: Record<string, { top: string; ground: string; dark?: boolean; 
   autumn: { top: '#FFC48A', ground: '#A9BC66', tint: true },
   winterfest: { top: '#2A3E7A', ground: '#DCE6F4', dark: true },
 };
-const homeScene = (scene?: string) => (scene && HOME_ART[scene] ? scene : 'meadow');
+/** The ground color of a home scene (the garden floor). */
+export const sceneGround = (scene?: string) => HOME_SCENE[homeScene(scene)].ground;
+export const homeScene = (scene?: string) => (scene && HOME_ART[scene] ? scene : 'meadow');
 
 /** The color at the very top of the home yard's sky (for the strip behind the phone's status bar), or whether it's a dark sky. */
 export function yardSkyTop(s: { scene?: string }, wantDark?: false): string;
@@ -401,7 +403,7 @@ export function yardSkyTop(s: { scene?: string }, wantDark = false): string | bo
 }
 
 /** Gentle motion on top of each home background. */
-function HomeAmbient({ scene, h }: { scene: string; h: number }) {
+export function HomeAmbient({ scene, h }: { scene: string; h: number }) {
   if (scene === 'meadow' || scene === 'beach' || scene === 'candy' || scene === 'autumn' || scene === 'sakura' || scene === 'snow') {
     const clouds = <><SkyCloud top={24} width={54} dur={24000} from={6} /><SkyCloud top={62} width={38} dur={32000} from={56} /></>;
     if (scene === 'sakura') return <>{clouds}{[14, 34, 52, 70, 86].map((l, i) => <Faller key={l} left={l} color="#F7B8CF" dur={7000 + i * 900} delay={i * 1300} h={h} />)}</>;

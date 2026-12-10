@@ -1,3 +1,4 @@
+import { retireCare } from './careRetire';
 import { rollSize } from './size';
 import { accountLevel, ensureAccount, levelReward } from './account';
 import { ensureBadges } from './badges';
@@ -199,6 +200,11 @@ export function cleanSave(s: GameState): GameState {
   }
   if (s.activePetId && s.pets.length && !s.pets.some((p) => p.id === s.activePetId)) {
     s = { ...s, activePetId: s.pets[0].id };
+    changed = true;
+  }
+  // Care, food, snacks, wishes and toys were retired: trade old items in once (last, after item renames).
+  if (!s.careV2) {
+    s = retireCare(s);
     changed = true;
   }
   const days = { ...s.days };

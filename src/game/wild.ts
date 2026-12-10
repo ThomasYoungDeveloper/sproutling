@@ -41,7 +41,8 @@ export function resolveWild(s: GameState, encounterId: string, won: boolean, rng
   const coins = randInt(lo, hi, rng);
   next = { ...next, coins: next.coins + coins };
   const pool = WALK_FOODS.filter((f) => f.rarity === FOOD_RARITY[w.rarity]);
-  const food = pool.length ? pool[Math.floor(rng() * pool.length)] : null;
+  const food = null as (typeof pool)[number] | null; // food was retired
+  void pool;
   if (food) next = addFood(next, food.id);
   const joined: OwnedPet | null = null;
   return { state: next, reward: { coins, foodId: food?.id ?? null, joined } };
