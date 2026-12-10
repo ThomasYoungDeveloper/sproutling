@@ -39,16 +39,15 @@ import { GardenCard, GardenPicker, NoChoresNote } from './GardenSheets';
  */
 const COIN_PILE = require('../../assets/items/coin_pile.png');
 const BAND = 200; // backdrop height
-const PLOT_TOP = 184; // where the square plot starts (just over the backdrop's lower edge)
-const DOCK_SPACE = 88; // room under the plot for the Style / Bag / Garden buttons
+const PLOT_TOP = BAND; // the tiled floor starts right where the backdrop ends
 const PET = 92;
 
-/** Where the square plot sits for this screen, and how big its tiles are. */
+/** The whole floor is the square plot: edge to edge on a phone (centered on wider screens), n tiles across. */
 export function plotLayout(screenW: number, n: number, top = PLOT_TOP) {
-  const P = Math.round(Math.min(screenW - 24, 460));
+  const P = Math.round(screenW);
   const x0 = Math.round((screenW - P) / 2);
   const t = P / n;
-  const H = top + P + DOCK_SPACE;
+  const H = top + P;
   // Sprites stand anywhere on the plot (their feet), keeping a little in from the edges.
   const area: Area = { x0: x0 + 26, x1: x0 + P - 26, y0: top + Math.min(54, t * 0.7), y1: top + P - 8 };
   return { P, x0, y0: top, t, H, area };
@@ -378,8 +377,10 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const lots = Y.lotsOf(state);
   const grid = Y.gridOf(state);
   const items = Y.itemsOf(state);
-  const L = plotLayout(screenW, grid.n);
-  const worldW = screenW;
+  // On wide screens (an unfolded phone, a tablet) the garden stays plot-sized and centered, like the cards under it.
+  const gardenW = Math.min(screenW, 520);
+  const L = plotLayout(gardenW, grid.n);
+  const worldW = gardenW;
   const pets = G.gardenPets(state);
   // Decorate mode: the picked item, and whether the next tap moves it.
   const [sel, setSel] = useState<string | null>(null);
@@ -447,15 +448,14 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const petOnce = (p: OwnedPet) => apply((s) => Fr.careFriendship(s, 'petted', p.id));
 
   return (
-    <View style={{ height: L.H, backgroundColor: sceneGround(state.scene), overflow: 'hidden' }}>
+    <View style={{ alignItems: 'center' }}>
+    <View style={{ width: worldW, height: L.H, backgroundColor: sceneGround(state.scene), overflow: 'hidden' }}>
       <ScrollView
         horizontal
-        scrollEnabled={scrollOn}
         showsHorizontalScrollIndicator={false}
         bounces={false}
         bouncesZoom={false}
-        maximumZoomScale={Platform.OS === 'ios' ? 1.8 : 1}
-        minimumZoomScale={1}
+        scrollEnabled={false}
         contentContainerStyle={{ width: worldW, height: L.H }}
         accessibilityLabel={`Your garden: ${pets.length} sprite${pets.length === 1 ? '' : 's'}, ${items.length} decoration${items.length === 1 ? '' : 's'}`}
       >
@@ -530,44 +530,6 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         </PopIn>
       ) : null}
 
-      {decorating ? (
-        <View style={styles.decoBar}>
-          {sel ? (
-            <>
-              <Text style={styles.decoText} numberOfLines={2}>{note ?? (moving ? 'Tap where it should go' : Y.ownedDecor(state).find((c) => c.id === sel)?.name ?? 'Decoration')}</Text>
-              <Pressable onPress={() => { buzz('light'); setMoving((m) => !m); }} style={[styles.decoBtn, moving && styles.decoBtnOn]} accessibilityRole="button"><Text style={styles.decoBtnText}>{moving ? 'Cancel' : 'Move'}</Text></Pressable>
-              {Y.canTurn(sel) ? (
-                <Pressable onPress={() => { const r = Y.turnItem(state, sel); if (r.ok) { buzz('light', 'whoosh'); apply(() => r.state); } else say('No room to turn it here.'); }} style={styles.decoBtn} accessibilityRole="button"><Text style={styles.decoBtnText}>Turn</Text></Pressable>
-              ) : null}
-              <Pressable onPress={() => { buzz('light'); apply((s) => Y.removeItem(s, sel)); setSel(null); setMoving(false); }} style={styles.decoBtn} accessibilityRole="button"><Text style={styles.decoBtnText}>Put away</Text></Pressable>
-            </>
-          ) : (
-            <Text style={styles.decoText} numberOfLines={2}>{note ?? 'Tap an open tile to add a decoration, or tap one to move it'}</Text>
-          )}
-          <Pressable onPress={() => { buzz('success'); setDecorating(false); setSel(null); setMoving(false); }} style={styles.doneBtn} accessibilityRole="button"><Text style={styles.doneText}>Done</Text></Pressable>
-        </View>
-      ) : (
-        <View style={styles.dock}>
-          <DockButton label="Style" icon="palette" color="#7A55E0" bg="#F1EBFC" onPress={() => onDressUp?.()} />
-          <DockButton label="Bag" icon="bag" color="#D9732E" bg="#FDEFE3" onPress={() => overlay.open(<BagSheet onClose={overlay.close} />)} />
-          <DockButton
-            label="Garden"
-            icon="sprout"
-            color="#1F8A64"
-            bg="#E3F6EE"
-            badge={growth ? growth.lots + growth.sprites : grid.cells.some((c) => Y.topFree(state, c)) && Y.ownedDecor(state).some((c) => !lots.includes(c.id)) ? 1 : 0}
-            onPress={() =>
-              overlay.open(
-                <GardenPicker
-                  onClose={overlay.close}
-                  onDecorate={() => { overlay.close(); setDecorating(true); }}
-                />,
-              )
-            }
-          />
-        </View>
-      )}
-
       {guide !== null ? (
         <View style={styles.coachWrap} pointerEvents="box-none">
           <PopIn key={guide}>
@@ -617,6 +579,44 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           onShop={() => { setLotFor(null); onShop?.(); }}
         />
       ) : null}
+    </View>
+      {decorating ? (
+      <View style={styles.decoBar}>
+        {sel ? (
+          <>
+            <Text style={styles.decoText} numberOfLines={2}>{note ?? (moving ? 'Tap where it should go' : Y.ownedDecor(state).find((c) => c.id === sel)?.name ?? 'Decoration')}</Text>
+            <Pressable onPress={() => { buzz('light'); setMoving((m) => !m); }} style={[styles.decoBtn, moving && styles.decoBtnOn]} accessibilityRole="button"><Text style={styles.decoBtnText}>{moving ? 'Cancel' : 'Move'}</Text></Pressable>
+            {Y.canTurn(sel) ? (
+              <Pressable onPress={() => { const r = Y.turnItem(state, sel); if (r.ok) { buzz('light', 'whoosh'); apply(() => r.state); } else say('No room to turn it here.'); }} style={styles.decoBtn} accessibilityRole="button"><Text style={styles.decoBtnText}>Turn</Text></Pressable>
+            ) : null}
+            <Pressable onPress={() => { buzz('light'); apply((s) => Y.removeItem(s, sel)); setSel(null); setMoving(false); }} style={styles.decoBtn} accessibilityRole="button"><Text style={styles.decoBtnText}>Put away</Text></Pressable>
+          </>
+        ) : (
+          <Text style={styles.decoText} numberOfLines={2}>{note ?? 'Tap an open tile to add a decoration, or tap one to move it'}</Text>
+        )}
+        <Pressable onPress={() => { buzz('success'); setDecorating(false); setSel(null); setMoving(false); }} style={styles.doneBtn} accessibilityRole="button"><Text style={styles.doneText}>Done</Text></Pressable>
+      </View>
+    ) : (
+      <View style={styles.dock}>
+        <DockButton label="Style" icon="palette" color="#7A55E0" bg="#F1EBFC" onPress={() => onDressUp?.()} />
+        <DockButton label="Bag" icon="bag" color="#D9732E" bg="#FDEFE3" onPress={() => overlay.open(<BagSheet onClose={overlay.close} />)} />
+        <DockButton
+          label="Garden"
+          icon="sprout"
+          color="#1F8A64"
+          bg="#E3F6EE"
+          badge={growth ? growth.lots + growth.sprites : grid.cells.some((c) => Y.topFree(state, c)) && Y.ownedDecor(state).some((c) => !lots.includes(c.id)) ? 1 : 0}
+          onPress={() =>
+            overlay.open(
+              <GardenPicker
+                onClose={overlay.close}
+                onDecorate={() => { overlay.close(); setDecorating(true); }}
+              />,
+            )
+          }
+        />
+      </View>
+    )}
     </View>
   );
 }
@@ -670,7 +670,6 @@ function PlotView({ L, n, open, items, decorating = false, sel = null, moving = 
   });
   return (
     <>
-      <View pointerEvents="none" style={[styles.plot, { left: L.x0 - 4, top: L.y0 - 4, width: L.P + 8, height: L.P + 8 }]} />
       {tiles}
       {art}
     </>
@@ -686,17 +685,18 @@ export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?:
   const items = useMemo(() => g?.grid?.items ?? Y.autoPlace((g?.lots ?? []).filter((x): x is string => !!x), n), [g, n]);
   const openN = g?.grid?.open ?? n * n;
   const open = useMemo(() => new Set(Y.openCells(n, openN)), [n, openN]);
-  const L = plotLayout(screenW, n, 60);
+  const gardenW = Math.min(screenW, 520);
+  const L = plotLayout(gardenW, n, 60);
   const blocked = useMemo(() => blockedOf(L, items), [items, screenW, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const area = useMemo(() => L.area, [screenW, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const pets = (g?.pets ?? []).map((id) => card.team.find((p) => p.id === id)).filter(Boolean).map((p) => ({ ...p!, id: p!.id!, hatchedOn: '', look: { hat: p!.hat, aura: p!.aura } })) as unknown as OwnedPet[];
   const homes = useMemo(() => pets.map(() => freeSpot(blocked, area)), [pets.length, area, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = card.scene ?? 'meadow';
-  const H = L.H - DOCK_SPACE + 20;
+  const H = L.H;
   return (
-    <View style={{ height: Math.max(height, H), overflow: 'hidden', backgroundColor: sceneGround(scene) }}>
-      <View style={{ width: screenW, height: H }}>
-        <Floor w={screenW} h={H} scene={scene} />
+    <View style={{ height: Math.max(height, H), overflow: 'hidden', alignItems: 'center' }}>
+      <View style={{ width: gardenW, height: H, backgroundColor: sceneGround(scene) }}>
+        <Floor w={gardenW} h={H} scene={scene} />
         <PlotView L={L} n={n} open={open} items={items} />
         {pets.map((p, i) => (
           <GardenPet key={p.id} pet={p} partner={p.id === g?.partner} home={homes[i]} area={area} blocked={blocked} onTap={() => buzz('light', 'pop')} onCarry={() => {}} onDrop={() => {}} />
@@ -763,12 +763,12 @@ const styles = StyleSheet.create({
   coachLaterText: { fontWeight: '900', color: colors.ink },
   coachNext: { flex: 1.4, alignItems: 'center', backgroundColor: '#2FB58A', borderRadius: 14, paddingVertical: 9 },
   coachNextText: { fontWeight: '900', color: '#FFFFFF' },
-  dock: { position: 'absolute', bottom: 22, alignSelf: 'center', flexDirection: 'row', gap: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 22, padding: 6 },
+  dock: { marginTop: 10, alignSelf: 'center', flexDirection: 'row', gap: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 22, padding: 6 },
   dockBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14 },
   dockText: { fontWeight: '900', fontSize: 13 },
   badge: { backgroundColor: '#E5534B', borderRadius: 9, paddingHorizontal: 5, minWidth: 18, alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
-  decoBar: { position: 'absolute', bottom: 22, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(36,50,58,0.85)', borderRadius: 18, padding: 8, paddingLeft: 14 },
+  decoBar: { marginTop: 10, marginHorizontal: 12, maxWidth: 496, width: '94%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(36,50,58,0.85)', borderRadius: 18, padding: 8, paddingLeft: 14 },
   decoText: { flex: 1, color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   decoBtn: { backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
   decoBtnOn: { backgroundColor: '#FFC83D' },
