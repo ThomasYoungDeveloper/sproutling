@@ -97,9 +97,9 @@ const inside = (b: Box[], x: number, y: number) => b.some((r) => x > r.x - 14 &&
 /** A spot on the floor that isn't on a decoration lot. */
 function freeSpot(b: Box[], worldW: number, near?: { x: number; y: number }) {
   for (let i = 0; i < 12; i++) {
-    const x = near ? near.x + (Math.random() - 0.5) * 160 : 40 + Math.random() * (worldW - 80);
+    const x = near ? near.x + (Math.random() - 0.5) * 160 : 60 + Math.random() * (worldW - 120);
     const y = near ? near.y + (Math.random() - 0.5) * 70 : FLOOR_MIN + Math.random() * (FLOOR_MAX - FLOOR_MIN);
-    const cx = Math.max(40, Math.min(worldW - 40, x));
+    const cx = Math.max(56, Math.min(worldW - 56, x));
     const cy = Math.max(FLOOR_MIN, Math.min(FLOOR_MAX, y));
     if (!inside(b, cx, cy)) return { x: cx, y: cy };
   }
@@ -381,6 +381,11 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const tripPet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
   // Level 1 is close up; you can pinch out as the garden grows.
   const startZoom = n <= 2 ? 1.18 : 1;
+  // Pinching out never goes past the whole garden's width, or below 0.6 so the top bar still fits.
+  const minZoom = Platform.OS === 'ios' ? Math.min(1, Math.max(0.6, screenW / worldW)) : 1;
+  // While zoomed out, the garden box gets shorter with the picture, so there's no empty floor under it.
+  const [zoom, setZoom] = useState(startZoom);
+  const boxH = Math.round(GARDEN_H * Math.min(1, Math.max(minZoom, zoom)));
   // Level-up moment: the camera starts a little closer and eases back over about 2 seconds.
   const [cam] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -415,15 +420,21 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const petOnce = (p: OwnedPet) => apply((s) => Fr.careFriendship(s, 'petted', p.id));
 
   return (
-    <View style={{ height: GARDEN_H, backgroundColor: sceneGround(state.scene) }}>
+    <View style={{ height: boxH, backgroundColor: sceneGround(state.scene), overflow: 'hidden' }}>
       <ScrollView
         horizontal
         scrollEnabled={scrollOn}
         showsHorizontalScrollIndicator={worldW > screenW}
         bounces={false}
+        bouncesZoom={false}
         maximumZoomScale={Platform.OS === 'ios' ? 1.6 : 1}
-        minimumZoomScale={Platform.OS === 'ios' ? Math.min(1, screenW / worldW) : 1}
+        minimumZoomScale={minZoom}
         zoomScale={startZoom}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const z = (e.nativeEvent as { zoomScale?: number }).zoomScale;
+          if (z && Math.abs(z - zoom) > 0.01) setZoom(Math.round(z * 100) / 100);
+        }}
         contentContainerStyle={{ width: worldW, height: GARDEN_H }}
         accessibilityLabel={`Your garden: ${pets.length} sprite${pets.length === 1 ? '' : 's'}, ${n} lot${n === 1 ? '' : 's'}`}
       >
