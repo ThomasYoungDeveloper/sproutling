@@ -1390,16 +1390,22 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(decor.length === 50 && new Set(decor.map((c) => c.id)).size === 50, '50 garden decorations, all with their own id');
   const sold = decor.filter((c) => c.price > 0);
   const n = (r: string) => sold.filter((c) => c.rarity === r).length;
-  ok(n('common') === 22 && n('rare') === 17 && n('epic') === 10, 'rarities rebalanced: 22 common, 17 rare, 10 epic');
-  ok(sold.every((c) => c.price === { common: 250, rare: 600, epic: 1200 }[c.rarity]), 'decor prices: 250 / 600 / 1,200');
+  ok(n('common') === 18 && n('uncommon') === 14 && n('rare') === 8 && n('epic') === 5 && n('legendary') === 4, 'five rarities: 18 common, 14 uncommon, 8 rare, 5 epic, 4 legendary');
+  const P: any = { common: 250, uncommon: 450, rare: 800, epic: 1500, legendary: 4000 };
+  ok(sold.every((c) => c.price === P[c.rarity]), 'decor prices: 250 / 450 / 800 / 1,500 / 4,000');
   const s: any = newGame();
   ok(KOS.owns(s, 'litterbox') && !KOS.owns(s, 'bonsai'), 'new players get the litter box free, not the bonsai');
-  for (let d = 0; d < 30; d++) {
+  let legend = 0, bad = false;
+  for (let d = 0; d < 400; d++) {
     const g: any = { ...s, dayOffset: d };
     const st = KOS.decorToday(g);
     const r = st.map((c) => c.rarity);
-    if (st.length !== 4 || r.filter((x) => x === 'common').length !== 2 || !r.slice(2).every((x) => x !== 'common') || st.some((c) => c.id === 'litterbox') || KOS.shopToday(g).some((c) => st.includes(c))) { ok(false, `decor stall day ${d} is 2 common + rare + rare/epic, no repeats with the shop`); break; }
+    const star = r.filter((x) => x === 'rare' || x === 'epic' || x === 'legendary').length;
+    if (r.includes('legendary')) legend++;
+    if (st.length < 5 || st.length > 6 || star !== 1 || r.filter((x) => x === 'uncommon').length !== 2 || st.some((c) => c.id === 'litterbox') || KOS.shopToday(g).some((c) => st.includes(c))) bad = true;
   }
+  ok(!bad, 'every stall has 1 star piece, 2 uncommon and 2 or 3 common, no repeats with the shop');
+  ok(legend > 4 && legend < 45, `a Legendary turns up about 1 day in 20 (${legend} of 400 days)`);
   ok(JSON.stringify(KOS.decorToday(s)) === JSON.stringify(KOS.decorToday({ ...s })), 'everyone sees the same stall that day');
   const pick = KOS.decorToday(s)[0];
   const bought = KOS.buy({ ...s, coins: 5000 }, pick.id);
@@ -1464,5 +1470,21 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const done = Ex2.finish(w, () => 0.5, T + 4 * 3_600_000 + 1000)!;
   ok(done.loot.hearts === 3 && (done.state.pets[0].friendship ?? 0) === 3, 'finishing a walk gives 3 hearts');
   ok(A.today(w).tripStarted === true, 'sending a sprite out counts for the daily quest');
+}
+// --- garden perks (Legendary decorations) ---
+{
+  const Pk: any = require('../src/game/perks');
+  const base: any = { ...newGame(), lotFloor: 5, wardrobe: { luckycat: true, foxshrine: true, torii: true, crystals: true } };
+  ok(Pk.activePerkPieces(base).length === 0, 'owning a Legendary does nothing until it stands on a lot');
+  const all: any = { ...base, yardLots: ['luckycat', 'foxshrine', 'torii', 'crystals', null] };
+  ok(Pk.activePerkPieces(all).length === 3 && !Pk.perkOn(all, 'shiny'), 'up to 3 perks work at a time (the first 3 placed by default)');
+  const swapped = Pk.togglePerk(Pk.togglePerk(all, 'torii'), 'crystals');
+  ok(Pk.perkOn(swapped, 'shiny') && !Pk.perkOn(swapped, 'egg') && Pk.togglePerk(swapped, 'torii') === swapped || Pk.activePerkPieces(Pk.togglePerk(swapped, 'torii')).length <= 3, 'you choose which perks are on, never more than 3');
+  // Shiny luck: about 1 in 80 instead of 1 in 100
+  const egg = { id: 'e', rarity: 'common', stepsWalked: 999999, incubating: true, foundOn: '' };
+  const Rn: any = require('../src/game/random');
+  const shinies = (st: any) => { let n = 0; for (let i = 0; i < 20000; i++) { const h = A.hatch({ ...st, eggs: [egg] }, 'e', Rn.seededRng('sh' + i)); if (h?.pet.shiny) n++; } return n / 20000; };
+  const plain = shinies(base), lucky = shinies(swapped);
+  ok(lucky > plain * 1.1 && Math.abs(lucky - 1 / 80) < 0.004, `Shiny luck makes shinies about 25% more common (${(plain * 100).toFixed(2)}% to ${(lucky * 100).toFixed(2)}%)`);
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

@@ -103,7 +103,7 @@ function PotionOffer() {
   return (
     <View style={[styles.crystal, { flexDirection: 'column', alignItems: 'stretch' }]}>
       <Text style={styles.crystalTitle}>Potions</Text>
-      <Text style={styles.crystalBody}>Pets only get HP back with a potion. Use one from a pet’s page.</Text>
+      <Text style={styles.crystalBody}>Sprites heal slowly resting in the garden. A potion heals right away, even mid-walk.</Text>
       {(['small', 'full'] as const).map((k) => (
         <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <PotionIcon kind={k} size={38} />
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   section: { fontWeight: '800', fontSize: 17, color: colors.ink, marginTop: 4 },
   stallHead: { backgroundColor: '#FFF1DC', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginTop: 4, gap: 2 },
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 },
-  lookGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: '4%', rowGap: space.sm },
+  lookGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
   look: { width: '48%', alignItems: 'center', gap: 2, padding: 8, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: colors.line },
   lookArt: { alignSelf: 'stretch', height: 84, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   tryBox: { width: 220, height: 220, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

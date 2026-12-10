@@ -1,3 +1,4 @@
+import { BONUS_PRIZE_CHANCE, perkOn } from './perks';
 import type { GameState, Rarity, Skin } from './types';
 import { defaultRng, type Rng } from './random';
 import * as A from './actions';
@@ -90,7 +91,7 @@ function pickEgg(rng: Rng): Rarity {
 }
 
 /** Spins the wheel. Returns null if no spin is left today. */
-export function spin(s: GameState, rng: Rng = defaultRng): { state: GameState; slot: number; prize: Prize } | null {
+export function spin(s: GameState, rng: Rng = defaultRng): { state: GameState; slot: number; prize: Prize; bonus?: number } | null {
   if (spinsLeft(s) < 1) return null;
   const day = A.todayKey(s);
   const rec = s.wheel?.day === day ? s.wheel : { day, used: 0 };
@@ -126,5 +127,11 @@ export function spin(s: GameState, rng: Rng = defaultRng): { state: GameState; s
     next = r.state;
     prize = { kind: 'egg', rarity, overflow: r.overflow };
   }
-  return { state: next, slot, prize };
+  // Bonus prizes (Lucky Cat): sometimes a little extra on top.
+  let bonus = 0;
+  if (perkOn(next, 'bonus') && rng() < BONUS_PRIZE_CHANCE) {
+    bonus = 20 + Math.floor(rng() * 41);
+    next = { ...next, coins: next.coins + bonus };
+  }
+  return { state: next, slot, prize, ...(bonus ? { bonus } : {}) };
 }

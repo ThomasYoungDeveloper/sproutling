@@ -16,6 +16,9 @@ import * as Fr from '../game/friendship';
 import * as G from '../game/garden';
 import * as H from '../game/hp';
 import type { TradeIn } from '../game/careRetire';
+import * as Pk from '../game/perks';
+import { COSMETIC_BY_ID } from '../game/cosmetics';
+import { DecorArt } from './Cosmetics';
 
 function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
@@ -99,6 +102,7 @@ export function GardenPicker({ onClose, onDecorate }: { onClose: () => void; onD
         {size.next ? ` Level ${size.next.level} makes room for ${size.next.sprites} sprites and ${size.next.lots} lots.` : ''}
       </Text>
       <Button primary label="Decorate lots" onPress={onDecorate} />
+      <PerksPanel />
       <Text style={styles.section}>Who lives here ({living.length} of {room})</Text>
       <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={styles.grid}>
         {[...state.pets].sort((a, b) => (a.id === partner ? -1 : b.id === partner ? 1 : 0)).map((p) => {
@@ -114,6 +118,38 @@ export function GardenPicker({ onClose, onDecorate }: { onClose: () => void; onD
       </ScrollView>
       <Button label="Close" onPress={onClose} />
     </Sheet>
+  );
+}
+
+/** Garden perks: Legendary decorations on a lot each give one perk; up to 3 work at a time. */
+function PerksPanel() {
+  const { state, apply } = useGame();
+  const placed = Pk.placedPerkPieces(state);
+  const on = Pk.activePerkPieces(state);
+  if (!placed.length) return null;
+  return (
+    <View style={styles.box}>
+      <View style={styles.row}>
+        <Text style={styles.label}>Garden perks</Text>
+        <Text style={styles.meta}>{on.length} of {Pk.PERK_CAP} on</Text>
+      </View>
+      <Text style={styles.next}>Place as many special pieces as you like for looks. Up to 3 perks work at a time: you choose which.</Text>
+      {placed.map((id) => {
+        const p = Pk.PERKS[id];
+        const active = on.includes(id);
+        const full = !active && on.length >= Pk.PERK_CAP;
+        return (
+          <Pressable key={id} onPress={() => { buzz('light'); apply((s) => Pk.togglePerk(s, id)); }} style={[styles.perk, active && styles.perkOn]} accessibilityRole="switch" accessibilityState={{ checked: active, disabled: full }} accessibilityLabel={`${COSMETIC_BY_ID[id]?.name}: ${p.name}, ${p.text}`}>
+            <DecorArt id={id} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>{COSMETIC_BY_ID[id]?.name} <Text style={{ color: active ? '#B5830B' : colors.muted }}>· {p.name}</Text></Text>
+              <Text style={styles.next}>{full ? 'Turn another perk off to use this one' : p.text}</Text>
+            </View>
+            <View style={[styles.switch, active && styles.switchOn]}><View style={[styles.knob, active && { alignSelf: 'flex-end' }]} /></View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -161,5 +197,10 @@ const styles = StyleSheet.create({
   tileOn: { borderColor: colors.mint, backgroundColor: colors.mintSoft },
   tileName: { fontWeight: '700', fontSize: 12, color: colors.ink },
   kicker: { fontSize: 11, fontWeight: '900', color: '#2FB58A', letterSpacing: 0.3 },
+  perk: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 2, borderColor: '#E2E8E5', backgroundColor: '#FFFFFF', padding: 6 },
+  perkOn: { borderColor: '#E3A800', backgroundColor: '#FFF6D6' },
+  switch: { width: 40, height: 24, borderRadius: 12, backgroundColor: '#CFD8D4', padding: 3, justifyContent: 'center' },
+  switchOn: { backgroundColor: '#2FB58A' },
+  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
   noteRow: { borderTopWidth: 1, borderTopColor: '#EEF2F0', paddingTop: 8, gap: 2 },
 });

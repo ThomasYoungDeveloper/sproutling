@@ -1,3 +1,6 @@
+import { useGame } from '../state/GameContext';
+import * as Pk from '../game/perks';
+import { COSMETIC_BY_ID } from '../game/cosmetics';
 import { extrasOf } from './RevealOverlay';
 import { SIZE_INFO, sizeOf } from '../game/size';
 import React, { useEffect, useState } from 'react';
@@ -40,6 +43,8 @@ export function OddsSheet({ day, rarity, onClose }: { day: string; rarity?: Rari
   const [eggRarity, setEggRarity] = useState<Rarity>(rarity ?? 'common');
   const table = source === 'walk' ? WALK_ODDS : oddsFor(source);
   const featured = featuredFor(day);
+  const { state } = useGame();
+  const perks = Pk.activePerkPieces(state).filter((id) => Pk.PERKS[id].perk !== 'bonus');
   const inside = speciesOdds(eggRarity, featured).sort((a, b) => b.chance - a.chance || a.species.name.localeCompare(b.species.name));
   return (
     <View style={styles.backdrop}>
@@ -47,6 +52,13 @@ export function OddsSheet({ day, rarity, onClose }: { day: string; rarity?: Rari
       <View style={styles.sheet}>
         <Text style={styles.title}>Odds</Text>
         <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: space.md, paddingBottom: 4 }}>
+          {perks.length ? (
+            <View style={styles.perkCard}>
+              <Text style={styles.cardTitle}>Garden perks on</Text>
+              {perks.map((id) => <Text key={id} style={styles.perkLine}>{COSMETIC_BY_ID[id]?.name}: {Pk.PERKS[id].name}, {Pk.PERKS[id].text}</Text>)}
+              <Text style={styles.note}>Only while it stands in your garden. The numbers below are the base odds.</Text>
+            </View>
+          ) : null}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Egg rarity</Text>
             <View style={styles.chips}>
@@ -229,6 +241,8 @@ const styles = StyleSheet.create({
   spRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#F0F2F1', paddingTop: 4 },
   spName: { fontSize: 13, fontWeight: '700', color: colors.ink, flex: 1 },
   oddsLink: { fontSize: 13, fontWeight: '800', color: '#2E7FD0' },
+  perkCard: { backgroundColor: '#FFF6D6', borderRadius: 18, borderWidth: 2, borderColor: '#E3A800', padding: 14, gap: 5 },
+  perkLine: { fontSize: 12.5, fontWeight: '800', color: '#8A5A00' },
   featured: { backgroundColor: '#FFF6E2', borderRadius: 20, borderWidth: 2, borderColor: '#F5D9A0', padding: 14, gap: 8 },
   featHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   featLabel: { fontSize: 12, fontWeight: '800', color: '#9A5B12', letterSpacing: 0.5 },

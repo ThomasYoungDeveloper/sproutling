@@ -64,6 +64,8 @@ export const OLD_SNACK_NAMES: Record<string, string> = { 'Ember Sticker': 'Ember
 
 export interface ChestResult {
   coins: number;
+  /** Extra coins from the Lucky Cat's Bonus prizes perk (already counted in coins). */
+  bonus?: number;
   eggRarity: Rarity | null;
   /** The chest had an egg but the basket was full: the egg is waiting for the player to make room. */
   basketFull?: boolean;

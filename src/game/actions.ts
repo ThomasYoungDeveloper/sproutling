@@ -1,3 +1,4 @@
+import { BONUS_PRIZE_CHANCE, EGG_UPGRADE_CHANCE, PERK_BOOST, perkOn } from './perks';
 import { retireCare } from './careRetire';
 import { rollSize } from './size';
 import { accountLevel, ensureAccount, levelReward } from './account';
@@ -261,7 +262,9 @@ export const basketFull = (s: GameState) => basketCount(s) >= EGG_BASKET;
  * Adds a found egg. With a full basket it waits as an overflow egg until the player picks one to
  * leave behind (`overflow: true`). With the overflow spots full too, the egg is skipped.
  */
-export function addEgg(s: GameState, rarity: Rarity, rng: Rng = defaultRng): { state: GameState; overflow: boolean; skipped?: boolean } {
+export function addEgg(s: GameState, rarity0: Rarity, rng: Rng = defaultRng): { state: GameState; overflow: boolean; skipped?: boolean } {
+  // Egg luck (Torii Gate): now and then a Common or Uncommon egg turns out Rare.
+  const rarity: Rarity = (rarity0 === 'common' || rarity0 === 'uncommon') && perkOn(s, 'egg') && rng() < EGG_UPGRADE_CHANCE ? 'rare' : rarity0;
   if (basketFull(s)) {
     if (overflowEggs(s).length >= MAX_OVERFLOW) return { state: s, overflow: false, skipped: true };
     return { state: { ...s, eggs: [...s.eggs, { ...newEgg(s, rarity, rng), overflow: true }] }, overflow: true };
@@ -350,6 +353,13 @@ export function openChestById(s: GameState, chestId: string, rng: Rng = defaultR
     const dye = rng() < 0.5 ? rollDye(rng, { common: 0, uncommon: 0, rare: 0, epic: 80, legendary: 20 }) : null;
     if (dye) { next = addDye(next, dye.skin); result.dye = dye.skin; }
   }
+  // Bonus prizes (Lucky Cat): sometimes an extra handful of coins.
+  if (perkOn(next, 'bonus') && rng() < BONUS_PRIZE_CHANCE) {
+    const extra = 20 + Math.floor(rng() * 41);
+    next = { ...next, coins: next.coins + extra };
+    result.coins += extra;
+    result.bonus = extra;
+  }
   next = bump(next, 'chests');
   // An egg that didn't fit in a full basket waits until the player makes room.
   const shown = overflow ? { ...result, basketFull: true } : result;
@@ -378,13 +388,14 @@ export function hatch(s: GameState, eggId: string, rng: Rng = defaultRng): Hatch
   if (!egg || !isReady(egg)) return null;
   // Nursery eggs already know which pet is inside; wild eggs pick one of their rarity.
   const species = (egg.bred && SPECIES_BY_ID[egg.bred.speciesId]) || pickHatchSpecies(egg.rarity, featuredFor(todayKey(s)), rng);
-  const skin = egg.skin ?? rollSkin(rng, egg.bred ? BRED_SKIN_BOOST : 1, egg.bred?.parentSkins ?? []);
+  // Garden perks: Skin luck (Fox Shrine) and Shiny luck (Crystal Crater).
+  const skin = egg.skin ?? rollSkin(rng, (egg.bred ? BRED_SKIN_BOOST : 1) * (perkOn(s, 'skin') ? PERK_BOOST : 1), egg.bred?.parentSkins ?? []);
   const pet: OwnedPet = {
     id: makeId(rng),
     speciesId: species.id,
     nickname: species.name,
     xp: 0,
-    shiny: rng() < SHINY_CHANCE,
+    shiny: rng() < SHINY_CHANCE * (perkOn(s, 'shiny') ? PERK_BOOST : 1),
     hatchedOn: todayKey(s),
     ...(skin ? { skin } : {}),
     personality: randomPersonality(rng),

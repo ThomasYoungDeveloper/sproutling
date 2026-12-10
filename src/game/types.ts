@@ -197,6 +197,8 @@ export interface GameState {
   trailsSeen?: import('./trails').TrailId[];
   /** The sprite you walk with (defaults to your active sprite). */
   buddyId?: string;
+  /** Garden perks switched on (Legendary decorations; up to 3). Unset means the first 3 placed. */
+  perksOn?: string[];
   /** Walks: use a potion from your bag automatically when HP drops under 25%. */
   autoPotion?: boolean;
   /** Your Partner: the main sprite that earns hearts from all your steps (shown with a heart in the garden). */
