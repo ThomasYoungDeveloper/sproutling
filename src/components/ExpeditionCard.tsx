@@ -382,23 +382,15 @@ function TripSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** One compact row on Home: who's out exploring, or a way to send someone. */
-export default function ExpeditionCard() {
+/** Pick which sprite goes on a walk to a place (used by the walk card and the garden's walk chip). */
+export function usePickWalker() {
   const { state, apply } = useGame();
   const { open, close } = useOverlay();
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const prog = Ex.progress(state);
-  const pet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
-
   const pickPet = (place: Ex.Place) =>
     open(
       <PetPicker
         title={`Explore ${place.name}`}
-        subtitle={`Takes ${place.hours} hour${place.hours > 1 ? 's' : ''}, or walk ${place.steps.toLocaleString()} steps to bring them home sooner. ${place.fights[0] === 0 ? 'Up to' : `${place.fights[0]} to`} ${place.fights[1]} wild fights on the way. If your pet is knocked out, it comes home early. Pets need level ${place.minLevel}+.`}
+        subtitle={`${Ex.RISK_INFO[place.risk].label} walk, ${place.hours} hours. Every 1,000 steps you walk brings them home 20 minutes sooner. ${place.fights[0] === 0 ? 'Up to' : `${place.fights[0]} to`} ${place.fights[1]} wild fights on the way. If your pet is knocked out, it comes home early. Pets need level ${place.minLevel}+.`}
         pets={[...state.pets]
           .sort((a, b) => b.xp - a.xp)
           .map((p) => ({
@@ -421,6 +413,30 @@ export default function ExpeditionCard() {
         onClose={close}
       />,
     );
+
+  return pickPet;
+}
+
+/** Start a walk: pick a place, then a sprite. */
+export function useStartWalk() {
+  const { open, close } = useOverlay();
+  const pickPet = usePickWalker();
+  return () => open(<PlaceSheet onPick={pickPet} onClose={close} />);
+}
+
+export default function ExpeditionCard() {
+  const { state, apply } = useGame();
+  const { open, close } = useOverlay();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const prog = Ex.progress(state);
+  const pet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
+
+  const pickPet = usePickWalker();
 
   const collect = () => {
     const r = Ex.finish(state);

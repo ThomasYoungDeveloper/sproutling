@@ -1,7 +1,7 @@
 import type { ChestKind, GameState, Rarity, Skin } from './types';
 import { pickOne, pickWeighted, randInt, type Rng, defaultRng } from './random';
 import { levelFor } from './scoring';
-import { COLLECTIBLES } from './loot';
+import { COLLECTIBLES, SNACK_SWAP } from './loot';
 import { grantCosmetic, rollChestCosmetic } from './cosmetics';
 import * as A from './actions';
 import * as B from './battle';
@@ -157,7 +157,7 @@ export function start(s: GameState, petId: string, placeId: string, now = Date.n
     foods,
     chest: done && place.chest && rng() * 100 < place.chest.chance ? place.chest.kind : null,
     egg: done && place.egg && rng() * 100 < place.egg.chance ? (pickWeighted(place.egg.rarity as Record<Rarity, number>, rng) as Rarity) : null,
-    item: done && rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null,
+    item: SNACK_SWAP(done && rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null, 'crystal'),
   };
   return A.updateToday({
     ...s,
@@ -223,7 +223,7 @@ export function tripPotion(s: GameState, kind: H.PotionKind, now = Date.now()): 
       foods,
       chest: place.chest && rng() * 100 < place.chest.chance ? place.chest.kind : null,
       egg: place.egg && rng() * 100 < place.egg.chance ? (pickWeighted(place.egg.rarity as Record<Rarity, number>, rng) as Rarity) : null,
-      item: rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null,
+      item: SNACK_SWAP(rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null, 'crystal'),
     };
   }
   // The pet's spot on the route comes from time and steps, so it stays put when the trip's length changes.
@@ -341,7 +341,7 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   const planned = s.expedition.planned;
   const chest = knockedOut ? null : planned ? planned.chest : place.chest && rng() * 100 < place.chest.chance ? place.chest.kind : null;
   const egg = knockedOut ? null : planned ? planned.egg : place.egg && rng() * 100 < place.egg.chance ? (pickWeighted(place.egg.rarity as Record<Rarity, number>, rng) as Rarity) : null;
-  const item = knockedOut ? null : planned ? planned.item : rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null;
+  const item = knockedOut ? null : SNACK_SWAP(planned ? planned.item : rng() * 100 < place.itemChance ? pickOne(COLLECTIBLES, rng) : null, 'crystal');
   let next: GameState = A.bump({ ...s, expedition: undefined, coins: s.coins + coins }, 'expeditions');
   if (place.id !== 'meadow') next = A.updateToday(next, (d) => ({ ...d, bigTrip: true }));
   const cosmetic = !knockedOut && place.cosmeticChance && rng() * 100 < place.cosmeticChance ? rollChestCosmetic(next, 'gold', () => 0) : null;
@@ -360,7 +360,7 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   if (item) next = { ...next, items: { ...next.items, [item]: (next.items[item] ?? 0) + 1 } };
   if (cosmetic) next = grantCosmetic(next, cosmetic);
   // Gift giver (friendship 7): a bonus find from every trail it finishes.
-  const gift = !knockedOut && hasPerk(pet, 7) ? pickOne(COLLECTIBLES, rng) : null;
+  const gift = !knockedOut && hasPerk(pet, 7) ? 'Small Potion' : null;
   if (gift) next = { ...next, items: { ...next.items, [gift]: (next.items[gift] ?? 0) + 1 } };
   // Auto-potions used on the way come out of the bag now.
   const potionsUsed = fights.filter((f) => f.potion).map((f) => f.potion!) as H.PotionKind[];

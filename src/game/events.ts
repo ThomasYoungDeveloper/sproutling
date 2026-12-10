@@ -47,7 +47,7 @@ export const EVENTS: SeasonEvent[] = [
     name: 'Harvest Festival',
     emoji: '🍂',
     token: '🌰',
-    blurb: 'The leaves are turning! Gather acorns from your habits, pet care, walks and trips.',
+    blurb: 'The leaves are turning! Gather acorns from your walks, your garden and trips.',
     colors: ['#D9792B', '#7A3F1D'],
     from: '11-01',
     to: '11-30',
@@ -71,7 +71,7 @@ export const EVENTS: SeasonEvent[] = [
     from: '12-01',
     to: '01-06',
     milestones: [
-      { tokens: 3, item: 'snowman' },
+      { tokens: 3, item: 'snowlantern' },
       { tokens: 8, item: 'santa' },
       { tokens: 15, item: 'lights' },
       { tokens: 24, item: 'winterfest' },
@@ -87,6 +87,8 @@ export const STEP_TOKENS_MAX = 2;
 export const STEP_TOKENS_MAX_STEPS_ONLY = 4;
 /** Days before this keep the old water and sleep rows, so stars already earned this event never go away. */
 export const STEPS_ONLY_FROM = '2026-12-05';
+/** Care was retired on this day: the care star became the garden star. */
+export const CARE_GONE_FROM = '2026-12-10';
 
 /** The day's star checklist: what each row is worth and whether it's done. */
 export function dayChecklist(log: import('./types').DayLog | undefined, day?: string) {
@@ -96,11 +98,15 @@ export function dayChecklist(log: import('./types').DayLog | undefined, day?: st
   const care = !!(c?.fed && (c.played ?? 0) >= 3 && c.treat);
   if (HIDDEN.healthHabits && (!day || day >= STEPS_ONLY_FROM)) {
     const steps = Math.min(STEP_TOKENS_MAX_STEPS_ONLY, Math.floor((log?.steps ?? 0) / STEPS_PER_TOKEN));
+    // Care was retired: from then on that star is for saying hi in your garden.
+    const careRow = day && day < CARE_GONE_FROM
+      ? { id: 'care', label: 'Finish pet care (feed, play 3 times, treat)', got: care ? 1 : 0, max: 1 }
+      : { id: 'garden', label: 'Pick up a sprite in your garden', got: log?.gardenPet ? 1 : 0, max: 1 };
     return [
       { id: 'goal', label: 'Walk your step goal', got: q('walk') ? 1 : 0, max: 1 },
-      { id: 'care', label: 'Finish pet care (feed, play 3 times, treat)', got: care ? 1 : 0, max: 1 },
+      careRow,
       { id: 'walk', label: `Every ${STEPS_PER_TOKEN.toLocaleString()} steps (up to ${STEP_TOKENS_MAX_STEPS_ONLY})`, got: steps, max: STEP_TOKENS_MAX_STEPS_ONLY },
-      { id: 'trip', label: 'A Caves trip or longer comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
+      { id: 'trip', label: 'A Steady or Wild walk comes home', got: log?.bigTrip ? 1 : 0, max: 1 },
     ];
   }
   const stepTokens = Math.min(STEP_TOKENS_MAX, Math.floor((log?.steps ?? 0) / STEPS_PER_TOKEN));

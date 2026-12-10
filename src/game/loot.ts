@@ -58,6 +58,8 @@ export const RAINBOW_UPGRADE_CHANCE = 1 / 40;
 export const RAINBOW_STREAK = 30;
 
 /** Snacks: found in chests and on trips; the yard's Snack button gives your pet one a day (+10% XP). */
+/** Snacks were retired: chests and walks now give a potion or a Training Crystal where a snack used to be. */
+export const SNACK_SWAP = (rolled: string | null, kind: 'potion' | 'crystal') => (rolled ? (kind === 'potion' ? 'Small Potion' : 'Training Crystal') : null);
 export const COLLECTIBLES = ['Ember Cookie', 'Moon Mochi', 'Tide Taffy', 'Star Candy', 'Acorn Biscuit', 'Starlight Drop'];
 /** The old trinket names, moved to the snack with the same spot in the list. */
 export const OLD_SNACK_NAMES: Record<string, string> = { 'Ember Sticker': 'Ember Cookie', 'Moon Seed': 'Moon Mochi', 'Tide Shell': 'Tide Taffy', 'Star Stamp': 'Star Candy', 'Acorn Charm': 'Acorn Biscuit', 'Starlight Seed': 'Starlight Drop' };
@@ -86,7 +88,7 @@ export function openChest(kind: ChestKind, rng: Rng = defaultRng): ChestResult {
   const t = CHESTS[kind];
   const coins = randInt(t.coins[0], t.coins[1], rng);
   const eggRarity = rng() * 100 < t.eggChance ? pickWeighted(t.eggRarity, rng) : null;
-  const item = rng() * 100 < t.itemChance ? pickOne(COLLECTIBLES, rng) : null;
+  const item = SNACK_SWAP(rng() * 100 < t.itemChance ? pickOne(COLLECTIBLES, rng) : null, 'potion');
   return { coins, eggRarity, item };
 }
 

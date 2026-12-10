@@ -493,9 +493,9 @@ function ChestReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'chest' }>; on
             {r.result.item ? (
               <PopIn delay={r.result.eggRarity ? 850 : 500}>
                 <View style={styles.lootCard}>
-                  <SnackIcon name={r.result.item} size={40} />
+                  {r.result.item === 'Small Potion' ? <PotionIcon kind="small" size={40} /> : r.result.item === 'Training Crystal' ? <CrystalIcon size={40} /> : <SnackIcon name={r.result.item} size={40} />}
                   <Text style={[styles.lootBig, { fontSize: 14, textAlign: 'center' }]}>{r.result.item}</Text>
-                  <Text style={styles.lootSmall}>snack</Text>
+                  <Text style={styles.lootSmall}>{r.result.item === 'Small Potion' ? 'potion' : r.result.item === 'Training Crystal' ? 'crystal' : 'snack'}</Text>
                 </View>
               </PopIn>
             ) : null}

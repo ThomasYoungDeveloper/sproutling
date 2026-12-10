@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
-import Svg, { Defs, LinearGradient, Polygon, RadialGradient, Rect, Stop, Circle } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
@@ -17,6 +17,7 @@ import * as T from '../game/tower';
 import * as H from '../game/hp';
 import * as A from '../game/actions';
 import ChestIcon from './ChestIcon';
+import Pagoda, { pagodaHalfWidth } from './Pagoda';
 
 type Mate = { name: string; floor: number };
 
@@ -77,15 +78,14 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
   }, []);
 
   const W = Math.min(width, 480);
-  const towerW = 150;
-  const floorH = 46;
+  const floorH = 70;
   const towerH = floorH * T.FLOORS + 40;
   const cx = W / 2;
   const active = A.activePet(state) ?? state.pets[0];
   const sp = active ? SPECIES_BY_ID[active.speciesId] : undefined;
   const teamHp = state.pets.length ? Math.round(state.pets.reduce((a, p) => a + H.hpPct(p), 0) / state.pets.length) : 0;
   // Floor rows from the top (10) down to 1. y is measured from the top of the tower area.
-  const yOf = (floor: number) => 60 + (T.FLOORS - floor) * floorH;
+  const yOf = (floor: number) => 110 + (T.FLOORS - floor) * floorH;
   const nextFloor = Math.min(T.FLOORS, t.floor + 1);
 
   const climb = () => {
@@ -128,43 +128,20 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
   return (
     <View style={[styles.full, { backgroundColor: theme.sky[0] }]}>
       <ScrollView contentContainerStyle={{ alignItems: 'center', paddingTop: Math.max(insets.top + 160, headH + 76), paddingBottom: 190 }} contentOffset={{ x: 0, y: Math.max(0, yOf(nextFloor) - 260) }}>
-        <View style={{ width: W, height: towerH + 120 }}>
-          <Svg width={W} height={towerH + 120} style={StyleSheet.absoluteFill}>
+        <View style={{ width: W, height: towerH + 160 }}>
+          <Svg width={W} height={towerH + 160} style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={theme.sky[0]} />
                 <Stop offset="0.45" stopColor={theme.sky[1]} />
                 <Stop offset="1" stopColor={theme.sky[2]} />
               </LinearGradient>
-              <LinearGradient id="stone" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#2E2338" />
-                <Stop offset="0.5" stopColor="#5B4656" />
-                <Stop offset="1" stopColor="#2E2338" />
-              </LinearGradient>
-              <RadialGradient id="boss" cx="0.5" cy="0.5" r="0.5">
-                <Stop offset="0" stopColor="#FFE3A0" />
-                <Stop offset="1" stopColor="#E2552E" />
-              </RadialGradient>
             </Defs>
-            <Rect x="0" y="0" width={W} height={towerH + 120} fill="url(#sky)" />
-            <Rect x={cx - towerW / 2} y={60} width={towerW} height={towerH + 60} rx="8" fill="url(#stone)" />
-            <Polygon points={`${cx - 70},62 ${cx - 56},18 ${cx - 30},44 ${cx},0 ${cx + 30},44 ${cx + 56},18 ${cx + 70},62`} fill="#2A1F3D" />
-            {Array.from({ length: T.FLOORS }, (_, i) => {
-              const floor = i + 1;
-              const y = yOf(floor) + 10;
-              const lit = floor <= t.floor;
-              const c = lit ? '#FFC65A' : '#21182E';
-              return (
-                <React.Fragment key={floor}>
-                  <Rect x={cx - 52} y={y} width="30" height="24" rx="10" fill={c} opacity={lit ? 1 : 0.9} />
-                  <Rect x={cx + 22} y={y} width="30" height="24" rx="10" fill={c} opacity={lit ? 1 : 0.9} />
-                </React.Fragment>
-              );
-            })}
-            <Circle cx={cx} cy={yOf(T.FLOORS) + 22} r="22" fill="url(#boss)" />
+            <Rect x="0" y="0" width={W} height={towerH + 160} fill="url(#sky)" />
           </Svg>
+          <Pagoda width={W} height={towerH + 160} cx={cx} floors={T.FLOORS} yOf={yOf} cleared={t.floor} current={t.floor < T.FLOORS ? nextFloor : 0} element={theme.element} />
           {/* The prize waiting at the top: a Rainbow Chest */}
-          <View style={{ position: 'absolute', left: cx - 42, top: -64, alignItems: 'center', opacity: t.floor >= T.FLOORS ? 0.5 : 1 }} accessibilityLabel="Rainbow Chest waiting at the top">
+          <View style={{ position: 'absolute', left: cx - 42, top: yOf(T.FLOORS) - 190, alignItems: 'center', opacity: t.floor >= T.FLOORS ? 0.5 : 1 }} accessibilityLabel="Rainbow Chest waiting at the top">
             <ChestIcon kind="rainbow" size={84} />
             <View style={styles.prizeTag}><Text style={styles.prizeText}>{t.floor >= T.FLOORS ? 'Claimed' : 'Top prize'}</Text></View>
           </View>
@@ -176,7 +153,7 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
             // Only label the floors that matter: chests, your next floor, the boss and floors friends reached.
             if (!chest && floor !== nextFloor && floor !== T.FLOORS && !mine.length) return null;
             return (
-              <View key={floor} style={[styles.floorTag, { top: yOf(floor) + 12, left: cx + towerW / 2 + 8 }]}>
+              <View key={floor} style={[styles.floorTag, { top: yOf(floor) + 8, left: cx + pagodaHalfWidth(floor, T.FLOORS) + 34 }]}>
                 <Text style={[styles.floorText, floor <= t.floor && { color: '#FFD98A' }]}>{floor === T.FLOORS ? 'Boss' : `Floor ${floor}`}{chest ? ` · ${chest === 'rainbow' ? 'Rainbow Chest' : chest[0].toUpperCase() + chest.slice(1)}` : ''}</Text>
                 {mine.map((m) => (
                   <View key={m.name} style={styles.mate}><Text style={styles.mateText}>{m.name[0]?.toUpperCase()}</Text></View>
@@ -187,9 +164,8 @@ export default function TowerScreen({ onClose }: { onClose: () => void }) {
           {/* Your pet on the next floor's balcony */}
           {sp && t.floor < T.FLOORS ? (
             <>
-              <View style={[styles.balcony, { top: yOf(nextFloor) + 40, left: cx - towerW / 2 - 18, width: towerW + 36 }]} />
-              <Animated.View style={{ position: 'absolute', top: yOf(nextFloor) - 22, left: cx - 32, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }}>
-                <PetSprite species={sp} stage={stageFor(active!.xp)} size={64} skin={active!.skin} hat={active!.look?.hat} />
+              <Animated.View style={{ position: 'absolute', top: yOf(nextFloor) - 14, left: cx - pagodaHalfWidth(nextFloor, T.FLOORS) - 34, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }}>
+                <PetSprite species={sp} stage={stageFor(active!.xp)} size={58} skin={active!.skin} hat={active!.look?.hat} />
               </Animated.View>
             </>
           ) : null}

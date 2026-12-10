@@ -16,6 +16,8 @@ import { Icon } from './Icon';
 import { buzz, PopIn, RollingNumber } from './fx';
 import { useCoinTarget } from './CoinFly';
 import { useGame } from '../state/GameContext';
+import { setScrollLock } from '../lib/scrollLock';
+import { useStartWalk } from './ExpeditionCard';
 import { colors } from '../theme';
 import { SPECIES_BY_ID } from '../game/species';
 import { stageFor } from '../game/scoring';
@@ -115,6 +117,16 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
   const [carrying, setCarrying] = useState(false);
   const at = useRef(home);
   const held = useRef(false);
+  const pickUpRef = useRef<(() => void) | null>(null);
+  const [mood, setMood] = useState<'dance' | 'sweat'>('dance');
+  // While held: a happy little dance, or a nervous wobble with sweat drops (like picking up a Mii).
+  const [wig] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!carrying) { wig.setValue(0); return; }
+    const loop = Animated.loop(Animated.timing(wig, { toValue: 1, duration: mood === 'dance' ? 520 : 260, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [carrying, mood, wig]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = useRef({ x: 0, y: 0 });
 
@@ -137,58 +149,70 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
     return () => clearTimeout(t);
   }, [pos, worldW, blocked]);
 
+  // Keep the latest callbacks in a ref so the gesture never gets rebuilt mid-drag.
+  const cb = useRef({ onTap, onCarry, onDrop, worldW });
+  cb.current = { onTap, onCarry, onDrop, worldW };
   const pan = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => held.current,
-        onPanResponderTerminationRequest: () => !held.current,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
           start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-          timer.current = setTimeout(() => {
+          // Touching a sprite stops the page scrolling right away, so dragging it never scrolls.
+          setScrollLock(true);
+          cb.current.onCarry(true);
+          const pickUp = () => {
+            if (held.current) return;
+            if (timer.current) { clearTimeout(timer.current); timer.current = null; }
             held.current = true;
+            setMood(Math.random() < 0.5 ? 'dance' : 'sweat');
             setCarrying(true);
-            onCarry(true);
             buzz('medium', 'whoosh');
             Animated.spring(lift, { toValue: 1, friction: 5, useNativeDriver: false }).start();
-          }, 320);
+          };
+          pickUpRef.current = pickUp;
+          timer.current = setTimeout(pickUp, 220);
         },
         onPanResponderMove: (e) => {
           const dx = e.nativeEvent.pageX - start.current.x;
           const dy = e.nativeEvent.pageY - start.current.y;
-          if (!held.current) {
-            if (Math.abs(dx) + Math.abs(dy) > 12 && timer.current) { clearTimeout(timer.current); timer.current = null; }
-            return;
-          }
+          // Like Toca Boca: start dragging and it's in your hand.
+          if (!held.current && Math.abs(dx) + Math.abs(dy) > 6) pickUpRef.current?.();
+          if (!held.current) return;
           pos.setValue({ x: at.current.x + dx, y: at.current.y + dy });
           setFlip(dx < 0);
         },
         onPanResponderRelease: (e) => {
           if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+          setScrollLock(false);
+          cb.current.onCarry(false);
           const dx = e.nativeEvent.pageX - start.current.x;
           const dy = e.nativeEvent.pageY - start.current.y;
           if (held.current) {
             held.current = false;
             setCarrying(false);
-            onCarry(false);
-            at.current = { x: Math.max(40, Math.min(worldW - 40, at.current.x + dx)), y: Math.max(FLOOR_MIN, Math.min(FLOOR_MAX, at.current.y + dy)) };
+            at.current = { x: Math.max(40, Math.min(cb.current.worldW - 40, at.current.x + dx)), y: Math.max(FLOOR_MIN, Math.min(FLOOR_MAX, at.current.y + dy)) };
             Animated.parallel([
               Animated.spring(pos, { toValue: at.current, friction: 6, useNativeDriver: false }),
               Animated.sequence([Animated.timing(lift, { toValue: -0.15, duration: 140, useNativeDriver: false }), Animated.spring(lift, { toValue: 0, friction: 4, useNativeDriver: false })]),
             ]).start();
             buzz('light', 'thud');
             setZ(Math.round(at.current.y));
-            onDrop(at.current.x, at.current.y);
+            cb.current.onDrop(at.current.x, at.current.y);
           } else if (Math.abs(dx) + Math.abs(dy) < 10) {
-            onTap();
+            cb.current.onTap();
           }
         },
         onPanResponderTerminate: () => {
           if (timer.current) clearTimeout(timer.current);
-          if (held.current) { held.current = false; setCarrying(false); onCarry(false); pos.setValue(at.current); lift.setValue(0); }
+          setScrollLock(false);
+          cb.current.onCarry(false);
+          if (held.current) { held.current = false; setCarrying(false); cb.current.onCarry(false); pos.setValue(at.current); lift.setValue(0); }
         },
       }),
-    [lift, onCarry, onDrop, onTap, pos, worldW],
+    [lift, pos], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const y = Animated.add(pos.y, lift.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -38] }));
@@ -206,15 +230,65 @@ function GardenPet({ pet, partner, home, worldW, blocked, onTap, onCarry, onDrop
           <PixelHeart size={22} />
         </View>
       ) : null}
-      <View style={{ transform: [{ scaleX: flip ? -1 : 1 }, { rotate: carrying ? '-8deg' : '0deg' }] }}>
-        <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? 'joy' : 'happy'} rays={false} noShadow={carrying} />
-      </View>
+      <Animated.View
+        style={{
+          transform: [
+            { scaleX: flip ? -1 : 1 },
+            { rotate: carrying ? wig.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: mood === 'dance' ? ['0deg', '-14deg', '0deg', '14deg', '0deg'] : ['0deg', '-5deg', '0deg', '5deg', '0deg'] }) : '0deg' },
+            { translateY: carrying && mood === 'dance' ? wig.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 0, -6, 0] }) : 0 },
+            { scaleY: carrying && mood === 'dance' ? wig.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.94, 1] }) : 1 },
+          ],
+        }}
+      >
+        <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? (mood === 'dance' ? 'joy' : 'sleepy') : 'happy'} rays={false} noShadow={carrying} />
+      </Animated.View>
+      {carrying && mood === 'sweat' ? <Sweat size={size} /> : null}
+      {carrying && mood === 'dance' ? <Notes size={size} /> : null}
       {H.hpPct(pet) < 100 ? (
         <View style={styles.restPill} pointerEvents="none">
           <Text style={styles.restText}>{H.isKnockedOut(pet) ? 'Napping' : `Resting · ${Math.round(H.hpPct(pet))}% HP`}</Text>
         </View>
       ) : null}
     </Animated.View>
+  );
+}
+
+/** Sweat drops flying off a nervous sprite. */
+function Sweat({ size }: { size: number }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const l = Animated.loop(Animated.timing(t, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    l.start();
+    return () => l.stop();
+  }, [t]);
+  return (
+    <>
+      {[-1, 1].map((d) => (
+        <Animated.View
+          key={d}
+          pointerEvents="none"
+          style={[styles.drop, { top: size * 0.12, left: size / 2 + d * size * 0.32 - 4, opacity: t.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, d * 14] }) }, { translateY: t.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -8, 10] }) }, { rotate: d < 0 ? '-20deg' : '20deg' }] }]}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Little music notes popping off a dancing sprite. */
+function Notes({ size }: { size: number }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const l = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    l.start();
+    return () => l.stop();
+  }, [t]);
+  return (
+    <Animated.Text
+      pointerEvents="none"
+      style={{ position: 'absolute', top: size * 0.05, left: size * 0.82, fontSize: 18, fontWeight: '900', color: '#7A55E0', opacity: t.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -22] }) }, { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['-10deg', '15deg'] }) }] }}
+    >
+      ♪
+    </Animated.Text>
   );
 }
 
@@ -241,6 +315,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const growth = G.gardenGrowth(state);
   const ap = accountProgress(state);
   const trip = Ex.progress(state);
+  const startWalk = useStartWalk();
   const tripPet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
   // Level 1 is close up; you can pinch out as the garden grows.
   const startZoom = n <= 2 ? 1.18 : 1;
@@ -362,7 +437,12 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             <View style={styles.walkTrack}><View style={[styles.walkFill, { width: `${Math.round(H.hpPct(tripPet))}%`, backgroundColor: H.hpPct(tripPet) > 50 ? '#2FB58A' : H.hpPct(tripPet) > 30 ? '#F2B233' : '#E5534B' }]} /></View>
           </View>
         </View>
-      ) : null}
+      ) : (
+        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={styles.walkChip} accessibilityRole="button" accessibilityLabel="Send a sprite on a walk">
+          <View style={styles.walkDot} />
+          <Text style={styles.walkText}>Send a sprite on a walk</Text>
+        </Pressable>
+      )}
 
       {growth ? (
         <PopIn>
@@ -499,6 +579,7 @@ const styles = StyleSheet.create({
   plus: { fontSize: 28, fontWeight: '900', color: '#FFFFFF' },
   newTag: { position: 'absolute', top: -12, backgroundColor: '#FFC83D', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   newTagText: { fontSize: 11, fontWeight: '900', color: '#5A3A00' },
+  drop: { position: 'absolute', width: 8, height: 11, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderBottomLeftRadius: 5, borderBottomRightRadius: 5, backgroundColor: '#8FD3F4', borderWidth: 1.5, borderColor: '#2E6E8E' },
   restPill: { position: 'absolute', bottom: 0, backgroundColor: 'rgba(255,246,214,0.95)', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 1 },
   restText: { fontSize: 10, fontWeight: '900', color: '#8A5A00' },
   hud: { position: 'absolute', top: 44, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -513,6 +594,7 @@ const styles = StyleSheet.create({
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2FB58A', borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
   walkChip: { position: 'absolute', top: 104, left: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(36,50,58,0.82)', borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4 },
+  walkDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#7FE0B0', marginLeft: 8 },
   walkText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' },
   walkTrack: { width: 120, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 2, overflow: 'hidden' },
   walkFill: { height: '100%', borderRadius: 3 },

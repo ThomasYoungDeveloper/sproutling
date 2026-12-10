@@ -1,6 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Coin from './src/components/Coin';
 import React, { useEffect, useRef, useState } from 'react';
+import { useScrollLock } from './src/lib/scrollLock';
 import { Animated, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './src/components/ScaledText';
 import { Icon } from './src/components/Icon';
@@ -108,6 +109,8 @@ function takeInviteCode(param = 'add'): string | null {
 }
 
 function Shell() {
+  // Carrying a sprite in the garden locks the page so it doesn't scroll under your finger.
+  const scrollLocked = useScrollLock();
   const { state, apply, reset, sync, loaded } = useGame();
   const coinT = useCoinTarget(state.coins);
   useHealthSync();
@@ -344,7 +347,7 @@ function Shell() {
           </View>
         </View>
       )}
-      <ScrollView style={tab === 'home' && !starter ? { backgroundColor: colors.bg } : undefined} contentContainerStyle={[styles.scroll, tab === 'home' && !starter && styles.scrollHome]}>
+      <ScrollView scrollEnabled={!scrollLocked} style={tab === 'home' && !starter ? { backgroundColor: colors.bg } : undefined} contentContainerStyle={[styles.scroll, tab === 'home' && !starter && styles.scrollHome]}>
         {starter ? <StarterScreen /> : null}
         {!starter && (
           <FadeSwitch id={tab}>
