@@ -55,11 +55,15 @@ MSG=$(node -e 'try{const n=require("./release-note.json");console.log(n.message|
 [ -z "$MSG" ] && MSG="Update $(date '+%b %d %H:%M')"
 
 step "Sending the update"
+# Stamp this update with the time, so phones know it's newer than what they have. When you open the
+# update on your phone, everyone on an older version is asked to update (no need to ask Claude).
+STAMP=$(( $(date +%s) / 60 ))
+sed -i '' -E "s/export const CONTENT_VERSION = [0-9]+;/export const CONTENT_VERSION = ${STAMP};/" src/lib/contentVersion.ts
 echo "Message: $MSG"
 $EAS update --channel production --environment production --platform ios --message "$MSG" --non-interactive
 
 bold "🎉 Sent!"
 cat <<'TXT'
 Phones get it the next time Sproutling opens or comes back to the front (it may need to be opened twice).
-Only phones on a build with live updates (the next build you run, or newer) can receive it.
+Once YOU open it on your phone, everyone still on an older version gets the "Time to update" screen.
 TXT

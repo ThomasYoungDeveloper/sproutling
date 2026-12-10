@@ -38,12 +38,16 @@ export default function UpdateGate({ children }: { children: React.ReactNode }) 
       try {
         const build = appBuild();
         const [{ data: cfg }, { data: rows }] = await Promise.all([
-          supabase.from('app_config').select('min_build, update_url, min_content').eq('id', 1).maybeSingle(),
+          supabase.from('app_config').select('min_build, update_url, min_content, min_build_from').eq('id', 1).maybeSingle(),
           supabase.from('release_notes').select('build, title, notes, content').order('build', { ascending: false }).limit(5),
         ]);
         if (cancelled) return;
         const notes = (rows ?? []) as Note[];
-        if (build !== null && cfg && build < cfg.min_build) {
+        // Tom's own phone tells the server which build and live update it's on; older phones are then asked to update.
+        if (build !== null) supabase.rpc('note_version', { build, content: CONTENT_VERSION }).then(() => {}, () => {});
+        // A new build is required an hour after it first shows up (time for TestFlight to reach everyone).
+        const buildDue = !cfg?.min_build_from || Date.now() >= new Date(cfg.min_build_from).getTime();
+        if (build !== null && cfg && build < cfg.min_build && buildDue) {
           setBlock({ url: cfg.update_url || 'itms-beta://', notes: notes.filter((n) => n.build > build), live: false });
           return;
         }

@@ -85,6 +85,9 @@ Answer the questions like this:
   • Questions about "ExpoWidgetsTarget" (the home screen widget) → Y to each
 The build itself takes about 15–25 minutes. You can watch it at the link it prints.
 TXT
+# Stamp the game code with the time (see send-update.sh), so the new build counts as the newest version.
+STAMP=$(( $(date +%s) / 60 ))
+sed -i '' -E "s/export const CONTENT_VERSION = [0-9]+;/export const CONTENT_VERSION = ${STAMP};/" src/lib/contentVersion.ts
 $EAS build --platform ios --profile production
 
 # 6. Send to TestFlight
