@@ -281,7 +281,10 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   /** Rewards, ranked points and the result screen once a battle ends. */
   const ended = useRef(false);
   const [sureQuit, setSureQuit] = useState(false);
+  // The outcome itself, so the result screen is right even when there's no fight to look at (a finished live battle reopened later).
+  const [outcome, setOutcome] = useState<boolean | null>(null);
   const endBattle = async (won: boolean, after: B.Battle | null) => {
+    setOutcome((o) => o ?? won);
     if (live) {
       if (ended.current) return;
       ended.current = true;
@@ -831,7 +834,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
             )}
           </>
         ) : (
-          <Result won={view.over === 'win'} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setPhase('pick'); }} onClose={onClose} />
+          <Result won={outcome ?? view.over === 'win'} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setOutcome(null); setPhase('pick'); }} onClose={onClose} />
         )}
       </View>
     </View>
