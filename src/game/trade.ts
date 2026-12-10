@@ -5,7 +5,7 @@ import type { GameState, OwnedPet, Skin } from './types';
 import { SKINS, noteSkin } from './skins';
 import { makeId, type Rng, defaultRng } from './random';
 import { SPECIES_BY_ID } from './species';
-import { ivsOf, personalityOf, readIvs, PERSONALITIES, STATS, pointsEarned, learned, canLearnMove, MAX_MOVES, type Ivs, type Personality, type Training } from './stats';
+import { ivsOf, personalityOf, readIvs, PERSONALITIES, STATS, pointsEarned, learned, canLearnMove, MAX_MOVES, MOVES, type Ivs, type Personality, type Training } from './stats';
 import { foodCapFor } from './food';
 
 /** A pet as it travels in a trade. */
@@ -194,6 +194,7 @@ export const groupValue = (ps: TradePet[]) => ps.reduce((a, p) => a + tradeValue
 export interface AppliedMultiTrade {
   coinsIn?: number;
   coinsOut?: number;
+  charmsIn?: TradeCharm[];
   state: GameState;
   received: OwnedPet[];
   newSpecies: string[];
@@ -203,7 +204,7 @@ export interface AppliedMultiTrade {
  * Swaps every pet in a finished trade at once (all or nothing). Safe to call more than once per trade.
  * Received pets get ids from the trade, so applying the same trade on two devices can't make copies.
  */
-export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[], gets: TradePet[], coins: { pay: number; get: number } = { pay: 0, get: 0 }): AppliedMultiTrade | null {
+export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[], gets: TradePet[], coins: { pay: number; get: number } = { pay: 0, get: 0 }, charms: { pay: TradeCharm[]; get: TradeCharm[] } = { pay: [], get: [] }): AppliedMultiTrade | null {
   if (s.appliedTrades?.[tradeId]) return null;
   if (!gets.length || gets.some((g) => !SPECIES_BY_ID[g.speciesId])) return null;
   let next = s;
@@ -230,7 +231,38 @@ export function applyTradeMulti(s: GameState, tradeId: string, giveIds: string[]
   const applied: Record<string, true> = { ...(s.appliedTrades ?? {}), [tradeId]: true };
   // Coins: pay what you added (never below zero), receive what they added less the 10% fee.
   const coinsNow = Math.max(0, next.coins - Math.max(0, coins.pay)) + afterFee(Math.max(0, coins.get));
-  return { state: { ...next, pets, activePetId, appliedTrades: applied, coins: coinsNow }, received, newSpecies, coinsIn: afterFee(Math.max(0, coins.get)), coinsOut: Math.max(0, coins.pay) };
+  // Move Charms: hand over what you added (only what you still have), get what they added.
+  const items = { ...next.items };
+  for (const c of readCharms(charms.pay)) {
+    const k = `charm:${c.id}`;
+    items[k] = Math.max(0, (items[k] ?? 0) - c.n);
+    if (!items[k]) delete items[k];
+  }
+  for (const c of readCharms(charms.get)) items[`charm:${c.id}`] = (items[`charm:${c.id}`] ?? 0) + c.n;
+  return { state: { ...next, pets, activePetId, appliedTrades: applied, coins: coinsNow, items }, received, newSpecies, coinsIn: afterFee(Math.max(0, coins.get)), coinsOut: Math.max(0, coins.pay), charmsIn: readCharms(charms.get) };
+}
+
+/** Move Charms in a trade: up to 5 kinds, up to 10 of each, only charms you have and haven't put in another open trade. */
+export interface TradeCharm { id: string; n: number }
+export const MAX_TRADE_CHARM_KINDS = 5;
+export function readCharms(raw: unknown): TradeCharm[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TradeCharm[] = [];
+  for (const e of raw) {
+    const id = typeof e?.id === 'string' ? e.id : '';
+    const n = Math.floor(Number(e?.n));
+    if (!MOVES[id] || MOVES[id].signature || !(n >= 1 && n <= 10) || out.some((x) => x.id === id)) continue;
+    out.push({ id, n });
+  }
+  return out.slice(0, MAX_TRADE_CHARM_KINDS);
+}
+export function canAddCharms(s: GameState, charms: TradeCharm[], reserved: Record<string, number> = {}): OfferCheck {
+  if (charms.length > MAX_TRADE_CHARM_KINDS) return { ok: false, reason: `Up to ${MAX_TRADE_CHARM_KINDS} kinds of charms in one trade.` };
+  for (const c of charms) {
+    const have = (s.items?.[`charm:${c.id}`] ?? 0) - (reserved[c.id] ?? 0);
+    if (c.n > have) return { ok: false, reason: `You don't have ${c.n} ${MOVES[c.id]?.name ?? ''} charm${c.n === 1 ? '' : 's'} free to trade.` };
+  }
+  return { ok: true };
 }
 
 /** Coins in trades: a 10% fee on coins you receive, up to 2,000 a trade and 2,000 a day (checked by the server too), from account level 5. */

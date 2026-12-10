@@ -1,3 +1,6 @@
+import * as Ch from '../game/charms';
+import CharmIcon from './CharmIcon';
+import { MOVES } from '../game/stats';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -46,14 +49,29 @@ export function StandView({ card, name, onPick }: { card: PublicCard; name: stri
   const [w, setW] = useState(0);
   const stand = card.stand;
   const listed = (stand?.listed ?? []).map((id) => card.team.find((p) => p.id === id)).filter((p): p is CardPet => !!p);
-  if (!stand || (!listed.length && !stand.note)) return null;
+  const charms = (Array.isArray(stand?.charms) ? stand!.charms : []).filter((c) => c && MOVES[c.id] && !MOVES[c.id].signature).slice(0, STAND_SIZE);
+  if (!stand || (!listed.length && !stand.note && !charms.length)) return null;
   return (
     <View style={styles.stand} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w ? <Awning w={w} /> : null}
       <View style={styles.sign}><Text style={styles.signText}>{name} stand</Text></View>
       <View style={styles.shelf}>
-        {listed.length ? listed.map((p) => <Crate key={p.id} p={p} onPress={() => onPick(p)} />) : <Text style={font.small}>Nothing up for trade right now.</Text>}
+        {listed.length ? listed.map((p) => <Crate key={p.id} p={p} onPress={() => onPick(p)} />) : charms.length ? null : <Text style={font.small}>Nothing up for trade right now.</Text>}
       </View>
+      {charms.length ? (
+        <View style={{ gap: 4 }}>
+          <View style={styles.shelf}>
+            {charms.map((c) => (
+              <View key={c.id} style={styles.charmJar} accessibilityLabel={`${MOVES[c.id].name} charm, ${c.n}`}>
+                <CharmIcon moveId={c.id} size={34} />
+                <Text style={styles.charmJarName} numberOfLines={1}>{MOVES[c.id].name}</Text>
+                <Text style={styles.charmJarN}>×{Math.max(1, Math.min(99, Math.floor(Number(c.n) || 1)))}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={[font.tiny, { textAlign: 'center' }]}>Charms for trade: send a sprite offer, and they can add a charm when they offer back.</Text>
+        </View>
+      ) : null}
       {stand.note ? (
         <View style={styles.chalk}>
           <Text style={styles.chalkTitle}>LOOKING FOR</Text>
@@ -85,6 +103,8 @@ export function MyStandSheet({ onClose }: { onClose: () => void }) {
   const { state, apply } = useGame();
   const [listed, setListed] = useState<string[]>(state.stand?.listed ?? []);
   const [note, setNote] = useState(state.stand?.note ?? '');
+  const [charmIds, setCharmIds] = useState<string[]>(state.stand?.charms ?? []);
+  const owned = Ch.charmsOf(state);
   const toggle = (id: string) => {
     buzz('light');
     setListed((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length >= STAND_SIZE ? l : [...l, id]));
@@ -109,9 +129,26 @@ export function MyStandSheet({ onClose }: { onClose: () => void }) {
             );
           })}
         </ScrollView>
+        {owned.length ? (
+          <>
+            <Text style={styles.section}>Move Charms on show ({charmIds.length} of {STAND_SIZE})</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {owned.map((c) => {
+                const on = charmIds.includes(c.moveId);
+                return (
+                  <Pressable key={c.moveId} onPress={() => { buzz('light'); setCharmIds((l) => (l.includes(c.moveId) ? l.filter((x) => x !== c.moveId) : l.length >= STAND_SIZE ? l : [...l, c.moveId])); }} style={[styles.charmJar, on && styles.tileOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${c.move.name} charm`}>
+                    <CharmIcon moveId={c.moveId} size={30} />
+                    <Text style={styles.charmJarName} numberOfLines={1}>{c.move.name}</Text>
+                    <Text style={styles.charmJarN}>×{c.count}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Button label="Cancel" onPress={onClose} />
-          <Button primary label="Save stand" onPress={() => { buzz('success'); apply((s) => ({ ...s, stand: { listed, ...(note.trim() ? { note: note.trim() } : {}) } })); onClose(); }} style={{ flex: 1 }} />
+          <Button primary label="Save stand" onPress={() => { buzz('success'); apply((s) => ({ ...s, stand: { listed, ...(note.trim() ? { note: note.trim() } : {}), ...(charmIds.length ? { charms: charmIds } : {}) } })); onClose(); }} style={{ flex: 1 }} />
         </View>
       </View>
     </View>
@@ -119,6 +156,9 @@ export function MyStandSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  charmJar: { width: 78, alignItems: 'center', gap: 1, padding: 6, borderRadius: 14, borderWidth: 2, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  charmJarName: { fontSize: 11, fontWeight: '800', color: colors.ink },
+  charmJarN: { fontSize: 10.5, fontWeight: '800', color: colors.mintDark },
   stand: { backgroundColor: '#F6E3C4', borderRadius: 18, overflow: 'hidden', borderWidth: 2.5, borderColor: '#2A2F3E', paddingBottom: 10 },
   sign: { alignSelf: 'center', marginTop: -6, backgroundColor: '#FFF6E0', borderWidth: 2.5, borderColor: '#2A2F3E', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 3 },
   signText: { fontSize: 15, fontWeight: '900', color: '#4A2E14' },

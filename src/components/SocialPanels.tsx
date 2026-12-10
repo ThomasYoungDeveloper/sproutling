@@ -1,8 +1,11 @@
+import * as Ch from '../game/charms';
+import CharmIcon from './CharmIcon';
+import { MOVES } from '../game/stats';
 import { useResetIn } from '../lib/useResetIn';
 import { HIDDEN } from '../game/features';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { accountLevel } from '../game/account';
 import { Text } from './ScaledText';
 import { Icon, type IconName } from './Icon';
@@ -39,13 +42,16 @@ function TradePicker({
   initial,
   skipBusy,
   theirCoins = 0,
+  theirCharms = [],
 }: {
   title: string;
   subtitle: string;
-  onSend: (petIds: string[], takeIds?: string[], coins?: number) => Promise<{ ok: boolean; text: string }>;
+  onSend: (petIds: string[], takeIds?: string[], coins?: number, charms?: T.TradeCharm[]) => Promise<{ ok: boolean; text: string }>;
   onClose: () => void;
   /** Coins they added (shown on your side as what you'd get, after the fee). */
   theirCoins?: number;
+  /** Move Charms they added. */
+  theirCharms?: T.TradeCharm[];
   /** The pets you'd get (a request, or the friend's offer). */
   get?: TradePet[];
   /** Countering a multi-pet offer: you can leave some of their pets out. */
@@ -61,6 +67,7 @@ function TradePicker({
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [take, setTake] = useState<string[]>(() => (takeFrom ?? []).map((p) => p.id));
   const [coins, setCoins] = useState(0);
+  const [charms, setCharms] = useState<T.TradeCharm[]>([]);
   const busySet = skipBusy?.length ? new Set([...busyPetIds].filter((id) => !skipBusy.includes(id))) : busyPetIds;
   const pets = [...state.pets]
     .sort((a, b) => b.xp - a.xp)
@@ -103,14 +110,16 @@ function TradePicker({
             {takeFrom && takeFrom.length > 1 ? <Text style={[font.small, { textAlign: 'center' }]}>Tap their pets to leave any out.</Text> : null}
             {mine.length && getting.length ? <FairBar give={mine} get={getting} /> : null}
             {theirCoins > 0 ? <Text style={styles.coinsIn}>They added {theirCoins.toLocaleString()} coins: you get {T.afterFee(theirCoins).toLocaleString()} after the 10% fee</Text> : null}
+            {theirCharms.length ? <Text style={styles.coinsIn}>They added {charmWords(theirCharms)}</Text> : null}
             <CoinAdd value={coins} onChange={setCoins} />
+            <CharmAdd value={charms} onChange={setCharms} />
           </View>
         );
       }}
       onConfirm={async (ids) => {
         if (msg?.ok) return onClose();
         setBusy(true);
-        const r = await onSend(ids, takeFrom && take.length < takeFrom.length ? take : undefined, coins);
+        const r = await onSend(ids, takeFrom && take.length < takeFrom.length ? take : undefined, coins, charms);
         setBusy(false);
         setMsg(r);
         if (r.ok) {
@@ -120,6 +129,52 @@ function TradePicker({
       }}
       onClose={onClose}
     />
+  );
+}
+
+/** "2 Ice Shard and 1 Block charms" */
+export function charmWords(cs: T.TradeCharm[]): string {
+  const parts = cs.map((c) => `${c.n} ${MOVES[c.id]?.name ?? c.id}`);
+  const n = cs.reduce((a, c) => a + c.n, 0);
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]} charm${n === 1 ? '' : 's'}`;
+}
+
+/** Add Move Charms to your side of a trade: tap a charm to add one, tap it in your list to take one out. */
+function CharmAdd({ value, onChange }: { value: T.TradeCharm[]; onChange: (v: T.TradeCharm[]) => void }) {
+  const { state } = useGame();
+  const { reservedCharms } = useFriends();
+  const owned = Ch.charmsOf(state).map((c) => ({ ...c, free: c.count - (reservedCharms[c.moveId] ?? 0) })).filter((c) => c.free > 0);
+  if (!owned.length) return null;
+  const n = (id: string) => value.find((c) => c.id === id)?.n ?? 0;
+  const add = (id: string, free: number) => {
+    if (n(id) >= Math.min(10, free)) return;
+    if (!n(id) && value.length >= T.MAX_TRADE_CHARM_KINDS) return;
+    buzz('light');
+    onChange(n(id) ? value.map((c) => (c.id === id ? { ...c, n: c.n + 1 } : c)) : [...value, { id, n: 1 }]);
+  };
+  const remove = (id: string) => onChange(value.map((c) => (c.id === id ? { ...c, n: c.n - 1 } : c)).filter((c) => c.n > 0));
+  return (
+    <View style={styles.coinBox}>
+      <Text style={styles.coinLabel}>Add Move Charms</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {owned.map((c) => {
+          const k = n(c.moveId);
+          return (
+            <Pressable key={c.moveId} onPress={() => add(c.moveId, c.free)} onLongPress={() => remove(c.moveId)} style={[styles.charmPick, k > 0 && { borderColor: colors.mintDark, backgroundColor: '#E3F6EE' }]} accessibilityRole="button" accessibilityLabel={`Add a ${c.move.name} charm, ${k} added of ${c.free}`}>
+              <CharmIcon moveId={c.moveId} size={30} />
+              <Text style={styles.charmPickName} numberOfLines={1}>{c.move.name}</Text>
+              <Text style={styles.charmPickN}>{k ? `${k} of ${c.free}` : `×${c.free}`}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {value.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          <Text style={font.tiny}>You add {charmWords(value)}.</Text>
+          <Pressable onPress={() => onChange([])} style={styles.coinQuick} accessibilityRole="button"><Text style={styles.coinQuickText}>Clear</Text></Pressable>
+        </View>
+      ) : <Text style={font.tiny}>Tap a charm to add one. Hold to take one out.</Text>}
+    </View>
   );
 }
 
@@ -206,7 +261,7 @@ export function useTradeOffer() {
       <TradePicker
         title={`Trade with ${friend.username}`}
         subtitle="Pick up to 3 of your pets to offer. They’ll choose pets to offer back, then you decide if it’s a deal."
-        onSend={(ids, _t, coins) => offerTrade(friend.id, ids, coins)}
+        onSend={(ids, _t, coins, charms) => offerTrade(friend.id, ids, coins, charms)}
         onClose={close}
       />,
     );
@@ -233,7 +288,7 @@ export function AskForPet({ friend, pet, onClose }: { friend: Friend; pet: ViewP
           subtitle={`Pick up to 3 of your pets to offer for ${want.nickname}. They’re held for this trade until ${friend.username} answers. Offers last 3 days.`}
           get={[want]}
           confirm={`Send offer to ${friend.username}`}
-          onSend={(ids, _t, coins) => requestTrade(friend.id, want, ids, coins)}
+          onSend={(ids, _t, coins, charms) => requestTrade(friend.id, want, ids, coins, charms)}
           onClose={onClose}
         />
       </View>
@@ -535,8 +590,9 @@ function TradeRow({ t, onDismiss }: { t: Trade; onDismiss?: () => void }) {
                 subtitle={`For their ${names(t.offers)}. ${t.friendName} gets the final say.`}
                 get={t.offers}
                 takeFrom={t.offers.length > 1 ? t.offers : undefined}
-                onSend={(ids, takeIds, coins) => counterTrade(t.id, ids, takeIds, coins)}
+                onSend={(ids, takeIds, coins, charms) => counterTrade(t.id, ids, takeIds, coins, charms)}
                 theirCoins={t.offerCoins ?? 0}
+                theirCharms={t.offerCharms ?? []}
                 onClose={close}
               />,
             )
@@ -585,6 +641,11 @@ function TradeRow({ t, onDismiss }: { t: Trade; onDismiss?: () => void }) {
         <PetStack ps={theirs} empty={t.fromMe ? 'They pick' : 'You pick'} top={t.want || mine.length > 1 || theirs.length > 1 ? 'YOU GET' : undefined} onPress={!closed ? (p) => view(p, t.friendName) : undefined} />
       </View>
       {!closed && mine.length && theirs.length && (mine.length > 1 || theirs.length > 1) ? <FairBar give={mine} get={theirs} /> : null}
+      {((t.fromMe ? t.offerCharms : t.counterCharms)?.length || (t.fromMe ? t.counterCharms : t.offerCharms)?.length) && !closed ? (() => {
+        const pay = (t.fromMe ? t.offerCharms : t.counterCharms) ?? [];
+        const get = (t.fromMe ? t.counterCharms : t.offerCharms) ?? [];
+        return <Text style={styles.coinsIn}>{[pay.length ? `You add ${charmWords(pay)}` : '', get.length ? `you get ${charmWords(get)}` : ''].filter(Boolean).join(', ')}</Text>;
+      })() : null}
       {(t.offerCoins || t.counterCoins) && !closed ? (() => {
         const pay = t.fromMe ? t.offerCoins ?? 0 : t.counterCoins ?? 0;
         const get = t.fromMe ? t.counterCoins ?? 0 : t.offerCoins ?? 0;
@@ -640,6 +701,9 @@ export function TradesCard() {
 }
 
 const styles = StyleSheet.create({
+  charmPick: { width: 84, alignItems: 'center', gap: 1, padding: 6, borderRadius: 14, borderWidth: 2, borderColor: colors.line, backgroundColor: '#FFFFFF' },
+  charmPickName: { fontSize: 11.5, fontWeight: '800', color: colors.ink },
+  charmPickN: { fontSize: 11, fontWeight: '800', color: colors.mintDark },
   coinBox: { backgroundColor: '#FFF6E3', borderRadius: 14, padding: 10, gap: 6 },
   coinLabel: { fontSize: 13, fontWeight: '900', color: '#8A5A00' },
   coinInput: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1.5, borderColor: '#F2D38A', paddingHorizontal: 10, paddingVertical: 6, fontSize: 16, fontWeight: '900', color: colors.ink },

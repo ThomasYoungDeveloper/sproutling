@@ -1570,4 +1570,15 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   lens.sort((a, b) => a - b);
   ok(lens.every((x) => x < 181) && lens[10] > 25 && lens[10] < 120, `3 vs 3 real-time fights end in about a minute (median ${lens[10].toFixed(0)}s)`);
 }
+// --- Move Charms in trades ---
+{
+  const Ch: any = require('../src/game/charms');
+  const mine: any = Ch.addCharm(Ch.addCharm({ ...TR }, 'shard', 3), 'block', 1);
+  ok(T.canAddCharms(mine, [{ id: 'shard', n: 2 }]).ok && !T.canAddCharms(mine, [{ id: 'shard', n: 2 }], { shard: 2 }).ok && !T.canAddCharms(mine, [{ id: 'zap', n: 1 }]).ok, "you can only trade charms you have that aren't in another open trade");
+  ok(T.readCharms([{ id: 'shard', n: 2 }, { id: 'sig_p15', n: 1 }, { id: 'nope', n: 1 }, { id: 'block', n: 50 }]).length === 1, 'bad charm lists are cleaned up (no signatures, no unknown moves, 1 to 10 each)');
+  const give = mine.pets.find((p: any) => p.id !== mine.activePetId);
+  const r = T.applyTradeMulti(mine, 'tch1', [give.id], [{ id: 'g1', speciesId: 'p05', nickname: 'Got', xp: 10, shiny: false }], { pay: 0, get: 0 }, { pay: [{ id: 'shard', n: 2 }], get: [{ id: 'evade', n: 1 }] })!;
+  ok(r.state.items['charm:shard'] === 1 && r.state.items['charm:evade'] === 1 && r.state.items['charm:block'] === 1, 'charms move with a finished trade: you hand over yours and get theirs');
+  ok(T.applyTradeMulti(r.state, 'tch1', [], [{ id: 'g1', speciesId: 'p05', nickname: 'Got', xp: 10, shiny: false }]) === null, 'a trade (and its charms) is never applied twice');
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
