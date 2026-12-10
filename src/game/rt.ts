@@ -16,12 +16,14 @@ import {
  */
 
 export const RT_MAX = 5;
-/** Bolts per second for an average pet (a full bar in about 6.7 seconds). */
-export const RT_BASE_RATE = 0.75;
+/** Bolts per second for an average pet (a full bar in about 10 seconds). */
+export const RT_BASE_RATE = 0.5;
 /** Quick 1-bolt hits knock this much energy off the foe. */
 export const RT_CHIP = 0.35;
 /** Real-time damage scale (keeps a 3 vs 3 fight around a minute). */
-export const RT_DAMAGE = 0.8;
+export const RT_DAMAGE = 1.05;
+/** After any move, a short pause before that side can use another (no machine-gunning stored energy). */
+export const RT_MOVE_COOLDOWN = 900;
 export const RT_SWITCH_COOLDOWN = 2500;
 export const RT_POTION_COOLDOWN = 3000;
 const BURN_EVERY = 2500;
@@ -42,6 +44,8 @@ export interface RtState {
   dot: Record<string, number>;
   /** Swaps and potions can't be spammed. */
   cool: Record<Side, number>;
+  /** When each side can use its next move (a short pause after every move). */
+  moveAt?: Record<Side, number>;
   ai: { plan?: string; nextAt: number };
   /** Average speed when the fight started: keeps the pace the same at every level. */
   spdRef: number;
@@ -58,7 +62,8 @@ export function rtStart(b0: Battle): RtState {
   return {
     b,
     t: 0,
-    en: { me: Math.min(RT_MAX, b.mine[b.mi]?.energy ?? 1), them: Math.min(RT_MAX, b.theirs[b.ti]?.energy ?? 1) },
+    en: { me: Math.max(0, Math.min(RT_MAX, (b.mine[b.mi]?.energy ?? 1) - 1)), them: Math.max(0, Math.min(RT_MAX, (b.theirs[b.ti]?.energy ?? 1) - 1)) },
+    moveAt: { me: 0, them: 0 },
     maxMs: {},
     dot: {},
     cool: { me: 0, them: 0 },
@@ -97,6 +102,7 @@ export function canRt(s: RtState, side: Side, m: MoveDef): boolean {
   if (s.windup && s.windup.side === side) return false;
   if (f.status?.type === 'sleep' || f.status?.type === 'stun') return false;
   if (m.signature && f.sigUsed) return false;
+  if (s.t < (s.moveAt?.[side] ?? 0)) return false;
   return s.en[side] >= rtCost(m) - 1e-6;
 }
 
@@ -152,6 +158,7 @@ export function rtAct(s: RtState, side: Side, a: RtAction, rng: Rng = defaultRng
     const m = allMoves(f).find((x) => x.id === a.moveId);
     if (!m || !canRt(s, side, m)) return events;
     s.en[side] -= rtCost(m);
+    s.moveAt = { ...(s.moveAt ?? { me: 0, them: 0 }), [side]: s.t + RT_MOVE_COOLDOWN };
     const wind = rtWindupMs(m);
     if (wind > 0) {
       s.windup = { side, moveId: m.id, at: s.t + wind, from: s.t, key: f.key };

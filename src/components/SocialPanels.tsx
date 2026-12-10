@@ -336,11 +336,13 @@ export function useLiveBattle() {
       />,
     );
   const challenge = (f: Friend, onMsg?: (t: string) => void) =>
-    pick(`Live battle vs ${f.username}`, `A real-time battle: you both fight at the same moment. ${f.username} gets a notification; when they accept, open the battle and fight. Up to ${B.TEAM_SIZE} sprites.`, 'Send challenge ⚡', async (ids) => {
+    pick(`Live battle vs ${f.username}`, `A real-time battle: you both fight at the same moment. You’ll wait in the battle room while ${f.username} gets a notification; it starts when they come in. Up to ${B.TEAM_SIZE} sprites.`, 'Send challenge ⚡', async (ids) => {
       const r = await L.challenge(f.id, B.liveTeamFrom(state, ids));
       close();
       buzz(r.ok ? 'success' : 'medium');
-      onMsg?.(r.ok ? `Challenge sent! We’ll let you know when ${f.username} accepts.` : r.text);
+      // Straight into the battle room, which waits there for them to accept and come in.
+      if (r.ok && r.id) watch(r.id, f.username, [], f.id);
+      else onMsg?.(r.text);
     });
   const accept = (b: LiveBattle) =>
     pick(`${b.friendName} challenged you!`, b.mode === 'rt' ? `Pick up to ${B.TEAM_SIZE} sprites. It’s real time: you both fight at the same moment, so open the battle when you’re both ready.` : `Pick up to ${B.TEAM_SIZE} pets for a live battle. You each pick a move every turn.`, 'Accept ⚡', async (ids) => {
@@ -374,7 +376,7 @@ export function LiveBattlesCard() {
     <Card style={{ paddingVertical: 4 }}>
       {shown.map((b, i) => {
         const invite = b.status === 'invited' && !b.iChallenged;
-        const canOpen = b.status === 'active' || (b.status === 'done' && !!b.battle);
+        const canOpen = b.status === 'active' || (b.status === 'done' && !!b.battle) || (b.status === 'invited' && b.iChallenged && b.mode === 'rt');
         return (
           <Pressable key={b.id} disabled={!canOpen} onPress={() => openLive(b)} style={[styles.liveRow, i < shown.length - 1 && styles.liveDivider]} accessibilityRole="button" accessibilityLabel={`Live battle with ${b.friendName}: ${liveLine(b)}`}>
             <View style={[styles.liveDot, { backgroundColor: b.myTurn ? '#E0567A' : b.status === 'active' ? colors.gold : colors.line }]} />
@@ -388,7 +390,7 @@ export function LiveBattlesCard() {
                 <Button small primary label="Accept" onPress={() => accept(b)} />
               </View>
             ) : canOpen ? (
-              b.myTurn ? <Button small primary label="Play" onPress={() => openLive(b)} /> : <Text style={styles.liveGo}>{b.status === 'done' ? 'See' : 'Open'}</Text>
+              b.myTurn ? <Button small primary label="Play" onPress={() => openLive(b)} /> : <Text style={styles.liveGo}>{b.status === 'done' ? 'See' : b.status === 'invited' ? 'Room' : 'Open'}</Text>
             ) : null}
           </Pressable>
         );

@@ -1590,7 +1590,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const host = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true });
   const guest = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true });
   const rng = Rn.seededRng('live');
-  for (let i = 0; i < 400 && !host.b.over; i++) {
+  for (let i = 0; i < 3000 && !host.b.over; i++) {
     RT.rtTick(host, 100, rng, false);
     if (host.b.choose?.length) host.b.choose.forEach((sd: any) => RT.rtLead(host, B.team(host.b, sd).findIndex((f: any) => f.hp > 0), sd));
     for (const side of ['me', 'them']) { const f = B.active(host.b, side as any); const m = B.allMoves(f).find((x: any) => RT.canRt(host, side, x)); if (m) RT.rtAct(host, side as any, { type: 'move', moveId: m.id }, rng); }

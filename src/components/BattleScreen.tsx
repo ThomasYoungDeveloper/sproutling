@@ -345,6 +345,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   useEffect(() => {
     if (!live || !lb || phase === 'result') return;
     if (liveRt) {
+      if (!battle && lb.battle) setBattle(lb.battle);
       // Real time: the fight runs over the live channel. Here we only catch a give-up or a claimed win.
       if (lb.status === 'done' && !rtDone.current) {
         rtDone.current = true;
@@ -552,9 +553,15 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
     );
   }
 
-  if (!battle) return null;
+  // A live challenge that hasn't started: the battle room waits for them to accept and come in.
+  if (live && lbNow && (lbNow.status === 'invited' || lbNow.status === 'declined' || lbNow.status === 'cancelled')) {
+    return <LiveRoom lb={lbNow} name={opponent.name} sky={sky} onCancel={() => L.forfeit(lbNow.id)} onClose={onClose} />;
+  }
   const st = liveRt ? lrt.view : rtOn ? rt.current : null;
-  const view = st ? st.b : battle;
+  const view0 = st ? st.b : battle;
+  if (!view0) return null;
+  const view: B.Battle = view0;
+  const battle1 = battle ?? view;
   const me = B.active(view, 'me');
   const them = B.active(view, 'them');
 
@@ -665,12 +672,12 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
                   <Text style={[styles.tip, { textAlign: 'left' }]}>{them.nickname} is {B.ELEMENT_LABEL[them.element]} type. Switching in is free.</Text>
                 </View>
                 <View style={{ gap: 8 }}>
-                  {battle.mine.map((f, i) => {
+                  {battle1.mine.map((f, i) => {
                     if (f.hp <= 0) return null;
                     const sp = SPECIES_BY_ID[f.speciesId];
                     const pct = f.maxHp ? f.hp / f.maxHp : 0;
                     return (
-                      <Pressable key={f.key} onPress={() => { setLead(i); setBattle(B.previewLead(battle, 'me', i)); faint.me.setValue(1); setLine(`Go, ${f.nickname}! What will ${f.nickname} do?`); buzz('light', 'whoosh'); }} style={[styles.swCard, B.effectiveness(f.element, them.element) > 1 && styles.swGood]} accessibilityRole="button" accessibilityLabel={`Send in ${f.nickname}, ${f.hp} of ${f.maxHp} HP`}>
+                      <Pressable key={f.key} onPress={() => { setLead(i); setBattle(B.previewLead(battle1, 'me', i)); faint.me.setValue(1); setLine(`Go, ${f.nickname}! What will ${f.nickname} do?`); buzz('light', 'whoosh'); }} style={[styles.swCard, B.effectiveness(f.element, them.element) > 1 && styles.swGood]} accessibilityRole="button" accessibilityLabel={`Send in ${f.nickname}, ${f.hp} of ${f.maxHp} HP`}>
                         <View style={styles.swHead}>
                           <PetSprite species={sp} stage={stageFor(f.xp)} size={46} skin={f.skin} hat={f.hat} />
                           <View style={{ flex: 1, gap: 3 }}>
@@ -693,9 +700,9 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
               <View style={{ gap: 8 }}>
                 <Text style={styles.tip}>Switching uses your turn. Tap a pet to see its moves.</Text>
                 <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
-                  {battle.mine.map((f, i) => {
+                  {battle1.mine.map((f, i) => {
                     const sp = SPECIES_BY_ID[f.speciesId];
-                    const out = i === battle.mi;
+                    const out = i === battle1.mi;
                     const down = f.hp <= 0;
                     const open = peek === f.key;
                     const pct = f.maxHp ? f.hp / f.maxHp : 0;
@@ -788,7 +795,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
                   </View>
                 ) : null}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Pressable onPress={() => !busy && !lb?.iMoved && battle.mine.filter((f) => f.hp > 0).length > 1 && setSwitching(true)} accessibilityRole="button" style={{ opacity: battle.mine.filter((f) => f.hp > 0).length > 1 ? 1 : 0.4 }}>
+                  <Pressable onPress={() => !busy && !lb?.iMoved && battle1.mine.filter((f) => f.hp > 0).length > 1 && setSwitching(true)} accessibilityRole="button" style={{ opacity: battle1.mine.filter((f) => f.hp > 0).length > 1 ? 1 : 0.4 }}>
                     <Text style={styles.link}>Switch pet</Text>
                   </Pressable>
                   {live ? (
@@ -1259,6 +1266,53 @@ function RtMoveButton({ m, st, foe, onPress }: { m: MoveDef; st: RT.RtState; foe
   );
 }
 
+/** The battle room after you send a live challenge: your team waits here until your friend accepts and comes in. */
+function LiveRoom({ lb, name, sky, onCancel, onClose }: { lb: NonNullable<ReturnType<ReturnType<typeof useLive>['get']>>; name: string; sky: ReturnType<typeof skyNow>; onCancel: () => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const dots = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(dots, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, []);
+  const mine = (lb.myTeam?.pets ?? []).slice(0, B.TEAM_SIZE);
+  const over = lb.status !== 'invited';
+  const head = lb.status === 'declined' ? `${name} can't battle right now` : lb.status === 'cancelled' ? 'Challenge ended' : lb.iChallenged ? `Waiting for ${name}…` : `${name} challenged you!`;
+  const sub = lb.status === 'declined' ? 'Try again another time.' : lb.status === 'cancelled' ? 'This challenge was cancelled or ran out of time.' : `${name} got a notification. The battle starts here as soon as they accept and come in. You can close this and come back; the room stays open.`;
+  return (
+    <View style={[styles.full, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={styles.arena}>
+        <Backdrop element="moon" sky={sky} scene={ARENA.moon} />
+        <View style={styles.liveTag}><Text style={styles.liveTagText}>● BATTLE ROOM</Text></View>
+        <View style={{ position: 'absolute', top: 70, left: 0, right: 0, alignItems: 'center', gap: 6 }}>
+          <View style={styles.roomSeat}>
+            {over ? <Text style={styles.roomQ}>✕</Text> : <Animated.Text style={[styles.roomQ, { opacity: dots.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 1, 0.35] }) }]}>?</Animated.Text>}
+          </View>
+          <Text style={styles.roomName}>{name}</Text>
+        </View>
+        <View style={{ position: 'absolute', bottom: 40, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
+          {mine.map((p, i) => {
+            const sp = SPECIES_BY_ID[p.speciesId];
+            return sp ? <PopIn key={p.id ?? i} delay={i * 120}><PetSprite species={sp} stage={stageFor(p.xp)} size={i === 0 ? 120 : 90} shiny={p.shiny} skin={p.skin} hat={p.look?.hat} /></PopIn> : null;
+          })}
+        </View>
+      </View>
+      <View style={[styles.panel, { alignItems: 'center', gap: 10 }]}>
+        <Text style={styles.pickTitle}>{head}</Text>
+        <Text style={[styles.tip, { textAlign: 'center' }]}>{sub}</Text>
+        {over ? (
+          <Button primary label="Close" onPress={onClose} />
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <Pressable onPress={onClose} accessibilityRole="button"><Text style={styles.link}>Close for now</Text></Pressable>
+            {lb.iChallenged ? <Pressable onPress={onCancel} accessibilityRole="button"><Text style={styles.run}>Cancel challenge</Text></Pressable> : null}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** A live real-time battle waiting for the other player (to open it, or to come back). */
 function LiveWait({ name, first, awayMs, onClaim, onGiveUp, onClose }: { name: string; first: boolean; awayMs: number; onClaim: () => void; onGiveUp: () => void; onClose: () => void }) {
   const long = !first && awayMs > 60_000;
@@ -1372,6 +1426,9 @@ function RtPanel({ st, line, switching, setSwitching, onAct, onSendIn, special, 
 }
 
 const styles = StyleSheet.create({
+  roomSeat: { width: 110, height: 110, borderRadius: 55, borderWidth: 4, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  roomQ: { fontSize: 54, fontWeight: '900', color: '#FFFFFF' },
+  roomName: { fontSize: 18, fontWeight: '900', color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
   rateText: { fontSize: 11, fontWeight: '800', color: '#B07A0E' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFFFFF', borderRadius: 999, paddingLeft: 3, paddingRight: 9, paddingVertical: 2, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 5, elevation: 3 },
   chipText: { fontSize: 11.5, fontWeight: '800', color: colors.ink },

@@ -441,7 +441,7 @@ export function rtCost(m: MoveDef): number {
 /** Real-time damage power: bigger moves get more per bolt, so saving up pays off. */
 export function rtPower(m: MoveDef): number {
   const c = rtCost(m);
-  const mult = c === 1 ? 1 : c === 2 ? 1.2 : c === 3 ? 1.25 : c === 4 ? 1.2 : 1.6;
+  const mult = c === 1 ? 0.75 : c === 2 ? 1.2 : c === 3 ? 1.3 : c === 4 ? 1.35 : 1.6;
   return Math.round((m.power ?? 40) * mult);
 }
 /** Big moves glow for a moment before they land, so the other side can Block or Dodge. */
