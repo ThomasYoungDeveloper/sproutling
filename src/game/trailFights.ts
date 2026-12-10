@@ -30,14 +30,34 @@ export const GUARDIAN_AT = 10_000;
 
 export type ForkChoice = 'safe' | 'risky';
 export interface Fork { n: number; openedAt: number; choice?: ForkChoice; auto?: boolean }
-export interface Guardian { trail: TrailId; speciesId: string; level: number; won?: boolean; chest?: ChestKind }
-/** Some days a chest waits on the far side of the Guardian. */
-export const GUARDIAN_CHEST_CHANCE = 35;
-/** Which chest it is, when there is one (rolls out of 100). */
-export function guardianChest(rng: Rng): ChestKind | undefined {
-  if (rng() * 100 >= GUARDIAN_CHEST_CHANCE) return undefined;
-  const r = rng() * 100;
-  return r < 55 ? 'silver' : r < 88 ? 'gold' : 'rainbow';
+export interface Guardian { trail: TrailId; speciesId: string; level: number; won?: boolean; chest?: ChestKind; helper?: string }
+
+/** Harder trails have a tougher Guardian and better loot: 1 for the easy trails, 2 for Caves and the Shrine, 3 for Moon Mountain. */
+export const GUARDIAN_TIER: Record<TrailId, 1 | 2 | 3> = { meadow: 1, beach: 1, forest: 1, caves: 2, shrine: 2, mountain: 3 };
+export const GUARDIAN_LOOT: Record<1 | 2 | 3, { chest: ChestKind; coins: number; crystal: number; rareCharm: number; egg: number; behindChance: number; behind: [ChestKind, number][] }> = {
+  1: { chest: 'gold', coins: 60, crystal: 0, rareCharm: 0, egg: 0, behindChance: 35, behind: [['silver', 60], ['gold', 40]] },
+  2: { chest: 'gold', coins: 120, crystal: 1, rareCharm: 34, egg: 0, behindChance: 35, behind: [['gold', 70], ['rainbow', 30]] },
+  3: { chest: 'rainbow', coins: 200, crystal: 1, rareCharm: 100, egg: 25, behindChance: 50, behind: [['rainbow', 100]] },
+};
+export const GUARDIAN_CHEST_CHANCE = GUARDIAN_LOOT[1].behindChance;
+export const tierOf = (trail: TrailId) => GUARDIAN_TIER[trail] ?? 1;
+
+/** Some days a chest waits on the far side of the Guardian: which one (if any) for this trail's tier. */
+export function guardianChest(rng: Rng, tier: 1 | 2 | 3 = 1): ChestKind | undefined {
+  const t = GUARDIAN_LOOT[tier];
+  if (rng() * 100 >= t.behindChance) return undefined;
+  let r = rng() * 100;
+  for (const [k, w] of t.behind) { if (r < w) return k; r -= w; }
+  return t.behind[t.behind.length - 1][0];
+}
+
+/** What beating today's Guardian pays, in words for the banner and the result screen. */
+export function guardianRewards(trail: TrailId): string[] {
+  const t = GUARDIAN_LOOT[tierOf(trail)];
+  const out = [`${t.chest === 'rainbow' ? 'Rainbow' : 'Gold'} chest`, t.rareCharm >= 100 ? 'Rare Move Charm' : t.rareCharm > 0 ? 'Move Charm (1 in 3 rare)' : 'Move Charm', `${t.coins} coins`];
+  if (t.crystal) out.push('Training Crystal');
+  if (t.egg) out.push(`${t.egg}% Rare egg`);
+  return out;
 }
 
 export interface PlannedFight { id: string; at: number; fork?: number }
@@ -123,8 +143,11 @@ export function openMilestones(s: GameState, stops: number, now: number): GameSt
     const buddy = buddyOf(s);
     const lv = levelFor(buddy?.xp ?? 0);
     const speciesId = pickOne(pool.length ? pool : SPECIES, rng).id;
-    const chest = guardianChest(seededRng(`gchest:${w.day}:${trail}`));
-    guardian = { trail, speciesId, level: Math.max(cfg.level + 1, lv + 1), ...(chest ? { chest } : {}) };
+    const chest = guardianChest(seededRng(`gchest:${w.day}:${trail}`), tierOf(trail));
+    // On Moon Mountain the Guardian brings a helper: a 2 vs 2 boss fight.
+    const others = (pool.length ? pool : SPECIES).filter((x) => x.id !== speciesId);
+    const helper = tierOf(trail) === 3 && others.length ? pickOne(others, rng).id : undefined;
+    guardian = { trail, speciesId, level: Math.max(cfg.level + 1, lv + 1), ...(chest ? { chest } : {}), ...(helper ? { helper } : {}) };
   }
   return { ...s, walkFinds: { ...w, forks, ...(guardian ? { guardian } : {}) } };
 }
@@ -200,22 +223,42 @@ export function guardianOpponent(g: Guardian): B.PetLike {
   return { ...B.wildTeam([g.level], rng)[0], id: `guardian${sp.id}`, speciesId: sp.id, nickname: `${sp.name} the Guardian`, train: t } as B.PetLike;
 }
 
+/** The whole Guardian side: the Guardian, plus its helper on Moon Mountain (a level below it). */
+export function guardianTeam(g: Guardian): B.PetLike[] {
+  const boss = guardianOpponent(g);
+  if (!g.helper) return [boss];
+  const sp = SPECIES.find((x) => x.id === g.helper) ?? SPECIES[0];
+  const rng = seededRng(`ghelp:${g.helper}:${g.level}`);
+  const lv = Math.max(1, g.level - 1);
+  const t: Record<string, number> = {};
+  const stats = ['hp', 'atk', 'def', 'spd'];
+  for (let k = 1; k < lv; k++) { const st = stats[Math.floor(rng() * 4)]; t[st] = (t[st] ?? 0) + 1; }
+  return [boss, { ...B.wildTeam([lv], rng)[0], id: `ghelper${sp.id}`, speciesId: sp.id, nickname: `${sp.name} the Helper`, train: t } as B.PetLike];
+}
+
 /** The chest behind today's Guardian, known from the start of the day (it only depends on the day and trail). */
 export function guardianChestToday(s: GameState): ChestKind | undefined {
   const g = guardianToday(s);
   if (g) return g.chest;
-  return guardianChest(seededRng(`gchest:${A.todayKey(s)}:${trailToday(s)}`));
+  return guardianChest(seededRng(`gchest:${A.todayKey(s)}:${trailToday(s)}`), tierOf(trailToday(s)));
 }
 
 export const guardianToday = (s: GameState): Guardian | undefined => (s.walkFinds?.day === A.todayKey(s) ? s.walkFinds.guardian : undefined);
 
-/** Beat the Guardian: a Gold chest and a Move Charm, once a day, plus the chest behind it on some days. */
-export function winGuardian(s: GameState, rng?: Rng): GameState {
+/** Beat the Guardian: its tier's loot once a day, plus the chest behind it on some days. */
+export function winGuardian(s: GameState, rng: Rng = Math.random): GameState {
   const w = s.walkFinds;
   if (!w?.guardian || w.guardian.won || w.day !== A.todayKey(s)) return s;
-  let next = addCharm(A.grantChest(s, 'gold', 'Beat the Trail Guardian', rng), rollCharm(rng ?? Math.random));
+  const t = GUARDIAN_LOOT[tierOf(w.guardian.trail)];
+  let next = A.grantChest(s, t.chest, 'Beat the Trail Guardian', rng);
+  next = addCharm(next, rollCharm(rng, { rare: rng() * 100 < t.rareCharm }));
+  next = { ...next, coins: next.coins + t.coins };
+  if (t.crystal) next = { ...next, items: { ...(next.items ?? {}), 'Training Crystal': (next.items?.['Training Crystal'] ?? 0) + t.crystal } };
+  let egg = false;
+  if (t.egg && rng() * 100 < t.egg && !A.basketFull(next)) { next = A.addEgg(next, 'rare', rng).state; egg = true; }
   if (w.guardian.chest) next = A.grantChest(next, w.guardian.chest, 'Behind the Trail Guardian', rng);
-  return { ...next, walkFinds: { ...w, guardian: { ...w.guardian, won: true }, log: [...(w.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId, ...(w.guardian.chest ? { chest: w.guardian.chest } : {}) } as Moment] } };
+  const nw = next.walkFinds ?? w;
+  return { ...next, walkFinds: { ...nw, guardian: { ...w.guardian, won: true }, log: [...(nw.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId, ...(w.guardian.chest ? { chest: w.guardian.chest } : {}), ...(egg ? { egg: true } : {}) } as Moment] } };
 }
 
 export type { WF };

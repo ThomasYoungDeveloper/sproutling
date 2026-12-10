@@ -1012,5 +1012,55 @@ export const DECOR_ART: Record<string, { svg: string; aspect: number; vb: number
    96.0,
    102.0
   ]
- }
+ },
+ "rug": {
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-62 -38 124 44\"><g><path d=\"M-56 0 L-42 -32 H42 L56 0z\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\" stroke-linejoin=\"round\"/></g><g><ellipse cx=\"0\" cy=\"2\" rx=\"58\" ry=\"6\" fill=\"#2E4A36\" fill-opacity=\".18\"/><path d=\"M-56 0 L-42 -32 H42 L56 0z\" fill=\"#D9714E\"/><path d=\"M-47 -2 L-36 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M-31 -2 L-23 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M-15 -2 L-10 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M1 -2 L3 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M17 -2 L16 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M33 -2 L29 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M49 -2 L42 -30\" stroke=\"#F6C9A6\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M-48 -6 H48\" stroke=\"#FFF1DE\" stroke-width=\"2.5\" stroke-dasharray=\"4 4\"/><path d=\"M-36 -27 H36\" stroke=\"#FFF1DE\" stroke-width=\"2.5\" stroke-dasharray=\"4 4\"/></g></svg>",
+ "aspect": 0.355,
+ "vb": [
+  -62.0,
+  -38.0,
+  124.0,
+  44.0
+ ]
+},
+ "roundrug": {
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-40 -26 80 32\"><g><ellipse cx=\"0\" cy=\"-10\" rx=\"34\" ry=\"14\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/></g><g><ellipse cx=\"0\" cy=\"-8\" rx=\"35\" ry=\"12\" fill=\"#2E4A36\" fill-opacity=\".15\"/><ellipse cx=\"0\" cy=\"-10\" rx=\"34\" ry=\"14\" fill=\"#7FA7D9\"/><ellipse cx=\"0\" cy=\"-10\" rx=\"25\" ry=\"10\" fill=\"#F4E3B5\"/><ellipse cx=\"0\" cy=\"-10\" rx=\"15\" ry=\"6\" fill=\"#E88FA8\"/><ellipse cx=\"0\" cy=\"-10\" rx=\"6\" ry=\"2.6\" fill=\"#FFF6E0\"/></g></svg>",
+ "aspect": 0.4,
+ "vb": [
+  -40.0,
+  -26.0,
+  80.0,
+  32.0
+ ]
+},
+ "stonepath": {
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-40 -28 80 34\"><g><ellipse cx=\"-20\" cy=\"-6\" rx=\"13\" ry=\"6\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/><ellipse cx=\"4\" cy=\"-14\" rx=\"12\" ry=\"5.5\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/><ellipse cx=\"22\" cy=\"-4\" rx=\"11\" ry=\"5\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/><ellipse cx=\"-6\" cy=\"-20\" rx=\"10\" ry=\"4.5\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/></g><g><ellipse cx=\"-20\" cy=\"-4.5\" rx=\"13\" ry=\"6\" fill=\"#9A9488\"/><ellipse cx=\"-20\" cy=\"-6\" rx=\"13\" ry=\"6\" fill=\"#D8D2C8\"/><ellipse cx=\"-23.9\" cy=\"-7.8\" rx=\"4.55\" ry=\"1.7999999999999998\" fill=\"#F2EEE8\"/><ellipse cx=\"4\" cy=\"-12.5\" rx=\"12\" ry=\"5.5\" fill=\"#9A9488\"/><ellipse cx=\"4\" cy=\"-14\" rx=\"12\" ry=\"5.5\" fill=\"#D8D2C8\"/><ellipse cx=\"0.40000000000000036\" cy=\"-15.65\" rx=\"4.199999999999999\" ry=\"1.65\" fill=\"#F2EEE8\"/><ellipse cx=\"22\" cy=\"-2.5\" rx=\"11\" ry=\"5\" fill=\"#9A9488\"/><ellipse cx=\"22\" cy=\"-4\" rx=\"11\" ry=\"5\" fill=\"#D8D2C8\"/><ellipse cx=\"18.7\" cy=\"-5.5\" rx=\"3.8499999999999996\" ry=\"1.5\" fill=\"#F2EEE8\"/><ellipse cx=\"-6\" cy=\"-18.5\" rx=\"10\" ry=\"4.5\" fill=\"#9A9488\"/><ellipse cx=\"-6\" cy=\"-20\" rx=\"10\" ry=\"4.5\" fill=\"#D8D2C8\"/><ellipse cx=\"-9.0\" cy=\"-21.35\" rx=\"3.5\" ry=\"1.3499999999999999\" fill=\"#F2EEE8\"/></g></svg>",
+ "aspect": 0.425,
+ "vb": [
+  -40.0,
+  -28.0,
+  80.0,
+  34.0
+ ]
+},
+ "deck": {
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-62 -46 124 52\"><g><path d=\"M-56 0 L-44 -40 H44 L56 0z\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\" stroke-linejoin=\"round\"/></g><g><ellipse cx=\"0\" cy=\"3\" rx=\"58\" ry=\"6\" fill=\"#2E4A36\" fill-opacity=\".2\"/><path d=\"M-56 0 L-44 -40 H44 L56 0z\" fill=\"#D9A066\"/><path d=\"M-40 0 L-31.4 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M-24 0 L-18.8 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M-8 0 L-6.200000000000003 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M8 0 L6.399999999999999 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M24 0 L19.0 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M40 0 L31.599999999999994 -40\" stroke=\"#A8743F\" stroke-width=\"2.2\"/><path d=\"M-56 0 H56 v4 H-56z\" fill=\"#A8743F\"/></g></svg>",
+ "aspect": 0.419,
+ "vb": [
+  -62.0,
+  -46.0,
+  124.0,
+  52.0
+ ]
+},
+ "clover": {
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-40 -28 80 34\"><g><ellipse cx=\"0\" cy=\"-12\" rx=\"33\" ry=\"13\" fill=\"#2A2F3E\" stroke=\"#2A2F3E\" stroke-width=\"4\"/></g><g><ellipse cx=\"0\" cy=\"-12\" rx=\"33\" ry=\"13\" fill=\"#6FBF5E\"/><ellipse cx=\"-6\" cy=\"-15\" rx=\"22\" ry=\"7\" fill=\"#8ED17A\"/><circle cx=\"-18\" cy=\"-10\" r=\"2.6\" fill=\"#FFFFFF\"/><circle cx=\"-18\" cy=\"-10\" r=\"1\" fill=\"#E8A33D\"/><circle cx=\"-4\" cy=\"-16\" r=\"2.6\" fill=\"#FFD84D\"/><circle cx=\"-4\" cy=\"-16\" r=\"1\" fill=\"#E8A33D\"/><circle cx=\"12\" cy=\"-9\" r=\"2.6\" fill=\"#F48FB1\"/><circle cx=\"12\" cy=\"-9\" r=\"1\" fill=\"#E8A33D\"/><circle cx=\"20\" cy=\"-17\" r=\"2.6\" fill=\"#FFFFFF\"/><circle cx=\"20\" cy=\"-17\" r=\"1\" fill=\"#E8A33D\"/><circle cx=\"-14\" cy=\"-20\" r=\"2.6\" fill=\"#F48FB1\"/><circle cx=\"-14\" cy=\"-20\" r=\"1\" fill=\"#E8A33D\"/><circle cx=\"4\" cy=\"-6\" r=\"2.6\" fill=\"#FFFFFF\"/><circle cx=\"4\" cy=\"-6\" r=\"1\" fill=\"#E8A33D\"/></g></svg>",
+ "aspect": 0.425,
+ "vb": [
+  -40.0,
+  -28.0,
+  80.0,
+  34.0
+ ]
+}
 };

@@ -97,7 +97,8 @@ export function AdventureCalls() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.callTitle}>The Trail Guardian is waiting</Text>
-            <Text style={styles.callSub}>{SPECIES_BY_ID[g.speciesId]?.name} · Lv {g.level}. Win a Gold chest{g.chest ? `, plus the ${chestName(g.chest)} chest behind it` : ''}.</Text>
+            <Text style={styles.callSub}>{SPECIES_BY_ID[g.speciesId]?.name}{g.helper ? ` and ${SPECIES_BY_ID[g.helper]?.name}` : ''} · Lv {g.level}{g.helper ? ' · 2 vs 2' : ''}</Text>
+            <Text style={[styles.callSub, { color: '#6A3FB5' }]}>Win: {[...TF.guardianRewards(g.trail), ...(g.chest ? [`${chestName(g.chest)} chest behind it`] : [])].join(' · ')}</Text>
           </View>
           <Text style={[styles.callGo, { color: '#6A3FB5' }]}>Battle ›</Text>
         </Pressable>
@@ -144,33 +145,43 @@ export function ForkSheet({ n, onClose }: { n: number; onClose: () => void }) {
   );
 }
 
-/** Opens the Guardian battle (tap-a-move, up to 2 of your sprites). */
+/** Opens the Guardian battle (real time, up to 2 of your sprites), with a boss intro and the trail's loot. */
 export function useGuardianBattle() {
   const { apply } = useGame();
   const { open, close } = useOverlay();
   return (g: TF.Guardian) => {
-    const opp = TF.guardianOpponent(g);
+    const team = TF.guardianTeam(g);
+    const boss = team[0];
+    const loot = TF.GUARDIAN_LOOT[TF.tierOf(g.trail)];
     open(
       <BattleScreen
-        opponent={{ name: opp.nickname, team: [opp] }}
+        opponent={{ name: boss.nickname, team }}
         onClose={close}
         special={{
           teamSize: 2,
-          title: `Who will face ${opp.nickname}?`,
-          winText: g.chest ? `You beat ${opp.nickname}! A Gold chest, a Move Charm and the ${chestName(g.chest)} chest behind it are yours.` : `You beat ${opp.nickname}! A Gold chest and a Move Charm are yours.`,
-          loseText: `${opp.nickname} held the trail. Try again once your sprites rest or with a potion.`,
+          title: g.helper ? `${boss.nickname} brought a helper. Who will face them?` : `Who will face ${boss.nickname}?`,
+          intro: { kicker: `${T.TRAILS[g.trail].label.toUpperCase()} · TRAIL GUARDIAN`, name: boss.nickname },
+          winText: `You beat ${boss.nickname}!`,
+          loseText: `${boss.nickname} held the trail. Try again once your sprites rest or with a potion.`,
           onEnd: (won, b, ids) => {
+            let egg = false;
             apply((s) => {
               const next = H.saveTeamHp(s, b, ids);
-              return won ? TF.winGuardian(next) : next;
+              if (!won) return next;
+              const after = TF.winGuardian(next);
+              const log = after.walkFinds?.log ?? [];
+              egg = !!(log[log.length - 1] as { egg?: boolean } | undefined)?.egg;
+              return after;
             });
-            return won
-              ? [
-                  { label: 'Gold chest', value: 'Chests', color: '#B8860B' },
-                  ...(g.chest ? [{ label: `${chestName(g.chest)} chest`, value: 'Chests', color: '#8A56D6' }] : []),
-                  { label: 'Move Charm', value: 'Bag › Move Charms', color: '#3D8FD6' },
-                ]
-              : [];
+            if (!won) return [];
+            return [
+              { label: `${chestName(loot.chest)} chest`, value: 'Chests', color: '#B8860B' },
+              ...(g.chest ? [{ label: `${chestName(g.chest)} chest (behind it)`, value: 'Chests', color: '#8A56D6' }] : []),
+              { label: loot.rareCharm >= 100 ? 'Rare Move Charm' : 'Move Charm', value: 'Bag › Move Charms', color: '#3D8FD6' },
+              { label: `${loot.coins} coins`, value: 'Added', color: '#C98309' },
+              ...(loot.crystal ? [{ label: 'Training Crystal', value: 'Bag', color: '#2E9E8F' }] : []),
+              ...(egg ? [{ label: 'Rare egg', value: 'Eggs', color: '#E5609A' }] : []),
+            ];
           },
         }}
       />,

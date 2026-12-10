@@ -75,6 +75,8 @@ export interface SpecialBattle {
   /** Heading on the result screen when you win / lose. */
   winText?: string;
   loseText?: string;
+  /** A boss-style banner when the fight starts. */
+  intro?: { kicker: string; name: string };
 }
 
 export const REACTIONS = ['😤', '😂', '👏', '😱', '🔥', '🙏'];
@@ -93,7 +95,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   const [reward, setReward] = useState<B.BattleReward | null>(null);
   const [switching, setSwitching] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
-  const [cutin, setCutin] = useState<{ id: number; name: string; pet: string; color: string } | null>(null);
+  const [cutin, setCutin] = useState<{ id: number; name: string; pet: string; color: string; small?: string } | null>(null);
   /** After one of your pets faints: the pet you picked to go in next (sent with your next move). */
   const [lead, setLead] = useState<number | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
@@ -176,6 +178,13 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
     setSwitching(false);
     setPhase('fight');
     buzz('medium', 'whoosh');
+    if (special?.intro) {
+      // Boss intro: a purple banner with the Guardian's name. The fight waits for it to clear.
+      const intro = special.intro;
+      setCutin({ id: Date.now(), name: intro.name, pet: '', color: '#7B4FD0', small: intro.kicker });
+      if (rt.current) rt.current.hold = true;
+      setTimeout(() => { setCutin(null); if (rt.current) rt.current.hold = false; }, 1500);
+    }
   };
 
   /** Plays one step and keeps its line of text on screen long enough to read. */
@@ -916,7 +925,7 @@ function Matchup({ f, foe }: { f: B.Fighter; foe: B.Fighter }) {
 }
 
 /** Full-screen gold flash when a pet uses its signature move. */
-function SignatureCutIn({ name, pet, color }: { name: string; pet: string; color: string }) {
+function SignatureCutIn({ name, pet, color, small }: { name: string; pet: string; color: string; small?: string }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(v, { toValue: 1, duration: 1250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
@@ -925,7 +934,7 @@ function SignatureCutIn({ name, pet, color }: { name: string; pet: string; color
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cutin, { opacity }]}>
       <Animated.View style={[styles.cutBand, { backgroundColor: color, transform: [{ translateX: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [-400, 0, 30] }) }, { rotate: '-6deg' }] }]}>
-        <Text style={styles.cutSmall}>{pet.toUpperCase()}'S SIGNATURE MOVE</Text>
+        <Text style={styles.cutSmall}>{small ?? `${pet.toUpperCase()}'S SIGNATURE MOVE`}</Text>
         <Text style={styles.cutBig}>{name.toUpperCase()}!</Text>
       </Animated.View>
     </Animated.View>

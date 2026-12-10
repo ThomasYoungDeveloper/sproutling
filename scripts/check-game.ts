@@ -1357,6 +1357,21 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   let hits = 0;
   for (let i = 0; i < 2000; i++) if (TF.guardianChest(require("../src/game/random").seededRng(`gct${i}`))) hits++;
   ok(hits > 560 && hits < 840, `a chest waits behind the Guardian about a third of the time (${hits}/2000)`);
+  // Loot climbs with the trail.
+  {
+    const mk = (trail: string) => { let x: any = { ...gc, trail: { day: gc.walkFinds!.day, id: trail } }; x = { ...x, walkFinds: { ...x.walkFinds, guardian: { ...gc.walkFinds!.guardian, trail, won: false, chest: undefined } } }; return x; };
+    const seq = (vals: number[]) => { let i = 0; return () => vals[i++ % vals.length]; };
+    const easy = TF.winGuardian(mk('meadow'), seq([0.5]));
+    const top = TF.winGuardian(mk('mountain'), seq([0.01]));
+    ok(easy.chests.slice(-1)[0].kind === 'gold' && top.chests.some((c: any) => c.kind === 'rainbow'), 'easy trails pay a Gold chest, Moon Mountain a Rainbow one');
+    ok(top.coins - mk('mountain').coins === 200 && easy.coins - mk('meadow').coins === 60, 'Guardian coins: 60 on easy trails, 200 on Moon Mountain');
+    ok((top.items?.['Training Crystal'] ?? 0) > (mk('mountain').items?.['Training Crystal'] ?? 0), 'harder trails add a Training Crystal');
+    const charmsTop = Object.keys(top.items ?? {}).filter((k) => k.startsWith('charm:') && !(mk('mountain').items ?? {})[k]);
+    ok(charmsTop.length === 1 && require('../src/game/charms').isRareCharm(charmsTop[0].slice(6)), 'Moon Mountain always gives a rare Move Charm');
+    ok(TF.guardianTeam({ ...gc.walkFinds!.guardian, helper: 'p02' }).length === 2 && TF.guardianTeam({ ...gc.walkFinds!.guardian, helper: undefined }).length === 1, 'the Moon Mountain Guardian brings a helper');
+    let rb = 0; for (let i = 0; i < 1000; i++) if (TF.guardianChest(require('../src/game/random').seededRng(`m${i}`), 3)) rb++;
+    ok(rb > 430 && rb < 570, `a chest waits behind the Moon Mountain Guardian about half the time (${rb}/1000)`);
+  }
   ok(require('../src/game/friendship').buddyOf(w)?.id === require('../src/game/friendship').partnerOf(w)?.id, 'your Partner is the one who walks with you');
   // Harder trails need account levels.
   const low = { ...t, xp: 0, days: {} } as GameState;
@@ -1406,6 +1421,10 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const d = YARD.placeItem(YARD.placeItem(c, 'picnic', YARD.cellAt(1, 2)), 'teaset', YARD.cellAt(1, 3));
   ok(YARD.itemsOf(d).some((o: any) => o.id === 'picnic') && YARD.itemAt(d, YARD.cellAt(1, 3))?.id === 'teaset', 'a tea set can stand on a picnic blanket');
   ok(YARD.lotsOf(YARD.removeItem(d, 'koi')).indexOf('koi') === -1, 'decorations can be put away');
+  const rugs: any = { ...c, wardrobe: { ...c.wardrobe, rug: true, stonepath: true, roundrug: true } };
+  const r1 = YARD.placeItem(YARD.placeItem(rugs, 'rug', YARD.cellAt(2, 2)), 'lantern', YARD.cellAt(2, 3));
+  ok(YARD.itemAt(r1, YARD.cellAt(2, 3))?.id === 'lantern' && YARD.itemsOf(r1).some((o: any) => o.id === 'rug'), 'a lantern can stand on a rug');
+  ok(YARD.placeItem(r1, 'stonepath', YARD.cellAt(2, 2)) === r1, 'two flat pieces can not share a tile');
   ok(YARD.placeNear(c, 'bench', YARD.cellAt(0, 3)).ok, 'a big piece slides back a tile to fit near the edge');
   const old: any = { ...g, yardItems: undefined, yardLots: ['lantern', 'koi', null, 'bench'] };
   ok(JSON.stringify(YARD.lotsOf(old)) === JSON.stringify(['lantern', 'koi', 'bench']), 'old lot decorations move onto tiles in order');
@@ -1416,10 +1435,10 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
 // --- decorations + decor stall ---
 {
   const decor = KOS.COSMETICS.filter((c) => c.slot === 'decor');
-  ok(decor.length === 50 && new Set(decor.map((c) => c.id)).size === 50, '50 garden decorations, all with their own id');
+  ok(decor.length === 55 && new Set(decor.map((c) => c.id)).size === 55, '55 garden decorations, all with their own id');
   const sold = decor.filter((c) => c.price > 0);
   const n = (r: string) => sold.filter((c) => c.rarity === r).length;
-  ok(n('common') === 18 && n('uncommon') === 14 && n('rare') === 8 && n('epic') === 5 && n('legendary') === 4, 'five rarities: 18 common, 14 uncommon, 8 rare, 5 epic, 4 legendary');
+  ok(n('common') === 22 && n('uncommon') === 15 && n('rare') === 8 && n('epic') === 5 && n('legendary') === 4, 'five rarities: 22 common, 15 uncommon, 8 rare, 5 epic, 4 legendary');
   const P: any = { common: 250, uncommon: 450, rare: 800, epic: 1500, legendary: 4000 };
   ok(sold.every((c) => c.price === P[c.rarity]), 'decor prices: 250 / 450 / 800 / 1,500 / 4,000');
   const s: any = newGame();

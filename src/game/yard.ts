@@ -18,10 +18,10 @@ export type YardItem = { id: string; at: number; turn?: boolean };
 /** Sizes that aren't 1x1, as [wide, deep] before turning. */
 const SIZES: Record<string, [number, number]> = {
   koi: [2, 2], zengarden: [2, 2], igloo: [2, 2],
-  bridge: [2, 1], bench: [2, 1], swing: [2, 1], torii: [2, 1], picnic: [2, 1], sled: [2, 1],
+  bridge: [2, 1], bench: [2, 1], swing: [2, 1], torii: [2, 1], picnic: [2, 1], sled: [2, 1], rug: [2, 1], deck: [2, 2],
 };
 /** Flat pieces you can put something on. */
-const GROUND = new Set(['picnic', 'zengarden']);
+const GROUND = new Set(['picnic', 'zengarden', 'rug', 'roundrug', 'stonepath', 'deck', 'clover']);
 
 export const isGround = (id: string) => GROUND.has(id);
 export function sizeOf(id: string, turn?: boolean): [number, number] {
