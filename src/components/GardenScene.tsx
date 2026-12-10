@@ -27,6 +27,7 @@ import * as H from '../game/hp';
 import * as Ex from '../game/expedition';
 import { accountProgress } from '../game/account';
 import type { OwnedPet } from '../game/types';
+import type { PublicCard } from '../game/card';
 import { GardenCard, GardenPicker, NoChoresNote } from './GardenSheets';
 
 /**
@@ -237,6 +238,14 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const tripPet = state.expedition ? state.pets.find((p) => p.id === state.expedition!.petId) : undefined;
   // Level 1 is close up; you can pinch out as the garden grows.
   const startZoom = n <= 2 ? 1.18 : 1;
+  // Level-up moment: the camera starts a little closer and eases back over about 2 seconds.
+  const [cam] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!growth) return;
+    cam.setValue(1.14);
+    buzz('success', 'chime');
+    Animated.timing(cam, { toValue: 1, duration: 2000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [growth?.lots, growth?.sprites, cam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // First look after the update: remember the size so later level-ups can show the garden growing.
   useEffect(() => {
@@ -275,6 +284,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         contentContainerStyle={{ width: worldW, height: GARDEN_H }}
         accessibilityLabel={`Your garden: ${pets.length} sprite${pets.length === 1 ? '' : 's'}, ${n} lot${n === 1 ? '' : 's'}`}
       >
+        <Animated.View style={{ width: worldW, height: GARDEN_H, transform: [{ scale: cam }] }}>
         <Backdrop w={worldW} scene={state.scene ?? 'meadow'} />
         <Floor w={worldW} scene={state.scene ?? 'meadow'} />
         {lots.map((id, i) => {
@@ -315,6 +325,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             onDrop={() => {}}
           />
         ))}
+        </Animated.View>
       </ScrollView>
 
       {/* Top bar: garden level, coins, account */}
@@ -392,6 +403,41 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           onShop={() => { setLotFor(null); onShop?.(); }}
         />
       ) : null}
+    </View>
+  );
+}
+
+/** A friend's garden, read only: their scene, decorations and the sprites who live there. */
+export function GardenVisit({ card, height = 500 }: { card: PublicCard; height?: number }) {
+  const { width: screenW } = useWindowDimensions();
+  const g = card.garden;
+  const lots = g?.lots ?? [];
+  const n = lots.length;
+  const back = Math.ceil(n / 2);
+  const worldW = Math.max(screenW, back * (LOT_W + GAP) + GAP * 2);
+  const blocked = useMemo(() => Array.from({ length: n }, (_, i) => lotRect(i, n, worldW)), [n, worldW]);
+  const pets = (g?.pets ?? []).map((id) => card.team.find((p) => p.id === id)).filter(Boolean).map((p) => ({ ...p!, id: p!.id!, hatchedOn: '', look: { hat: p!.hat, aura: p!.aura } })) as unknown as OwnedPet[];
+  const homes = useMemo(() => pets.map(() => freeSpot(blocked, worldW)), [pets.length, worldW, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scene = card.scene ?? 'meadow';
+  return (
+    <View style={{ height, overflow: 'hidden', backgroundColor: sceneGround(scene) }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={worldW > screenW} bounces={false} contentContainerStyle={{ width: worldW, height: GARDEN_H }} style={{ marginTop: height - GARDEN_H + 40 }}>
+        <Backdrop w={worldW} scene={scene} />
+        <Floor w={worldW} scene={scene} />
+        {lots.map((id, i) => {
+          const r = lotRect(i, n, worldW);
+          const d = id ? DECOR_ART[id] : null;
+          const dw = d ? Math.min(r.w * 1.02, d.vb[2] * 0.82 * (r.w / 97), (r.h * 2.3) / d.aspect) : 0;
+          return (
+            <View key={i} style={[styles.lot, { left: r.x, top: r.y, width: r.w, height: r.h, zIndex: i < back ? 2 : 3 }]}>
+              {d ? <View pointerEvents="none" style={{ position: 'absolute', bottom: r.h * 0.18, left: (r.w - dw) / 2 }}><DecorView id={id!} width={dw} /></View> : null}
+            </View>
+          );
+        })}
+        {pets.map((p, i) => (
+          <GardenPet key={p.id} pet={p} partner={p.id === g?.partner} home={homes[i]} worldW={worldW} blocked={blocked} onTap={() => buzz('light', 'pop')} onCarry={() => {}} onDrop={() => {}} />
+        ))}
+      </ScrollView>
     </View>
   );
 }

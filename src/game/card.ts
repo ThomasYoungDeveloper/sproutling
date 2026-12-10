@@ -3,6 +3,9 @@ import { hasRainbow, tiersEarned } from './badges';
 import type { GameState, Skin } from './types';
 import { equippedMoves, ivsOf, personalityOf, type Ivs, type Personality, type Training } from './stats';
 import * as A from './actions';
+import { lotsOf } from './yard';
+import { gardenPets } from './garden';
+import { partnerOf } from './friendship';
 import { scoreDay } from './scoring';
 
 /** A pet as friends see it. */
@@ -42,6 +45,8 @@ export interface PublicCard {
   showcase?: { id: string; tier: number }[];
   /** A Rainbow badge tier earns a rainbow frame. */
   frame?: 'rainbow';
+  /** Their garden, for visiting: decorations on each lot, who lives there (team ids) and their Partner. */
+  garden?: { lots: (string | null)[]; pets: string[]; partner?: string };
 }
 
 const toCardPet = (p: { id: string; speciesId: string; nickname: string; xp: number; shiny: boolean; skin?: Skin; look?: { hat?: string; aura?: string }; personality?: Personality; train?: Training; foodBoost?: Training; moves?: string[]; ivs?: Ivs; size?: SpriteSize }, away = false): CardPet => ({
@@ -84,6 +89,7 @@ export function buildCard(s: GameState): PublicCard {
     badges: tiersEarned(s),
     showcase: (s.showcase ?? []).map((id) => ({ id, tier: s.badgeTiers?.[id] ?? 0 })).filter((x) => x.tier > 0),
     ...(hasRainbow(s) ? { frame: 'rainbow' as const } : {}),
+    garden: { lots: lotsOf(s), pets: gardenPets(s).map((p) => p.id), ...(partnerOf(s) ? { partner: partnerOf(s)!.id } : {}) },
   };
 }
 

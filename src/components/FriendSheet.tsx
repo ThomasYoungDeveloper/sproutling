@@ -7,6 +7,7 @@ import { Text } from './ScaledText';
 import { Icon } from './Icon';
 import { useFriends, type Friend } from '../state/FriendsContext';
 import { Button, RarityBadge } from './ui';
+import { GardenVisit } from './GardenScene';
 import PetSprite from './PetSprite';
 import { buzz, PopIn } from './fx';
 import { colors, font, space } from '../theme';
@@ -64,8 +65,10 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
     <View style={[styles.screen, {}]}>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <View style={styles.yard}>
-          {activeSpecies ? <YardBackdrop element={activeSpecies.element} sky="day" scene={card?.scene} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.sky }]} />}
-          {activeSpecies && active ? (
+          {card?.garden ? (
+            <GardenVisit card={card} height={460} />
+          ) : activeSpecies ? <YardBackdrop element={activeSpecies.element} sky="day" scene={card?.scene} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.sky }]} />}
+          {card?.garden ? null : activeSpecies && active ? (
             <FriendPet onPress={() => setZoom(true)} label={`See ${active.nickname} up close`}>
               <PetSprite species={activeSpecies} stage={stageFor(active.xp)} size={170} shiny={active.shiny} skin={active.skin} hat={active.hat} aura={active.aura} />
             </FriendPet>
@@ -82,7 +85,7 @@ export default function FriendSheet({ friend, onClose }: { friend: Friend; onClo
             </View>
           </View>
           <View style={[styles.hello, { top: Math.max(104, insets.top + 62) }]} pointerEvents="none">
-            <Text style={styles.helloText}>Hi from {possessive} yard!</Text>
+            <Text style={styles.helloText}>Hi from {possessive} {card?.garden ? 'garden' : 'yard'}!</Text>
           </View>
         </View>
 
