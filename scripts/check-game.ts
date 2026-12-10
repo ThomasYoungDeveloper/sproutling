@@ -235,7 +235,7 @@ ok(Array.isArray(E.expedition?.fights), 'a trip plans its wild fights when the p
   for (let i = 0; i < 60; i++) {
     const f = Ex.planFights(strong, epet.id, Ex.PLACE_BY_ID.mountain, 'm' + i);
     counts.add(f.length);
-    if (f.length > 5) inRange = false;
+    if (f.length > 6) inRange = false;
     if (f.some((x, j) => j > 0 && (x.at ?? 0) < (f[j - 1].at ?? 0))) ordered = false;
   }
   ok(inRange && counts.size >= 2, `trips have a random number of fights in range (${[...counts].join(',')})`);
@@ -244,11 +244,11 @@ ok(Array.isArray(E.expedition?.fights), 'a trip plans its wild fights when the p
 E = { ...E, expedition: { ...E.expedition!, fights: [{ speciesId: 'p01', name: 'Wild', won: true, hpAfter: 70 }], koAt: undefined, planned: { foods: ['carrot'], chest: null, egg: null, item: null } } };
 ok(!!E.expedition && !Ex.canStart(E, epet.id, 'meadow').ok, 'one expedition at a time');
 ok(!Ex.progress(E, T0)!.done && Ex.finish(E, rr, T0) === null, 'not done right away');
-ok(Math.abs(Ex.progress(E, T0 + 60 * 60_000)!.pct - 0.5) < 0.01, 'half the time is half done');
-const Ewalk = A.addSteps(E, 1500); ok(Ex.progress(Ewalk, T0)!.done, 'walking the steps brings the pet home early');
-ok(Ex.progress(A.addSteps(E, 750), T0 + 30 * 60_000)!.stepsLeft === 375, 'walking and waiting add up (half the steps + a quarter of the time = 75%)');
-ok(Ex.progress(E, T0 + 2 * 3_600_000)!.done && !Ex.progress(E, T0 + 3_500_000)!.done, 'the timer brings the pet home too, but slower than walking');
-const fin = Ex.finish(Ewalk, () => 0.01, T0)!;
+ok(Math.abs(Ex.progress(E, T0 + 2 * 3_600_000)!.pct - 0.5) < 0.01, 'half the time is half done (the Meadow is 4 hours)');
+const Ewalk = A.addSteps(E, 10000); ok(!Ex.progress(Ewalk, T0)!.done && Ex.progress(Ewalk, T0 + 80 * 60_000 + 1000)!.done, 'steps make a walk up to 3x faster, never instant');
+ok(Math.abs(Ex.progress(A.addSteps(E, 3000), T0 + 3_600_000)!.pct - 0.5) < 0.01, '1,000 steps take 20 minutes off (1 hour + 3,000 steps = half of 4 hours)');
+ok(Ex.progress(E, T0 + 4 * 3_600_000)!.done && !Ex.progress(E, T0 + 3.9 * 3_600_000)!.done, 'with no walking the timer still brings it home');
+const fin = Ex.finish(Ewalk, () => 0.01, T0 + 80 * 60_000 + 1000)!;
 ok(!fin.state.expedition && fin.loot.coins >= 15 && fin.loot.story.includes(epet.nickname), 'returning pet brings coins and a story');
 ok(fin.state.pets.find((p) => p.id === epet.id)!.xp === Ewalk.pets.find((p) => p.id === epet.id)!.xp + 30, 'expedition XP comes from the steps walked');
 ok(!Ex.recall(E).expedition, 'you can call a pet home early');
@@ -1447,5 +1447,22 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const picked = G.setGardenPets(g, ['c', 'a', 'zzz']);
   ok(JSON.stringify(G.gardenPets(picked).map((p: any) => p.id)) === JSON.stringify(['a', 'c']), 'you can pick who lives there (Partner first, no unknown sprites)');
   ok(G.gardenGrowth(G.markGardenSeen(g)) === null && !!G.gardenGrowth({ ...G.markGardenSeen(n), account: { floor: 5 } }), 'levelling up shows the garden growing once');
+}
+// --- idle walks ---
+{
+  const Ex2: any = require('../src/game/expedition');
+  ok(Ex2.PLACES.map((p: any) => p.risk).join() === 'calm,steady,steady,wild' && Ex2.PLACE_BY_ID.meadow.hours === 4 && Ex2.PLACE_BY_ID.mountain.hours === 8, 'walks are Calm, Steady or Wild, 4 to 8 hours');
+  const base: any = { ...newGame(), pets: [{ id: 'w1', speciesId: 'p01', xp: 20000, shiny: false, hpPct: 30 }], activePetId: 'w1', items: { 'Small Potion': 3 } };
+  let usedAuto = 0;
+  for (let i = 0; i < 30; i++) usedAuto += Ex2.planFights({ ...base, autoPotion: true }, 'w1', Ex2.PLACE_BY_ID.mountain, 'ap' + i).filter((f: any) => f.potion).length;
+  let usedOff = 0;
+  for (let i = 0; i < 30; i++) usedOff += Ex2.planFights(base, 'w1', Ex2.PLACE_BY_ID.mountain, 'ap' + i).filter((f: any) => f.potion).length;
+  ok(usedAuto > 0 && usedOff === 0, 'auto-potion uses a potion when HP drops under 25% (only when switched on)');
+  const T = Date.now();
+  let w: any = Ex2.start({ ...base, pets: [{ ...base.pets[0], hpPct: 100 }] }, 'w1', 'meadow', T);
+  w = { ...w, expedition: { ...w.expedition, fights: [], koAt: undefined } };
+  const done = Ex2.finish(w, () => 0.5, T + 4 * 3_600_000 + 1000)!;
+  ok(done.loot.hearts === 3 && (done.state.pets[0].friendship ?? 0) === 3, 'finishing a walk gives 3 hearts');
+  ok(A.today(w).tripStarted === true, 'sending a sprite out counts for the daily quest');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

@@ -194,6 +194,9 @@ export interface Fighter {
   sigUsed?: boolean;
   /** Friendship level 5: once per battle, a hit that would knock it out leaves it at 1 HP. */
   hangOn?: boolean;
+  /** Walk perks from friendship: extra dodge chance and a damage cut (walk battles only). */
+  perkDodge?: number;
+  perkTough?: number;
 }
 
 /** Hearts for friendship level 5 (see friendship.ts FRIEND_POINTS). */
@@ -460,7 +463,7 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     // Attacks: dodge, damage, crit, status, drain.
     const sa = effSpeed(actor);
     const sd = effSpeed(foe);
-    const dodge = Math.min(0.45, Math.max(0, 0.04 + ((sd - sa) / (sd + sa)) * 0.3) + (foe.buffs.dodgeUp ? 0.25 : 0));
+    const dodge = Math.min(0.45, Math.max(0, 0.04 + ((sd - sa) / (sd + sa)) * 0.3) + (foe.buffs.dodgeUp ? 0.25 : 0)) + (foe.perkDodge ?? 0);
     if (rng() < dodge) {
       push({ side, kind: 'miss', move, target: other(side), text: `${actor.nickname} used ${move.name}… ${foe.nickname} dodged it!` });
       continue;
@@ -473,7 +476,7 @@ export function playTurn(b0: Battle, myAction: Action, theirAction: Action, rng:
     const slow = move.slowBonus && sa < sd ? 1.5 : 1;
     const guard = foe.buffs.guard ? 0.6 : 1;
     const raw = (move.power ?? 40) * slow * guard * (atk / Math.max(1, def)) * 0.34 * effect * stab * (HIDDEN.gestures ? 0.88 + rng() * 0.12 : 0.94 + rng() * 0.06) * skill * (crit ? 1.5 : 1);
-    const damage = Math.max(1, Math.round(raw));
+    const damage = Math.max(1, Math.round(raw * (foe.perkTough ?? 1)));
     const hung = foe.hp - damage <= 0 && !!foe.hangOn;
     foe.hp = hung ? 1 : Math.max(0, foe.hp - damage);
     if (hung) foe.hangOn = false;

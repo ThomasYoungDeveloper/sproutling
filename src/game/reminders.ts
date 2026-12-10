@@ -5,7 +5,7 @@ import * as Br from './breeding';
 import { dailyQuests, glassesText, stepGoalOf, waterGoalOf } from './scoring';
 
 const joinList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-import { progress } from './expedition';
+import { PLACE_BY_ID, progress, tripMs } from './expedition';
 import { stepsToHatch, eggSteps } from './rarity';
 import { raidBoss } from './team';
 
@@ -20,6 +20,8 @@ export interface Reminder {
   at: number; // epoch ms, real clock
   title: string;
   body: string;
+  /** Notification with buttons (trip-hp: use a potion or bring the sprite home). */
+  category?: 'trip-hp';
 }
 
 export const EVENING_HOUR = 19;
@@ -37,6 +39,24 @@ function atHour(now: number, daysAhead: number, hour: number): number {
   d.setDate(d.getDate() + daysAhead);
   d.setHours(hour, 0, 0, 0);
   return d.getTime();
+}
+
+/** When the walking sprite's HP first drops under 30% (clock time; walking makes it sooner, and it's re-planned as steps come in). */
+export function lowHpAt(s: GameState, now = Date.now()): { at: number; hp: number; left: number } | null {
+  const e = s.expedition;
+  const place = e && PLACE_BY_ID[e.placeId];
+  if (!e || !place) return null;
+  const fights = e.fights ?? [];
+  const ms = tripMs(s, place.hours);
+  const start = e.startedAt - (s.dayOffset ?? 0) * 86_400_000;
+  for (let i = 0; i < fights.length; i++) {
+    const f = fights[i];
+    if (f.hpAfter >= 30 || f.potion) continue;
+    const at = start + (f.at ?? (i + 1) / (fights.length + 1)) * ms;
+    if (at <= now) return null;
+    return { at, hp: Math.round(f.hpAfter), left: fights.length - i - 1 };
+  }
+  return null;
 }
 
 export function planReminders(s: GameState, opts: { now?: number; healthOff?: boolean; inGuild?: boolean; raidHitsLeft?: number; raidBeaten?: boolean; raidHpLeft?: number; guildSteps?: number; guildGoal?: number } = {}): Reminder[] {
@@ -101,6 +121,9 @@ export function planReminders(s: GameState, opts: { now?: number; healthOff?: bo
   if (prefs.trips !== false && exp && !exp.done && exp.msLeft > 0) {
     const explorer = s.pets.find((p) => p.id === s.expedition?.petId)?.nickname ?? name;
     out.push({ id: 'expedition', at: now + exp.msLeft, title: `${explorer} is home from ${exp.place.name}`, body: 'Back with something to show you. Come see!' });
+    // Low HP on the way: when a battle ahead leaves it under 30%, offer a potion.
+    const low = lowHpAt(s, now);
+    if (low) out.push({ id: 'trip-hp', at: low.at, title: `${explorer} is getting tired`, body: `${low.hp}% HP on ${exp.place.name}${low.left ? `, with ${low.left} battle${low.left === 1 ? '' : 's'} to go` : ''}. Give a potion to keep going?`, category: 'trip-hp' });
   }
 
   // 3. An egg is ready but not hatched yet.

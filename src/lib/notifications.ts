@@ -20,3 +20,6 @@ export async function setRemindersOn(on: boolean): Promise<boolean> {
 }
 
 export async function scheduleReminders(_list: Reminder[]): Promise<void> {}
+export function onTripAction(_cb: (action: 'small' | 'full' | 'home' | 'open') => void): () => void {
+  return () => {};
+}

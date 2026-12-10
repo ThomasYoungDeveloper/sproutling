@@ -6,7 +6,8 @@ import { grantCosmetic, rollChestCosmetic } from './cosmetics';
 import * as A from './actions';
 import * as B from './battle';
 import * as H from './hp';
-import { WALK_FOODS, addFood } from './food';
+import { addFriendship, hasPerk, TRAIL_FRIEND, GUARDIAN_FRIEND } from './friendship';
+import { FOOD_BY_ID } from './food';
 import { seededRng } from './random';
 import { SPECIES_BY_ID } from './species';
 
@@ -32,23 +33,27 @@ export interface Place {
   events: string[];
   /** How many wild fights there can be on the way (picked at random each trip). */
   fights: [number, number];
+  /** How risky the walk is: more and tougher auto battles, better rewards. */
+  risk: 'calm' | 'steady' | 'wild';
 }
+
+export const RISK_INFO = { calm: { label: 'Calm', color: '#4FB985' }, steady: { label: 'Steady', color: '#2E9BD6' }, wild: { label: 'Wild', color: '#E5534B' } } as const;
 
 export const PLACES: Place[] = [
   {
-    id: 'meadow', fights: [0, 2], name: 'Mossy Meadow', emoji: '🌼', minLevel: 1, hours: 2, steps: 1500, coins: [15, 30], itemChance: 50, cosmeticChance: 0,
+    id: 'meadow', risk: 'calm', fights: [0, 2], name: 'Mossy Meadow', emoji: '🌼', minLevel: 1, hours: 4, steps: 1500, coins: [15, 30], itemChance: 50, cosmeticChance: 0,
     events: ['chased a butterfly all the way across the meadow', 'made friends with a sleepy ladybug', 'rolled down the biggest hill (three times)', 'found a four-leaf clover'],
   },
   {
-    id: 'caves', fights: [1, 3], name: 'Crystal Caves', emoji: '💎', minLevel: 3, hours: 5, steps: 4000, coins: [30, 60], chest: { kind: 'bronze', chance: 50 }, itemChance: 60, cosmeticChance: 5,
+    id: 'caves', risk: 'steady', fights: [1, 3], name: 'Crystal Caves', emoji: '💎', minLevel: 3, hours: 6, steps: 4000, coins: [30, 60], chest: { kind: 'bronze', chance: 50 }, itemChance: 60, cosmeticChance: 5,
     events: ['followed glowing crystals deep underground', 'heard a mysterious echo singing back', 'slid down a sparkly crystal slide', 'woke up a very polite bat'],
   },
   {
-    id: 'shrine', fights: [2, 4], name: 'Sakura Shrine', emoji: '⛩️', minLevel: 5, hours: 10, steps: 7000, coins: [50, 90], chest: { kind: 'bronze', chance: 70 }, egg: { chance: 10, rarity: { common: 60, uncommon: 35, rare: 5 } }, itemChance: 60, cosmeticChance: 15,
+    id: 'shrine', risk: 'steady', fights: [2, 4], name: 'Sakura Shrine', emoji: '⛩️', minLevel: 5, hours: 7, steps: 7000, coins: [50, 90], chest: { kind: 'bronze', chance: 70 }, egg: { chance: 10, rarity: { common: 60, uncommon: 35, rare: 5 } }, itemChance: 60, cosmeticChance: 15,
     events: ['rang the shrine bell for good luck', 'caught falling cherry blossoms', 'shared mochi with a friendly fox spirit', 'climbed a thousand stone steps'],
   },
   {
-    id: 'mountain', fights: [2, 5], name: 'Moon Mountain', emoji: '🌙', minLevel: 8, hours: 18, steps: 12000, coins: [80, 150], chest: { kind: 'silver', chance: 45 }, egg: { chance: 10, rarity: { uncommon: 50, rare: 40, epic: 10 } }, itemChance: 70, cosmeticChance: 25,
+    id: 'mountain', risk: 'wild', fights: [3, 6], name: 'Moon Mountain', emoji: '🌙', minLevel: 8, hours: 8, steps: 12000, coins: [80, 150], chest: { kind: 'silver', chance: 45 }, egg: { chance: 10, rarity: { uncommon: 50, rare: 40, epic: 10 } }, itemChance: 70, cosmeticChance: 25,
     events: ['climbed above the clouds to touch the moon', 'counted shooting stars until sunrise', 'found a cave full of moonflowers', 'surfed down the mountain on a snow cloud'],
   },
 ];
@@ -82,13 +87,19 @@ export interface TripFight {
   hpAfter: number;
   /** Where on the route it happens (0–1). */
   at?: number;
+  /** Auto-potion used right after this fight. */
+  potion?: H.PotionKind;
 }
 
 /**
  * Works out the wild fights on the way when the pet leaves (one pet against one wild pet each).
  * HP carries from fight to fight. If the pet is knocked out, the trip ends there.
  */
+/** Auto-potion uses a potion from your bag when HP drops under this (if it's switched on). */
+export const AUTO_POTION_BELOW = 25;
+
 export function planFights(s: GameState, petId: string, place: Place, seed: string, from?: { hp: number; spots: number[]; first: number }): TripFight[] {
+  const auto = s.autoPotion ? { small: H.potionsOf(s, 'small'), full: H.potionsOf(s, 'full') } : null;
   const pet = s.pets.find((p) => p.id === petId);
   if (!pet) return [];
   const rng = seededRng(seed);
@@ -107,13 +118,23 @@ export function planFights(s: GameState, petId: string, place: Place, seed: stri
     const b0 = B.startBattle([pet], [foe], setup.buffs, { care: setup.care, streak: setup.streak });
     const t = b0.theirs[0];
     const foeHp = Math.max(1, Math.round(t.maxHp * WILD_STRENGTH));
-    const b = { ...b0, mine: [H.atSavedHp(b0.mine[0], hp)], theirs: [{ ...t, maxHp: foeHp, hp: foeHp }] };
+    // Friendship perks: Quick feet (level 3) dodges more, Tough (level 4) takes less damage.
+    const mine0 = { ...H.atSavedHp(b0.mine[0], hp), ...(hasPerk(pet, 3) ? { perkDodge: 0.1 } : {}), ...(hasPerk(pet, 4) ? { perkTough: 0.9 } : {}) };
+    const b = { ...b0, mine: [mine0], theirs: [{ ...t, maxHp: foeHp, hp: foeHp }] };
     const end = B.simulate(b, rng).battle;
     const f = end.mine[0];
     hp = f.maxHp ? Math.max(0, Math.round((Math.max(0, f.hp) / f.maxHp) * 100)) : 0;
     const won = end.over === 'win';
     if (!won) hp = 0;
-    out.push({ speciesId: foe.speciesId, name: foe.nickname, won, hpAfter: won ? Math.max(1, hp) : 0, at: Math.round(spots[i] * 1000) / 1000 });
+    // Second wind (level 6): heals a little after every win.
+    if (won && hasPerk(pet, 6)) hp = Math.min(100, hp + 5);
+    // Auto-potion: if HP drops under 25% and you have a potion, it's used right there.
+    let potion: H.PotionKind | undefined;
+    if (won && auto && hp < AUTO_POTION_BELOW) {
+      potion = auto.small > 0 ? 'small' : auto.full > 0 ? 'full' : undefined;
+      if (potion) { auto[potion]--; hp = Math.min(100, hp + H.POTION_HEAL[potion]); }
+    }
+    out.push({ speciesId: foe.speciesId, name: foe.nickname, won, hpAfter: won ? Math.max(1, hp) : 0, at: Math.round(spots[i] * 1000) / 1000, ...(potion ? { potion } : {}) });
     if (!won) break;
   }
   return out;
@@ -239,7 +260,7 @@ export function tripStops(s: GameState): { frac: number; kind: 'fight' | 'food' 
   }
   return out;
 }
-const FOOD_NAME = (id: string) => WALK_FOODS.find((f) => f.id === id)?.name ?? 'Food';
+const FOOD_NAME = (id: string) => FOOD_BY_ID[id]?.name ?? 'Food';
 
 export interface Progress {
   place: Place;
@@ -249,6 +270,11 @@ export interface Progress {
   stepsLeft: number;
   stepsWalked: number;
 }
+
+/** Each step takes this much time off a walk (1,000 steps = 20 minutes). */
+export const STEP_MS = 1_200;
+/** Steps can make a walk at most this many times faster. */
+export const MAX_SPEEDUP = 3;
 
 export function progress(s: GameState, now = Date.now()): Progress | null {
   const e = s.expedition;
@@ -260,12 +286,14 @@ export function progress(s: GameState, now = Date.now()): Progress | null {
   const walked = Math.max(0, totalSteps(s) - e.startSteps);
   // A knocked-out pet comes home early: its trip ends at the fight it lost.
   const end = e.koAt ?? 1;
-  // Time and steps add up: every step brings the pet home sooner, on top of the clock.
-  const raw = elapsed / ms + walked / place.steps;
+  // Time, sped up by steps: every 1,000 steps saves 20 minutes, up to 3 times faster than the clock alone.
+  const timePart = elapsed / ms;
+  const stepPart = (walked * STEP_MS) / ms;
+  const raw = timePart + Math.min(stepPart, timePart * (MAX_SPEEDUP - 1));
   const pct = Math.min(1, raw / end);
   // Walking also shortens the timer: both kinds of progress count toward the same bar.
   const msLeft = pct >= 1 ? 0 : Math.round(ms * end * (1 - pct));
-  const stepsLeft = pct >= 1 ? 0 : Math.ceil(place.steps * end * (1 - pct));
+  const stepsLeft = pct >= 1 ? 0 : Math.ceil((ms * end * (1 - pct)) / STEP_MS);
   return { place, pct, done: pct >= 1, msLeft, stepsLeft, stepsWalked: walked };
 }
 
@@ -281,8 +309,14 @@ export interface ExpeditionLoot {
   speciesId: string;
   fights: TripFight[];
   knockedOut: boolean;
-  /** Food won in fights on the way. */
+  /** Food won in fights on the way (food was retired: always empty now). */
   foods: string[];
+  /** Friendship hearts earned for finishing. */
+  hearts?: number;
+  /** Potions used automatically on the way. */
+  potionsUsed?: H.PotionKind[];
+  /** Gift giver's bonus find. */
+  gift?: string | null;
   placeName: string;
   placeId: string;
   skin?: Skin;
@@ -301,7 +335,8 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   const share = knockedOut ? (s.expedition.koAt ?? 0.5) * 0.6 : 1;
   const pet = s.pets.find((x) => x.id === s.expedition!.petId);
   const name = pet?.nickname ?? 'Your pet';
-  const coins = Math.round(randInt(place.coins[0], place.coins[1], rng) * share);
+  // Lucky finder (friendship 2): +5% loot.
+  const coins = Math.round(randInt(place.coins[0], place.coins[1], rng) * share * (hasPerk(pet, 2) ? 1.05 : 1));
   const xp = Math.round((place.steps / 50) * share);
   const planned = s.expedition.planned;
   const chest = knockedOut ? null : planned ? planned.chest : place.chest && rng() * 100 < place.chest.chance ? place.chest.kind : null;
@@ -324,13 +359,22 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   }
   if (item) next = { ...next, items: { ...next.items, [item]: (next.items[item] ?? 0) + 1 } };
   if (cosmetic) next = grantCosmetic(next, cosmetic);
+  // Gift giver (friendship 7): a bonus find from every trail it finishes.
+  const gift = !knockedOut && hasPerk(pet, 7) ? pickOne(COLLECTIBLES, rng) : null;
+  if (gift) next = { ...next, items: { ...next.items, [gift]: (next.items[gift] ?? 0) + 1 } };
+  // Auto-potions used on the way come out of the bag now.
+  const potionsUsed = fights.filter((f) => f.potion).map((f) => f.potion!) as H.PotionKind[];
+  for (const k of potionsUsed) next = H.takePotion(next, k) ?? next;
+  // Hearts: finishing a trail together, more for beating a Wild trail.
+  const hearts = knockedOut || !pet ? 0 : TRAIL_FRIEND + (place.risk === 'wild' ? GUARDIAN_FRIEND : 0);
+  if (pet && hearts) next = addFriendship(next, pet.id, hearts);
   const event = pickOne(place.events, rng);
   const found = [item ? `a ${item}` : null, chest ? `a ${chest[0].toUpperCase() + chest.slice(1)} chest` : null, egg && !eggSkipped ? 'a mysterious egg' : null].filter(Boolean);
   const lostTo = fights.find((f) => !f.won);
   const story = knockedOut
     ? `${name} was knocked out by a ${lostTo?.name ?? 'wild pet'} and came home early.`
     : `${name} ${event}${found.length ? `, and came home with ${found.join(' and ')}` : ''}!`;
-  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', skin: pet?.skin, shiny: pet?.shiny, fights, knockedOut, foods, placeName: place.name, placeId: place.id } };
+  return { state: next, loot: { coins, xp, chest, egg: eggSkipped ? null : egg, item, cosmetic, story, petName: name, speciesId: pet?.speciesId ?? 'p01', skin: pet?.skin, shiny: pet?.shiny, fights, knockedOut, foods, placeName: place.name, placeId: place.id, hearts, potionsUsed, gift } };
 }
 
 /** Cancels an expedition early. The pet comes home with nothing, but nothing is lost either. */

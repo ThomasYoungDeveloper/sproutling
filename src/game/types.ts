@@ -197,6 +197,8 @@ export interface GameState {
   trailsSeen?: import('./trails').TrailId[];
   /** The sprite you walk with (defaults to your active sprite). */
   buddyId?: string;
+  /** Walks: use a potion from your bag automatically when HP drops under 25%. */
+  autoPotion?: boolean;
   /** Your Partner: the main sprite that earns hearts from all your steps (shown with a heart in the garden). */
   partnerId?: string;
   /** Sprites you picked to live in the garden (your Partner is always there). */

@@ -5,7 +5,7 @@ import { CoinText } from './Coin';
 import { Glow } from './Spotlight';
 import React, { useEffect, useRef, useState } from 'react';
 import * as H from '../game/hp';
-import { FOOD_BY_ID } from '../game/food';
+import { PixelHeart } from './PixelHeart';
 import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, ScrollView } from 'react-native';
 import { Text } from './ScaledText';
 import { Icon } from './Icon';
@@ -212,9 +212,8 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
               </View>
             </PopIn>
           ) : null}
-          {loot.foods.map((id, i) => (
-            <PopIn key={`f${i}`} delay={750}><View style={styles.loot}><Text style={styles.lootBig}>{FOOD_BY_ID[id]?.name ?? 'Food'}</Text></View></PopIn>
-          ))}
+          {loot.hearts ? <PopIn delay={750}><View style={[styles.loot, { flexDirection: 'row', gap: 4, alignItems: 'center' }]}><PixelHeart size={18} /><Text style={styles.lootBig}>+{loot.hearts}</Text></View></PopIn> : null}
+          {loot.gift ? <PopIn delay={780}><View style={styles.loot}><Text style={styles.lootBig}>Gift: {loot.gift}</Text></View></PopIn> : null}
           {loot.item ? <PopIn delay={800}><View style={styles.loot}><Text style={styles.lootBig}>✦ {loot.item}</Text></View></PopIn> : null}
           {loot.cosmetic && COSMETIC_BY_ID[loot.cosmetic] ? (
             <PopIn delay={900}>
@@ -225,6 +224,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
             </PopIn>
           ) : null}
         </View>
+        {loot.potionsUsed?.length ? <Text style={[font.small, { textAlign: 'center' }]}>Used {loot.potionsUsed.length} potion{loot.potionsUsed.length === 1 ? '' : 's'} on the way.</Text> : null}
         {loot.knockedOut ? <Text style={[font.small, { textAlign: 'center' }]}>{loot.petName} is resting. Its HP comes back by itself over the next few hours.</Text> : null}
         <Button primary label={loot.knockedOut ? 'OK' : 'Yay!'} onPress={onClose} />
       </View>
@@ -235,7 +235,7 @@ function ReturnSheet({ loot, onClose }: { loot: Ex.ExpeditionLoot; onClose: () =
 
 /** Choose where to send a pet. */
 function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; onClose: () => void }) {
-  const { state } = useGame();
+  const { state, apply } = useGame();
   const [msg, setMsg] = useState<string | null>(null);
   const best = Math.max(1, ...state.pets.map((p) => levelFor(p.xp)));
   return (
@@ -252,7 +252,7 @@ function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; on
             const canGo = state.pets.filter((p) => levelFor(p.xp) >= pl.minLevel && !H.isKnockedOut(p)).length;
             const sub = locked
               ? `Level ${pl.minLevel}+`
-              : `${pl.hours}h or ${(pl.steps / 1000).toLocaleString()}k steps`;
+              : `${pl.hours}h · faster with steps`;
             const who = locked ? null : canGo === 0 ? `Lv ${pl.minLevel}+ · pets resting` : `Lv ${pl.minLevel}+ · ${canGo} ${canGo === 1 ? 'pet' : 'pets'} can go`;
             return (
               <Pressable
@@ -264,12 +264,20 @@ function PlaceSheet({ onPick, onClose }: { onPick: (place: Ex.Place) => void; on
               >
                 {locked ? <Icon name="lock" size={26} color={colors.muted} /> : <Text style={{ fontSize: 28 }}>{pl.emoji}</Text>}
                 <Text style={styles.placeName}>{pl.name}</Text>
+                <View style={[styles.risk, { backgroundColor: Ex.RISK_INFO[pl.risk].color }]}><Text style={styles.riskText}>{Ex.RISK_INFO[pl.risk].label}</Text></View>
                 <Text style={styles.placeSub}>{sub}</Text>
                 {who ? <Text style={[styles.placeWho, canGo === 0 && { color: '#C4562F' }]}>{who}</Text> : null}
               </Pressable>
             );
           })}
         </View>
+        <Pressable onPress={() => { buzz('light'); apply((st) => ({ ...st, autoPotion: !st.autoPotion })); }} style={styles.autoRow} accessibilityRole="switch" accessibilityState={{ checked: !!state.autoPotion }} accessibilityLabel="Auto-potion when HP is under 25%">
+          <View style={{ flex: 1 }}>
+            <Text style={styles.autoTitle}>Auto-potion when HP is under 25%</Text>
+            <Text style={styles.autoSub}>Calm walks have a few easy battles. Wild ones have more, tougher battles and better finds. You have {H.potionsOf(state, 'small')} Small, {H.potionsOf(state, 'full')} Full.</Text>
+          </View>
+          <View style={[styles.switch, state.autoPotion && styles.switchOn]}><View style={[styles.knob, state.autoPotion && { alignSelf: 'flex-end' }]} /></View>
+        </Pressable>
         {msg ? <Text style={[font.small, { color: '#C4562F' }]}>{msg}</Text> : null}
         <Button label="Close" onPress={onClose} />
       </View>
@@ -494,7 +502,7 @@ export default function ExpeditionCard() {
           {last ? (last.won ? `Won a fight against ${last.name}.` : `Lost a fight to ${last.name}.`) : fights.length ? `${fights.length} wild fight${fights.length === 1 ? '' : 's'} ahead.` : 'A calm trip so far.'}{' '}
           {passed.length < fights.length ? 'Next stop coming up.' : 'Almost home.'}
         </Text>
-        <Text style={styles.tripSub}>Walk {prog.stepsLeft.toLocaleString()} more steps to bring it home now.</Text>
+        <Text style={styles.tripSub}>Every 1,000 steps you walk brings it home 20 minutes sooner (up to 3x faster).</Text>
         {prog.msLeft > 3600_000 ? <AdBonusButton title="Speed up: 1 hour off" onReward={speedUpTrip} /> : null}
       </View>
     );
@@ -633,6 +641,14 @@ const styles = StyleSheet.create({
   placeName: { fontWeight: '700', fontSize: 14, color: colors.ink },
   placeWho: { fontSize: 12, fontWeight: '600', color: '#1E8A68', marginTop: 2 },
   placeSub: { fontWeight: '600', fontSize: 12, color: colors.muted },
+  risk: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  riskText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' },
+  autoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F6F9F7', borderRadius: 14, padding: 10 },
+  autoTitle: { fontSize: 13, fontWeight: '900', color: colors.ink },
+  autoSub: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  switch: { width: 44, height: 26, borderRadius: 13, backgroundColor: '#CFD8D4', padding: 3, justifyContent: 'center' },
+  switchOn: { backgroundColor: '#2FB58A' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(22,28,46,0.92)', justifyContent: 'center', alignItems: 'center', padding: space.lg },
   sheet: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: space.lg, gap: space.sm, width: '100%', maxWidth: 420, alignSelf: 'center' },
   placeHead: { alignSelf: 'stretch', height: 170, borderRadius: 18, overflow: 'hidden' },
