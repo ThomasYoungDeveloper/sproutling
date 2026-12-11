@@ -10,6 +10,7 @@ import { appBuild } from '../lib/appBuild';
 import { colors } from '../theme';
 import { CONTENT_VERSION } from '../lib/contentVersion';
 import { tryUpdate, updateNow } from '../lib/liveUpdates';
+import UpdateLoading from './UpdateLoading';
 
 type Note = { build: number; title: string; notes: string[]; content?: number | null };
 const SEEN_KEY = 'sproutling/whats-new-seen';
@@ -121,16 +122,7 @@ export default function UpdateGate({ children }: { children: React.ReactNode }) 
   };
 
   if (checking && !block) {
-    return (
-      <View style={[styles.full, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28 }]}>
-        <Icon name="sprout" size={64} color={colors.mint} strokeWidth={1.6} />
-        <Text style={styles.title}>Getting the newest Sproutling…</Text>
-        <Text style={styles.body}>Just a few seconds. Your sprites and progress are saved.</Text>
-        <Pressable onPress={() => { setChecking(false); setSkipped(true); }} style={styles.later} accessibilityRole="button">
-          <Text style={styles.laterText}>Play for now</Text>
-        </Pressable>
-      </View>
-    );
+    return <UpdateLoading onPlay={() => { setChecking(false); setSkipped(true); }} />;
   }
 
   if (block && !skipped) {

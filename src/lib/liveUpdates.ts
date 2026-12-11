@@ -13,3 +13,8 @@ export async function updateNow(): Promise<boolean> {
 export async function tryUpdate(): Promise<'reloading' | 'none' | 'failed'> {
   return 'none';
 }
+
+/** Web: nothing downloads. */
+export function useUpdateProgress(): number | null {
+  return null;
+}

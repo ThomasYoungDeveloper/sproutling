@@ -56,12 +56,6 @@ export async function tryUpdate(): Promise<'reloading' | 'none' | 'failed'> {
       await Updates.reloadAsync();
       return 'reloading';
     }
-    // Nothing new on the server. One may already be downloaded and waiting: a reload opens it (once).
-    const pending = (Updates as unknown as { isUpdatePending?: boolean }).isUpdatePending;
-    if (pending) {
-      await Updates.reloadAsync();
-      return 'reloading';
-    }
     return found ? 'none' : 'failed';
   } catch {
     return 'failed';
@@ -71,4 +65,11 @@ export async function tryUpdate(): Promise<'reloading' | 'none' | 'failed'> {
 /** "Update now" on the update screen. False if it couldn't (the screen then offers Play for now). */
 export async function updateNow(): Promise<boolean> {
   return (await tryUpdate()) === 'reloading';
+}
+
+/** How far along the download is (0 to 1), for the loading screen. */
+export function useUpdateProgress(): number | null {
+  const Updates = require('expo-updates') as typeof import('expo-updates');
+  const st = Updates.useUpdates();
+  return st.isDownloading ? st.downloadProgress ?? 0 : st.isUpdatePending ? 1 : null;
 }
