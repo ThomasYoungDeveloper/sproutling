@@ -8,3 +8,8 @@ export async function updateNow(): Promise<boolean> {
   if (typeof window !== 'undefined') window.location.reload();
   return true;
 }
+
+/** Web: always on the newest code. */
+export async function tryUpdate(): Promise<'reloading' | 'none' | 'failed'> {
+  return 'none';
+}

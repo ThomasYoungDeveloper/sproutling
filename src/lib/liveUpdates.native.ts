@@ -36,17 +36,39 @@ export function startLiveUpdates(): () => void {
   return () => sub.remove();
 }
 
-/** "Update now" on the update screen: download the newest live update and restart into it. False if none is ready. */
-export async function updateNow(): Promise<boolean> {
+/**
+ * Get onto the newest live update: download it if there is one and restart into it. An update that was
+ * already downloaded in the background (but not opened yet) is opened too.
+ * 'none': there's nothing newer this phone can get (so it shouldn't be asked to update).
+ * 'failed': there is one but it didn't download (bad connection): try again later.
+ */
+export async function tryUpdate(): Promise<'reloading' | 'none' | 'failed'> {
   try {
     const Updates = require('expo-updates') as typeof import('expo-updates');
-    if (__DEV__ || !Updates.isEnabled) return false;
-    const found = await Updates.checkForUpdateAsync();
-    if (!found.isAvailable) return false;
-    await Updates.fetchUpdateAsync();
-    await Updates.reloadAsync();
-    return true;
+    if (__DEV__ || !Updates.isEnabled) return 'none';
+    const found = await Updates.checkForUpdateAsync().catch(() => null);
+    if (found?.isAvailable) {
+      try {
+        await Updates.fetchUpdateAsync();
+      } catch {
+        return 'failed';
+      }
+      await Updates.reloadAsync();
+      return 'reloading';
+    }
+    // Nothing new on the server. One may already be downloaded and waiting: a reload opens it (once).
+    const pending = (Updates as unknown as { isUpdatePending?: boolean }).isUpdatePending;
+    if (pending) {
+      await Updates.reloadAsync();
+      return 'reloading';
+    }
+    return found ? 'none' : 'failed';
   } catch {
-    return false;
+    return 'failed';
   }
+}
+
+/** "Update now" on the update screen. False if it couldn't (the screen then offers Play for now). */
+export async function updateNow(): Promise<boolean> {
+  return (await tryUpdate()) === 'reloading';
 }
