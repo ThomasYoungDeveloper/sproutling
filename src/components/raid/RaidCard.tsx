@@ -1,0 +1,200 @@
+import React, { useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../ScaledText';
+import { buzz, PopIn } from '../fx';
+import { Button } from '../ui';
+import { useOverlay } from '../Overlay';
+import { useGame } from '../../state/GameContext';
+import { useRaid } from '../../lib/raid';
+import * as A from '../../game/actions';
+import { BOSS_NAME, RAID_TITLE, attacksReady, daysUntil } from '../../game/raid';
+import { FrozenTitan, TitanArt } from './RaidArt';
+import RaidScreen from './RaidScreen';
+import { localDayKey } from '../../game/raidDates';
+
+const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
+
+/** The raid's spot on Home: the teaser before it starts, then the one thing to do right now. */
+export default function RaidCard() {
+  const raid = useRaid();
+  const overlay = useOverlay();
+  if (!raid) return null;
+  const { st, phase, daySteps } = raid;
+  if (phase === 'before') return null;
+  if ((phase === 'over' || phase === 'fallen') && raid.local.eggAdded && Date.now() > Date.parse('2026-12-23T05:00:00Z')) return null;
+
+  const open = () => {
+    buzz('light');
+    if (phase === 'teaser') overlay.open(<TeaserWindow onClose={overlay.close} />);
+    else overlay.open(<RaidScreen onClose={overlay.close} />);
+  };
+
+  let kicker = 'LEGENDARY RAID';
+  let title = RAID_TITLE;
+  let line = '';
+  let pct: number | null = null;
+  if (phase === 'teaser' && st) {
+    kicker = 'SOMETHING IS COMING';
+    title = 'Brr... it’s close.';
+    line = `Arrives in ${daysUntil(st.startsAt)} ${daysUntil(st.startsAt) === 1 ? 'day' : 'days'}`;
+  } else if (phase === 'teaser') {
+    kicker = 'SOMETHING IS COMING';
+    title = 'Brr... it’s close.';
+  } else if (phase === 'ice' && st) {
+    line = `Walk ${fmt(st.iceMax * st.stepsPerDmg)} steps together to break the ice`;
+    pct = (st.iceMax - st.iceDmg) / st.iceMax;
+  } else if (phase === 'fight' && st) {
+    title = BOSS_NAME;
+    const ready = attacksReady(st.me, daySteps);
+    line = ready > 0 ? `${ready} ${ready === 1 ? 'attack' : 'attacks'} ready. Battle it together!` : 'Walk 2,000 steps for your next attack';
+    pct = (st.bossMax - st.bossDmg) / st.bossMax;
+  } else if (phase === 'fallen' || phase === 'over') {
+    kicker = phase === 'fallen' ? 'YOU DID IT' : 'THE RAID IS OVER';
+    title = phase === 'fallen' ? 'The Titan fell!' : RAID_TITLE;
+    line = raid.local.eggAdded ? 'Your Titan Egg is in your basket' : 'Claim your Titan Egg';
+  }
+
+  return (
+    <PopIn>
+      <Pressable onPress={open} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
+        <View style={styles.art}>
+          {phase === 'fight' || phase === 'fallen' || phase === 'over' ? <TitanArt size={76} /> : <FrozenTitan size={64} cracked={pct != null ? 1 - pct : 0} />}
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <View style={styles.kickRow}>
+            <Text style={styles.kicker} numberOfLines={1}>{kicker}</Text>
+            {phase === 'ice' || phase === 'fight' ? <Text style={styles.xp}>2X XP</Text> : null}
+          </View>
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          {line ? <Text style={styles.line} numberOfLines={2}>{line}</Text> : null}
+          {pct != null ? <View style={styles.barBg}><View style={[styles.barFill, { width: `${pct * 100}%`, backgroundColor: phase === 'ice' ? '#8FC8FF' : '#3B7DD8' }]} /></View> : null}
+        </View>
+        <Text style={styles.go}>›</Text>
+      </Pressable>
+    </PopIn>
+  );
+}
+
+/** Shown once a day before the event (for everyone, notifications or not). */
+export function TeaserWindow({ onClose }: { onClose: () => void }) {
+  const raid = useRaid();
+  const st = raid?.st;
+  const days = st ? daysUntil(st.startsAt) : 2;
+  return (
+    <View style={styles.dim}>
+      <View style={styles.window}>
+        <Text style={styles.winKicker}>SOMETHING IS COMING</Text>
+        <View style={{ alignItems: 'center', marginVertical: 8 }}><FrozenTitan size={130} /></View>
+        <Text style={styles.winTitle}>Brr... it’s close.</Text>
+        <Text style={styles.winBody}>Your sprites keep looking at the sky. Whatever it is, you can feel it coming.</Text>
+        <Text style={styles.winWhen}>Arrives in {days} {days === 1 ? 'day' : 'days'}</Text>
+        <Button primary label="I’m ready" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+      </View>
+    </View>
+  );
+}
+
+/** The "it's here" card, shown the first time the app opens during the event. */
+export function RaidNews({ onGo, onClose }: { onGo: () => void; onClose: () => void }) {
+  return (
+    <View style={styles.dim}>
+      <View style={styles.window}>
+        <View style={styles.newsRow}>
+          <Text style={styles.newsTag}>HAPPENING NOW</Text>
+          <Text style={styles.xp}>2X XP</Text>
+        </View>
+        <View style={{ alignItems: 'center', marginVertical: 6 }}><FrozenTitan size={130} /></View>
+        <Text style={styles.winKicker}>LEGENDARY RAID</Text>
+        <Text style={styles.winTitle}>{RAID_TITLE}</Text>
+        <Text style={styles.winWhen}>Wed Dec 16 to Sun Dec 20</Text>
+        <Text style={styles.winBody}>Something huge is frozen in the ice. Nobody knows what it is. Every trainer has to work together to set it free.</Text>
+        <View style={styles.goal}>
+          <Text style={styles.goalKicker}>EVERY TRAINER, TOGETHER</Text>
+          <Text style={styles.goalText}>Walk together to break the ice.</Text>
+        </View>
+        <Button primary label="Join the raid" onPress={onGo} style={{ alignSelf: 'stretch' }} />
+        <Pressable onPress={onClose} style={styles.later} accessibilityRole="button"><Text style={styles.laterText}>Later</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** The reveal when the ice breaks: its true form, by name. */
+export function RaidReveal({ onGo }: { onGo: () => void }) {
+  useEffect(() => { buzz('heavy'); }, []);
+  return (
+    <View style={[styles.dim, { backgroundColor: 'rgba(20,40,90,0.85)' }]}>
+      <PopIn from={0.4}>
+        <View style={{ alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
+          <Text style={styles.revealKicker}>THE ICE SHATTERED!</Text>
+          <TitanArt size={260} />
+          <Text style={styles.revealSmall}>THE FROZEN TITAN IS</Text>
+          <Text style={styles.revealName}>{BOSS_NAME.toUpperCase()}</Text>
+          <Text style={styles.revealBody}>Now battle it together to wear it down.</Text>
+          <Button primary label="To battle!" onPress={onGo} />
+        </View>
+      </PopIn>
+    </View>
+  );
+}
+
+/** Opens the right raid window once per app open: teaser, news, the ice-break reveal, or your strike. */
+export function RaidGate() {
+  const raid = useRaid();
+  const overlay = useOverlay();
+  const { state } = useGame();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!raid || done.current || !raid.st) return;
+    const { phase, local, setLocal } = raid;
+    const today = A.todayKey(state) || localDayKey();
+    const openRaid = () => overlay.open(<RaidScreen onClose={overlay.close} />);
+    if (phase === 'teaser' && local.teaserDay !== today) {
+      done.current = true;
+      setLocal((l) => ({ ...l, teaserDay: today }));
+      overlay.open(<TeaserWindow onClose={overlay.close} />);
+    } else if ((phase === 'ice' || phase === 'fight') && !local.newsShown) {
+      done.current = true;
+      setLocal((l) => ({ ...l, newsShown: true, ...(phase === 'fight' ? {} : { breakShown: false }) }));
+      overlay.open(<RaidNews onGo={openRaid} onClose={overlay.close} />);
+    } else if (phase === 'fight' && !local.breakShown) {
+      done.current = true;
+      setLocal((l) => ({ ...l, breakShown: true }));
+      overlay.open(<RaidReveal onGo={openRaid} />);
+    } else if ((phase === 'ice' || phase === 'fight') && local.strikeDmg > 0) {
+      done.current = true;
+      openRaid();
+    }
+  }, [raid?.st, raid?.phase]);
+  return null;
+}
+
+const styles = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#DDF0FF', borderRadius: 20, borderWidth: 2, borderColor: '#FFFFFF', padding: 10, shadowColor: '#7FB3E0', shadowOpacity: 0.5, shadowRadius: 0, shadowOffset: { width: 0, height: 4 } },
+  art: { width: 80, height: 70, alignItems: 'center', justifyContent: 'center' },
+  kickRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kicker: { fontSize: 11, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5, flexShrink: 1 },
+  xp: { backgroundColor: '#E5A800', color: '#2A1E00', fontSize: 10.5, fontWeight: '900', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
+  title: { fontSize: 18, fontWeight: '900', color: '#1B2E5A' },
+  line: { fontSize: 12.5, fontWeight: '700', color: '#3D5578' },
+  barBg: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF', overflow: 'hidden', marginTop: 2 },
+  barFill: { height: '100%' },
+  go: { fontSize: 26, fontWeight: '800', color: '#3D5578' },
+  dim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20,30,60,0.5)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  window: { width: '100%', maxWidth: 380, backgroundColor: '#F2FAFF', borderRadius: 26, padding: 18, gap: 6, alignItems: 'center' },
+  winKicker: { fontSize: 12, fontWeight: '900', color: '#7B4FD0', letterSpacing: 2, textAlign: 'center' },
+  winTitle: { fontSize: 24, fontWeight: '900', color: '#1B2E5A', textAlign: 'center' },
+  winBody: { fontSize: 14, fontWeight: '700', color: '#3D5578', textAlign: 'center' },
+  winWhen: { fontSize: 13, fontWeight: '900', color: '#3B7DD8', textAlign: 'center', marginBottom: 6 },
+  newsRow: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' },
+  newsTag: { backgroundColor: '#D62839', color: '#FFFFFF', fontSize: 11.5, fontWeight: '900', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden' },
+  goal: { alignSelf: 'stretch', backgroundColor: '#E2F0FF', borderRadius: 14, padding: 10, marginVertical: 6 },
+  goalKicker: { fontSize: 11, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5 },
+  goalText: { fontSize: 15, fontWeight: '900', color: '#1B2E5A' },
+  later: { minHeight: 40, justifyContent: 'center' },
+  laterText: { fontSize: 13.5, fontWeight: '800', color: '#6C7A90' },
+  revealKicker: { color: '#BFF4FF', fontSize: 16, fontWeight: '900', letterSpacing: 2 },
+  revealSmall: { color: '#BFF4FF', fontSize: 12, fontWeight: '900', letterSpacing: 3 },
+  revealName: { color: '#FFFFFF', fontSize: 32, fontWeight: '900', textAlign: 'center' },
+  revealBody: { color: '#DDEBFF', fontSize: 14, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
+});

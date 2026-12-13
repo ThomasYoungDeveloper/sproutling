@@ -1,3 +1,4 @@
+import { xpMult } from './raidDates';
 import { MOVES } from './stats';
 import { addCharm, rollCharm } from './charms';
 import type { ChestKind, GameState, Rarity, Skin } from './types';
@@ -353,7 +354,7 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   const foods: string[] = [];
   if (!planned) for (let i = 0; i < wins; i++) rng() < 0.75 && rng();
   if (pet && fights.length) next = H.setHp(next, pet.id, fights[fights.length - 1].hpAfter);
-  if (pet) next = { ...next, pets: next.pets.map((x) => (x.id === pet.id ? { ...x, xp: x.xp + xp } : x)) };
+  if (pet) next = { ...next, pets: next.pets.map((x) => (x.id === pet.id ? { ...x, xp: x.xp + xp * xpMult(A.todayKey(next)) } : x)) };
   if (chest) next = A.grantChest(next, chest, `Found at ${place.name}`, rng);
   let eggSkipped = false;
   if (egg) {

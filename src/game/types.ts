@@ -121,6 +121,10 @@ export interface Egg {
   bred?: { speciesId: string; parents: [string, string]; parentSkins: (Skin | null)[]; parentIvs?: [import('./stats').Ivs, import('./stats').Ivs]; lucky?: number };
   /** Event eggs (e.g. Harvest Eggs) always hatch with this skin. */
   skin?: Skin;
+  /** This egg hatches this exact species (e.g. a Baby Titan). */
+  species?: string;
+  /** A Titan Egg from the Frozen Titan raid, and its tier. */
+  titan?: 'bronze' | 'silver' | 'gold';
   /** Came in while the basket was full: waits until the player picks an egg to leave behind. */
   overflow?: boolean;
   /** Bred eggs nest in the nursery until this time (game clock, ms). Steps bring it closer. */
@@ -129,7 +133,7 @@ export interface Egg {
 
 /** Rare color variants of a pet. */
 /** Hatch-only skins (mono = Ink, silver, gold, rainbow) plus the dye skins, which also hatch by luck. Harvest only comes from its event. */
-export type Skin = 'mono' | 'silver' | 'gold' | 'rainbow' | 'pastel' | 'retro' | 'sakura' | 'ocean' | 'ember' | 'moonlit' | 'crystal' | 'shadow' | 'galaxy' | 'ancient' | 'slime' | 'harvest';
+export type Skin = 'mono' | 'silver' | 'gold' | 'rainbow' | 'pastel' | 'retro' | 'sakura' | 'ocean' | 'ember' | 'moonlit' | 'crystal' | 'shadow' | 'galaxy' | 'ancient' | 'slime' | 'harvest' | 'glacier';
 
 export type ChestKind = 'bronze' | 'silver' | 'gold' | 'rainbow';
 

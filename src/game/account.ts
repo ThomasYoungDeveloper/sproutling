@@ -1,3 +1,4 @@
+import { xpMult } from './raidDates';
 import type { DayLog, GameState } from './types';
 import { levelFor, scoreDay, stepGoalOf } from './scoring';
 
@@ -66,7 +67,7 @@ function streakXp(days: Record<string, DayLog>): number {
 /** XP earned from everything you've done (before the starting floor). */
 export function earnedXp(s: GameState): number {
   let xp = 0;
-  for (const d of Object.values(s.days ?? {})) xp += dayXp(d);
+  for (const [k, d] of Object.entries(s.days ?? {})) xp += dayXp(d) * xpMult(k);
   xp += streakXp(s.days ?? {});
   xp += (s.stats?.hatched ?? 0) * XP_FOR.hatch;
   xp += (s.battle?.wins ?? 0) * XP_FOR.battleWin;

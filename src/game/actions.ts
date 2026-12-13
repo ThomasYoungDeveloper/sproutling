@@ -1,4 +1,5 @@
 import { BONUS_PRIZE_CHANCE, EGG_UPGRADE_CHANCE, PERK_BOOST, perkOn } from './perks';
+import { xpMult } from './raidDates';
 import { retireCare } from './careRetire';
 import { rollSize } from './size';
 import { accountLevel, ensureAccount, levelReward } from './account';
@@ -47,7 +48,8 @@ export function updateToday(s: GameState, change: (d: DayLog) => DayLog): GameSt
   const after = change({ ...before, meals: [...before.meals] });
   // XP includes today's care boost and the active pet's element bonus.
   const el = activeElement(s);
-  const gained = boostedTotal(after, el) - boostedTotal(before, el);
+  // 2X XP during the Frozen Titan event.
+  const gained = (boostedTotal(after, el) - boostedTotal(before, el)) * xpMult(key);
 
   let next: GameState = { ...s, days: { ...s.days, [key]: after } };
 
@@ -387,7 +389,7 @@ export function hatch(s: GameState, eggId: string, rng: Rng = defaultRng): Hatch
   const egg = s.eggs.find((e) => e.id === eggId);
   if (!egg || !isReady(egg)) return null;
   // Nursery eggs already know which pet is inside; wild eggs pick one of their rarity.
-  const species = (egg.bred && SPECIES_BY_ID[egg.bred.speciesId]) || pickHatchSpecies(egg.rarity, featuredFor(todayKey(s)), rng);
+  const species = (egg.bred && SPECIES_BY_ID[egg.bred.speciesId]) || (egg.species && SPECIES_BY_ID[egg.species]) || pickHatchSpecies(egg.rarity, featuredFor(todayKey(s)), rng);
   // Garden perks: Skin luck (Fox Shrine) and Shiny luck (Crystal Crater).
   const skin = egg.skin ?? rollSkin(rng, (egg.bred ? BRED_SKIN_BOOST : 1) * (perkOn(s, 'skin') ? PERK_BOOST : 1), egg.bred?.parentSkins ?? []);
   const pet: OwnedPet = {

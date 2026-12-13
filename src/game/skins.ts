@@ -1,7 +1,7 @@
 import type { GameState, OwnedPet, Skin } from './types';
 import { type Rng, defaultRng } from './random';
 
-export const SKINS: Skin[] = ['mono', 'silver', 'gold', 'rainbow', 'pastel', 'retro', 'sakura', 'ocean', 'ember', 'moonlit', 'crystal', 'shadow', 'galaxy', 'ancient', 'slime', 'harvest'];
+export const SKINS: Skin[] = ['mono', 'silver', 'gold', 'rainbow', 'pastel', 'retro', 'sakura', 'ocean', 'ember', 'moonlit', 'crystal', 'shadow', 'galaxy', 'ancient', 'slime', 'harvest', 'glacier'];
 
 export const SKIN_INFO: Record<Skin, { label: string; emoji: string; color: string; chance: number }> = {
   mono: { label: 'Ink', emoji: '🖌️', color: '#3B3B4F', chance: 0.05 },
@@ -21,6 +21,8 @@ export const SKIN_INFO: Record<Skin, { label: string; emoji: string; color: stri
   ancient: { label: 'Ancient', emoji: '', color: '#B8892A', chance: 0.001 },
   slime: { label: 'Slime', emoji: '', color: '#4FB82A', chance: 0.005 },
   harvest: { label: 'Harvest', emoji: '', color: '#D2601C', chance: 0 },
+  // Frozen Titan event only (Dec 2026): every Titan Egg hatches in it.
+  glacier: { label: 'Glacier', emoji: '', color: '#5FB4E8', chance: 0 },
 };
 
 /** Rarest first, so a lucky roll lands on the best skin. Silver, Gold and Rainbow can only hatch. */

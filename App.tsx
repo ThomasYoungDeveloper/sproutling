@@ -45,6 +45,8 @@ import * as W from './src/game/wishes';
 import { useStartAds } from './src/components/Ads';
 import { TeamProvider } from './src/state/TeamContext';
 import { RankedProvider } from './src/state/RankedContext';
+import { RaidProvider } from './src/lib/raid';
+import { RaidGate } from './src/components/raid/RaidCard';
 import { useHealthSync } from './src/lib/useHealthSync';
 import { useReminders } from './src/lib/useReminders';
 import { onPushTap, registerPushToken } from './src/lib/pushTokens';
@@ -492,9 +494,12 @@ function Gate() {
             <TeamProvider>
               <ChatProvider>
                 <RankedProvider>
-                  <OverlayProvider>
-                    <Shell />
-                  </OverlayProvider>
+                  <RaidProvider>
+                    <OverlayProvider>
+                      <Shell />
+                      <RaidGate />
+                    </OverlayProvider>
+                  </RaidProvider>
                 </RankedProvider>
               </ChatProvider>
             </TeamProvider>

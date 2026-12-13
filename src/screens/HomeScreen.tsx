@@ -9,6 +9,9 @@ import { useOverlay } from '../components/Overlay';
 import { ShopSheet, WardrobeSheet } from '../components/ShopSheets';
 import ExpeditionCard from '../components/ExpeditionCard';
 import EventCard from '../components/EventCard';
+import RaidCard from '../components/raid/RaidCard';
+import { FrostEdges } from '../components/raid/RaidArt';
+import { useRaid } from '../lib/raid';
 import AchievementsSheet from '../components/AchievementsSheet';
 import PetSheet from '../components/PetSheet';
 import ChestIcon from '../components/ChestIcon';
@@ -43,6 +46,9 @@ function chipLabel(r: C.Reminder, s: ReturnType<typeof useGame>['state']): { ico
 export default function HomeScreen({ onNavigate, onAccount, account, banner }: { onNavigate?: (tab: Tab) => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null }; banner?: React.ReactNode }) {
   const { state, apply } = useGame();
   const pet = A.activePet(state);
+  const raid = useRaid();
+  // Teaser days: frost creeps in from the edges, a little more the closer it gets.
+  const frost = raid?.phase === 'teaser' && raid.st ? Math.max(0.35, 1 - (Date.parse(raid.st.startsAt) - Date.now()) / (3 * 86_400_000)) : 0;
   const overlay = useOverlay();
   const openShop = (start?: 'food' | 'general') =>
     U.unlocked(state, 'shop') ? overlay.open(<ShopSheet onClose={overlay.close} onWardrobe={openWardrobe} start={start} />) : overlay.open(<LockedSheet feature="shop" onClose={overlay.close} />);
@@ -63,6 +69,7 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
       {pet ? <GardenScene onShop={openShop} onDressUp={openWardrobe} onAccount={onAccount} account={account} /> : null}
       <View style={styles.homeSheet}>
       {banner}
+      <RaidCard />
       <UnlockCard onGo={(g) => (g === 'shop' ? openShop() : g === 'home' ? undefined : onNavigate?.(g))} />
       <HealthNudge />
       <StepsCard onEggs={() => onNavigate?.('eggs')} />
@@ -94,6 +101,7 @@ export default function HomeScreen({ onNavigate, onAccount, account, banner }: {
 
       <EventCard />
       </View>
+      <FrostEdges strength={frost} />
     </View>
   );
 }

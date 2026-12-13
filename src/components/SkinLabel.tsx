@@ -54,6 +54,7 @@ const SPECS: Record<Skin, Spec> = {
   ancient: { bg: ['#7D5AD8', '#3F2A8A'], text: '#F2C95A', border: '#E0A93A', ring: '#3F2A8A', serif: true, dots: '#F2C95A', runes: true, shadow: '#2A1A60', word: '#5E3DC0' },
   slime: { bg: ['#B6F25A', '#5FC52A', '#3E9A17'], text: '#1E4A07', border: '#2F7A10', drips: '#4FB02A', dots: 'rgba(255,255,255,0.55)', word: '#3E9F18' },
   harvest: { bg: ['#FFB65C', '#D2601C'], text: '#FFF4DE', border: '#8A3A0C', shadow: '#8A3A0C', word: '#D2601C' },
+  glacier: { bg: ['#D8F1FF', '#7EC4F0'], text: '#0F3E66', border: '#2E7FB8', shadow: '#2E7FB8', word: '#2E7FB8' },
 };
 
 const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' });

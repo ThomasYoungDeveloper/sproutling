@@ -1,3 +1,4 @@
+import { localDayKey, xpMult } from './raidDates';
 import { addCharm, rollCharm } from './charms';
 import type { ChestKind, GameState, Rarity } from './types';
 import * as A from './actions';
@@ -191,7 +192,7 @@ export function runTrailFights(s: GameState): { state: GameState; moments: Momen
     let xp = 0;
     if (r.won) {
       coins = FIGHT_COINS[0] + Math.floor(rng() * (FIGHT_COINS[1] - FIGHT_COINS[0] + 1));
-      xp = FIGHT_XP + TRAIL_FIGHTS[trail].level * 2;
+      xp = (FIGHT_XP + TRAIL_FIGHTS[trail].level * 2) * xpMult(localDayKey());
       next = { ...next, coins: next.coins + coins, pets: next.pets.map((p) => (p.id === pet.id ? { ...p, xp: p.xp + xp } : p)) };
     }
     moments.push({ kind: 'fight', at: f.at, speciesId: foe.speciesId, name: foe.nickname, won: r.won, hpAfter: r.hpAfter, coins, xp, ...(f.fork ? { fork: f.fork } : {}) } as Moment);

@@ -1,3 +1,5 @@
+import * as RAID from '../src/game/raid';
+import { xpMult } from '../src/game/raidDates';
 import { newGame } from '../src/game/seed';
 import * as YARD from '../src/game/yard';
 import * as SZ from '../src/game/size';
@@ -1381,7 +1383,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const st: any = { pets: [{ id: 'a', speciesId: 'p65', xp: 100, shiny: false }, { id: 'b', speciesId: 'p65', xp: 900, shiny: false, skin: 'gold' }, { id: 'c', speciesId: 'p02', xp: 1, shiny: true }], skinDex: { 'p65:gold': true, 'p65:moonlit': true } };
   const ds = Sk.dexStyles(st, 'p65');
   const found = ds.filter((d) => d.found).map((d) => d.key);
-  ok(found.join() === 'normal,gold,moonlit' && ds.length === 18 && ds[1].owned[0].id === 'b' && ds[2].owned.length === 0 && !ds.find((d) => d.key === 'shiny')!.found, 'Sprites close-up lists found styles first, with the ones you own now');
+  ok(found.join() === 'normal,gold,moonlit' && ds.length === 19 && ds[1].owned[0].id === 'b' && ds[2].owned.length === 0 && !ds.find((d) => d.key === 'shiny')!.found, 'Sprites close-up lists found styles first, with the ones you own now');
   ok(Sk.dexStyles(st, 'p02').filter((d) => d.found).map((d) => d.key).join() === 'normal,shiny', 'a shiny you own counts as a found style');
 }
 {
@@ -1680,5 +1682,28 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const paused = Object.assign(RT.rtStart(B.liveStart(c, o)), { pvp: true, hold: true });
   const t0 = paused.t; RT.rtTick(paused, 500, rng, false);
   ok(paused.t === t0 && RT.rtAct(paused, 'me', { type: 'move', moveId: 'tackle' }).length === 0, 'a live fight pauses while the other player is away');
+}
+
+// Frozen Titan raid
+{
+  ok(RAID.attacksEarned(0) === 1 && RAID.attacksEarned(2000) === 2 && RAID.attacksEarned(99999) === 8, 'raid attacks: 1 free, +1 per 2,000 steps, max 8');
+  ok(RAID.tierFor(9999, 0) === null && RAID.tierFor(10000, 0) === 'bronze' && RAID.tierFor(25000, 5) === 'silver' && RAID.tierFor(50000, 15) === 'gold' && RAID.tierFor(50000, 4) === 'bronze', 'Titan Egg tiers need the right steps and attacks');
+  ok(xpMult('2026-12-17') === 2 && xpMult('2026-12-21') === 1, '2X XP only during the event');
+  const g = RAID.addTitanEgg(newGame(), 'silver', () => 0.5);
+  const egg = g.eggs[g.eggs.length - 1];
+  ok(egg.skin === 'glacier' && egg.rarity === 'rare' && egg.titan === 'silver', 'a Silver Titan Egg is Rare and hatches in Glacier');
+  const gold = RAID.addTitanEgg(newGame(), 'gold', () => 0.01);
+  const ge = { ...gold.eggs[gold.eggs.length - 1], stepsWalked: 1e9, incubating: true };
+  const h = A.hatch({ ...gold, eggs: [ge] }, ge.id);
+  ok(!!h && h.pet.speciesId === RAID.BABY_TITAN && h.pet.skin === 'glacier', 'a lucky Gold Titan Egg hatches a Baby Titan in Glacier');
+  const pets = SPECIES.slice(0, 3).map((sp, i) => ({ id: 'rp' + i, speciesId: sp.id, nickname: sp.name, xp: 3000, hatchedOn: '2026-01-01' })) as any;
+  let t = RAID.startTurn(pets, 'ember');
+  let n = 0;
+  while (!t.done && n++ < 20) t = RAID.act(t, { type: 'attack', move: 0 });
+  ok(t.done && t.movesLeft === 0 && t.total > 0, `a raid turn lasts ${RAID.TURN_MOVES} moves and deals damage (${t.total})`);
+  const bit = RAID.startTurn(pets, 'ember', { frostbitten: ['rp0'] });
+  ok(bit.team.length === 2 && !bit.team.some((x) => x.petId === 'rp0'), 'frostbitten sprites sit out');
+  const struck = RAID.startTurn(pets, 'ember', { struck: true });
+  ok(struck.team.every((x) => x.hp < x.maxHp), 'a struck team starts hurt');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
