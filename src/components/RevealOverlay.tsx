@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SnackIcon from './SnackIcon';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import PotionIcon, { POTION_COLOR } from './PotionIcon';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useScreenSize } from '../lib/screenSize';
 import { Text } from './ScaledText';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -177,11 +177,14 @@ function BeatFlash() {
 /* ---------------- Egg: tap to climb, then it opens, then each extra gets its own beat ---------------- */
 function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClose: () => void }) {
   const { width, height } = useScreenSize();
+  const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<'tap' | 'flash' | 'reveal'>('tap');
   const sp = SPECIES_BY_ID[r.pet.speciesId];
   const info = RARITY_INFO[sp.rarity];
   const big = BIG.includes(sp.rarity) || !!r.pet.skin || !!r.lucky;
   const extras = extrasOf(r.pet);
+  // Lots to show (2+ extras) or a short screen: smaller art so it fits without scrolling where it can.
+  const tight = extras.length >= 2 || height < 760;
   // How many extras have landed. A plain hatch has none, so it's as quick as ever.
   const [beat, setBeat] = useState(0);
   const done = beat >= extras.length;
@@ -224,16 +227,24 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
         <EggClimb eggId={r.eggId} rarity={r.rarity} grade={gradeOf(r.pet)} bonus={!!r.pet.shiny || !!r.pet.skin || !!r.lucky} title={r.title} color={r.eggColor} spots={r.eggSpots} onOpen={() => setPhase('flash')} />
       )}
       {phase !== 'tap' && (
+        // Scrolls when a big hatch (skin + shiny + combo...) is taller than the screen, so the buttons are always reachable.
+        <ScrollView
+          style={StyleSheet.absoluteFill}
+          contentContainerStyle={[styles.revealScroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          scrollEnabled={done}
+        >
         <Animated.View style={[styles.center, shake]}>
           {done ? null : <Pressable style={[StyleSheet.absoluteFill, { zIndex: 5 }]} onPress={skip} accessibilityLabel="Skip to the end" />}
           {landed('shiny') ? <ShinyFlash /> : null}
           <Confetti amount={big ? 110 : 50} width={width} height={height} />
           {done && extras.length >= 2 ? <Confetti amount={140} width={width} height={height} /> : null}
           <View style={styles.rayBox}>
-            <Rays color={landed('skin') && r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={big ? 420 : 340} />
+            <Rays color={landed('skin') && r.pet.skin ? SKIN_INFO[r.pet.skin].color : big ? '#FFD84D' : info.color} size={tight ? 300 : big ? 420 : 340} />
             <PopIn from={0.1}>
               <Animated.View style={{ transform: [{ scale: grow }] }}>
-                <PetSprite species={sp} stage="baby" size={220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
+                <PetSprite species={sp} stage="baby" size={tight ? 160 : 220} shiny={r.pet.shiny} skin={r.pet.skin} mood="joy" />
               </Animated.View>
             </PopIn>
           </View>
@@ -304,6 +315,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
             <Text style={styles.tapSkip}>Tap to skip</Text>
           )}
         </Animated.View>
+        </ScrollView>
       )}
       {beat > 0 && !done ? <BeatFlash key={beat} /> : null}
       {beat > 0 && done && extras.length ? <BeatFlash key={`last-${beat}`} /> : null}
@@ -615,6 +627,7 @@ const styles = StyleSheet.create({
   // Holds the art with its light rays centered on it (rays spill out past the box).
   rayBox: { alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: 420, width: '100%' },
+  revealScroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   kicker: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', textAlign: 'center' },
   hint: { color: '#FFE9A8', fontSize: 18, fontWeight: '800' },
   dots: { flexDirection: 'row', gap: 8 },
