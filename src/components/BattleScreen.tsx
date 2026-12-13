@@ -593,6 +593,11 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         {st ? <EffectChips f={them} maxMs={st.maxMs} style={{ top: 150, left: 12 }} /> : null}
         {st ? <EffectChips f={me} maxMs={st.maxMs} style={{ bottom: 168, right: 12, alignItems: 'flex-end' }} /> : null}
         {st?.windup ? <Windup st={st} /> : null}
+        {st && !view.over && st.t >= RT.RT_TIME_LIMIT - RT.RT_CLOCK_SHOW ? (
+          <View pointerEvents="none" style={styles.clockWrap}>
+            <View style={styles.clock}><Text style={styles.clockText}>{`0:${String(Math.max(0, Math.ceil((RT.RT_TIME_LIMIT - st.t) / 1000))).padStart(2, '0')}`}</Text></View>
+          </View>
+        ) : null}
         {bubble ? <View style={[styles.bubble, { top: 64, right: 120 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{bubble}</Text></PopIn></View> : null}
         {myBubble ? <View style={[styles.bubble, { bottom: 150, left: 110 }]}><PopIn from={0.3}><Text style={styles.bubbleText}>{myBubble}</Text></PopIn></View> : null}
         {live ? <View style={styles.liveTag}><Text style={styles.liveTagText}>{liveRt ? '● LIVE' : `● LIVE · Turn ${(lb?.turn ?? 0) + 1}`}</Text></View> : null}
@@ -844,7 +849,7 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
             )}
           </>
         ) : (
-          <Result won={outcome ?? view.over === 'win'} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setOutcome(null); setPhase('pick'); }} onClose={onClose} />
+          <Result won={outcome ?? view.over === 'win'} timeUp={!!st?.timeUp} lines={lines} special={special} reward={reward} raid={raid} rp={rp} points={ranked?.points ?? null} name={opponent.name} onRematch={live || special ? undefined : () => { setRaid(null); setRp(null); setOutcome(null); setPhase('pick'); }} onClose={onClose} />
         )}
       </View>
     </View>
@@ -941,7 +946,7 @@ function SignatureCutIn({ name, pet, color, small }: { name: string; pet: string
   );
 }
 
-function Result({ won, lines, special, reward, raid, rp, points, name, onRematch, onClose }: { won: boolean; lines?: ResultLine[] | null; special?: SpecialBattle; reward: B.BattleReward | null; raid: { dmg: number; boss: string } | null; rp: number | null; points: number | null; name: string; onRematch?: () => void; onClose: () => void }) {
+function Result({ won, timeUp, lines, special, reward, raid, rp, points, name, onRematch, onClose }: { won: boolean; timeUp?: boolean; lines?: ResultLine[] | null; special?: SpecialBattle; reward: B.BattleReward | null; raid: { dmg: number; boss: string } | null; rp: number | null; points: number | null; name: string; onRematch?: () => void; onClose: () => void }) {
   const { width, height } = useScreenSize();
   const nm = name === 'Wild pets' ? 'the wild pets' : name;
   return (
@@ -950,6 +955,7 @@ function Result({ won, lines, special, reward, raid, rp, points, name, onRematch
       <PopIn from={0.2}>
         <Text style={[styles.result, { color: won ? '#E5A800' : colors.ink }]}>{won ? 'YOU WIN!' : 'So close!'}</Text>
       </PopIn>
+      {timeUp ? <Text style={styles.timeUp}>{won ? `Time's up! You had more health left than ${nm}.` : `Time's up! ${nm[0].toUpperCase() + nm.slice(1)} had more health left.`}</Text> : null}
       <Text style={styles.resultSub}>{special ? (won ? special.winText : special.loseText) ?? '' : won ? `You beat ${nm}!` : `${nm[0].toUpperCase() + nm.slice(1)} won this time. Train your pets and try new moves!`}</Text>
       {special ? (
         lines && lines.length ? (
@@ -1532,6 +1538,10 @@ const styles = StyleSheet.create({
   ballOut: { backgroundColor: '#9AA6A8', opacity: 0.6 },
   pop: { position: 'absolute', fontSize: 30, fontWeight: '900', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 }, zIndex: 6 },
   result: { fontSize: 34, fontWeight: '800' },
+  clockWrap: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
+  clock: { backgroundColor: 'rgba(28,34,64,0.85)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  clockText: { color: '#fff', fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  timeUp: { fontSize: 14, fontWeight: '700', color: '#B07A00', textAlign: 'center', paddingHorizontal: 12 },
   resultSub: { fontSize: 15, fontWeight: '700', color: colors.muted, textAlign: 'center' },
   rewardRow: { flexDirection: 'row', gap: 8 },
   reward: { backgroundColor: '#FFF6DD', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, borderWidth: 1.5, borderColor: colors.gold },

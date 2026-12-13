@@ -1631,6 +1631,21 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
     lens.push(r.seconds);
   }
   lens.sort((a, b) => a - b);
+  // Heals fade: the same pet healing again and again gets less each time (no endless boss heals)
+  {
+    const hb = B.startBattle([mk('p01', 0)], [mk('p01', 1)]);
+    const hs = RT.rtStart(hb);
+    const f = B.active(hs.b, 'them');
+    const got: number[] = [];
+    const heal = { id: 'snack' };
+    for (let i = 0; i < 3; i++) {
+      f.hp = 1; hs.en.them = 5; hs.moveAt = { me: 0, them: 0 }; hs.t += 5000;
+      if (!f.moves.some((m: any) => m.id === heal.id)) f.moves = [...f.moves.slice(0, 3), St.MOVES.snack] as any;
+      RT.rtAct(hs, 'them', { type: 'move', moveId: 'snack' });
+      got.push(f.hp - 1);
+    }
+    ok(got[0] > got[1] && got[1] > got[2] && got[2] > 0, `each heal by the same pet heals less (${got.join(', ')} HP)`);
+  }
   ok(lens.every((x) => x < 181) && lens[10] > 25 && lens[10] < 120, `3 vs 3 real-time fights end in about a minute (median ${lens[10].toFixed(0)}s)`);
 }
 // --- Move Charms in trades ---

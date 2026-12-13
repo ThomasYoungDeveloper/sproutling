@@ -17,18 +17,22 @@ import {
 
 export const RT_MAX = 5;
 /** Bolts per second for an average pet (a full bar in about 10 seconds). */
-export const RT_BASE_RATE = 0.5;
+export const RT_BASE_RATE = 0.62;
 /** Quick 1-bolt hits knock this much energy off the foe. */
 export const RT_CHIP = 0.35;
 /** Real-time damage scale (keeps a 3 vs 3 fight around a minute). */
 export const RT_DAMAGE = 1.05;
 /** After any move, a short pause before that side can use another (no machine-gunning stored energy). */
-export const RT_MOVE_COOLDOWN = 900;
+export const RT_MOVE_COOLDOWN = 750;
 export const RT_SWITCH_COOLDOWN = 2500;
 export const RT_POTION_COOLDOWN = 3000;
 const BURN_EVERY = 2500;
 /** A battle that goes on this long ends on remaining health. */
 export const RT_TIME_LIMIT = 180_000;
+/** Each heal move a pet uses in one fight works this much as well as the last (stops endless healing). */
+export const RT_HEAL_FADE = 0.6;
+/** The battle clock shows for this last stretch. */
+export const RT_CLOCK_SHOW = 30_000;
 
 export interface RtState {
   b: Battle;
@@ -53,6 +57,10 @@ export interface RtState {
   pvp?: boolean;
   /** Paused (a live battle waiting for the other player to come back). */
   hold?: boolean;
+  /** Heal moves each pet has used this fight (each one heals less). */
+  healed?: Record<string, number>;
+  /** The fight ended on the clock, not a knockout. */
+  timeUp?: boolean;
 }
 
 export function rtStart(b0: Battle): RtState {
@@ -137,6 +145,12 @@ function doMoveNow(s: RtState, side: Side, m: MoveDef, rng: Rng, push: Push) {
     const f = active(s.b, side);
     f.buffs.focus = 5000;
     push({ side, kind: 'buff', move: m, text: `${f.nickname} focuses. Energy fills faster!` });
+  } else if (m.kind === 'heal') {
+    // Each heal works less well than the last one this pet used.
+    const f = active(s.b, side);
+    const n = s.healed?.[f.key] ?? 0;
+    s.healed = { ...(s.healed ?? {}), [f.key]: n + 1 };
+    resolveMove(s.b, side, { ...m, heal: (m.heal ?? 0.3) * Math.pow(RT_HEAL_FADE, n) }, rng, push, { rt: true });
   } else {
     resolveMove(s.b, side, m, rng, push, { power: m.kind === 'attack' ? rtPower(m) * RT_DAMAGE : undefined, rt: true });
   }
@@ -219,6 +233,8 @@ export interface RtSnap {
   windup?: RtState['windup'];
   maxMs: Record<string, number>;
   cool: [number, number];
+  healed?: Record<string, number>;
+  timeUp?: boolean;
   f: { k: string; hp: number; st?: { type: NonNullable<Battle['mine'][number]['status']>['type']; turns: number }; bf: Record<string, number>; sig?: boolean; hang?: boolean }[];
 }
 
@@ -235,6 +251,8 @@ export function rtSnap(s: RtState): RtSnap {
     ...(s.windup ? { windup: s.windup } : {}),
     maxMs: s.maxMs,
     cool: [s.cool.me, s.cool.them],
+    ...(s.healed ? { healed: s.healed } : {}),
+    ...(s.timeUp ? { timeUp: true } : {}),
     f: [...s.b.mine, ...s.b.theirs].map((f) => ({ k: f.key, hp: f.hp, ...(f.status ? { st: { type: f.status.type, turns: Math.round(f.status.turns) } } : {}), bf: Object.fromEntries(Object.entries(f.buffs).map(([k, v]) => [k, Math.round(v ?? 0)])), ...(f.sigUsed ? { sig: true } : {}), ...(f.hangOn ? { hang: true } : {}) })),
   };
 }
@@ -251,6 +269,8 @@ export function rtApply(s: RtState, n: RtSnap) {
   s.windup = n.windup;
   s.maxMs = n.maxMs ?? {};
   s.cool = { me: n.cool?.[0] ?? 0, them: n.cool?.[1] ?? 0 };
+  s.healed = n.healed;
+  s.timeUp = !!n.timeUp;
   for (const x of n.f ?? []) {
     const f = [...s.b.mine, ...s.b.theirs].find((y) => y.key === x.k);
     if (!f) continue;
@@ -339,6 +359,7 @@ export function rtTick(s: RtState, dt: number, rng: Rng = defaultRng, ai = true)
   if (!s.b.over && s.t >= RT_TIME_LIMIT) {
     const pct = (t: typeof s.b.mine) => t.reduce((a, f) => a + Math.max(0, f.hp) / f.maxHp, 0);
     s.b.over = pct(s.b.mine) >= pct(s.b.theirs) ? 'win' : 'lose';
+    s.timeUp = true;
     push({ side: 'me', kind: 'statusEnd', text: 'Time! The battle ends on health left.' });
   }
   return events;
@@ -355,7 +376,7 @@ function worth(s: RtState, side: Side, m: MoveDef): number {
     const eff = effectiveness(m.element, foe.element);
     return rtPower(m) * eff * (m.element === me.element ? 1.15 : 1) + (m.status && !foe.status ? 10 + 18 * m.status.chance : 0) + (m.signature ? 30 : 0);
   }
-  if (m.kind === 'heal') return hurt < 0.35 ? 200 : hurt < 0.6 ? 60 : 0;
+  if (m.kind === 'heal') return (hurt < 0.35 ? 200 : hurt < 0.6 ? 60 : 0) * Math.pow(RT_HEAL_FADE, s.healed?.[me.key] ?? 0);
   if (m.kind === 'energy') return me.buffs.focus ? 0 : 40;
   if (m.guardMove) return 0; // used as a reaction, below
   if (m.kind === 'buff') return me.buffs[m.buff!] ? 0 : hurt > 0.6 ? 70 : 25;
