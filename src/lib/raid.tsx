@@ -20,6 +20,8 @@ interface RaidLocal {
   newsShown?: boolean;
   /** The "ice shattered" reveal was shown. */
   breakShown?: boolean;
+  /** The boss form this phone has already seen (its change plays once). */
+  formSeen?: 'frost' | 'storm' | 'toxic' | 'ember';
   /** Titan Egg added to this phone. */
   eggAdded?: boolean;
   /** Frostbitten sprites: pet id -> today's steps when it was knocked out. */

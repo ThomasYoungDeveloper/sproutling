@@ -7,7 +7,8 @@ import { useOverlay } from '../Overlay';
 import { useGame } from '../../state/GameContext';
 import { useRaid } from '../../lib/raid';
 import * as A from '../../game/actions';
-import { BOSS_NAME, RAID_FALLBACK, RAID_TITLE, attacksReady } from '../../game/raid';
+import { FORMS, RAID_FALLBACK, RAID_TITLE, attacksReady, formFor } from '../../game/raid';
+import { BossReveal, BossShift } from './BossMoments';
 import { ColdWind, FrozenTitan, TitanArt } from './RaidArt';
 import RaidScreen from './RaidScreen';
 import { localDayKey } from '../../game/raidDates';
@@ -51,7 +52,7 @@ export default function RaidCard() {
     line = `Walk ${fmt(st.iceMax * st.stepsPerDmg)} steps together to break the ice`;
     pct = (st.iceMax - st.iceDmg) / st.iceMax;
   } else if (phase === 'fight' && st) {
-    title = BOSS_NAME;
+    title = FORMS[formFor(st.bossDmg, st.bossMax)].name;
     const ready = attacksReady(st.me, daySteps);
     line = ready > 0 ? `${ready} ${ready === 1 ? 'attack' : 'attacks'} ready. Battle it together!` : 'Walk 2,000 steps for your next attack';
     pct = (st.bossMax - st.bossDmg) / st.bossMax;
@@ -65,7 +66,7 @@ export default function RaidCard() {
     <PopIn>
       <Pressable onPress={open} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
         <View style={styles.art}>
-          {phase === 'fight' || phase === 'fallen' || phase === 'over' ? <TitanArt size={76} /> : <FrozenTitan size={64} cracked={pct != null ? 1 - pct : 0} />}
+          {phase === 'fight' || phase === 'fallen' || phase === 'over' ? <TitanArt size={76} form={st ? formFor(st.bossDmg, st.bossMax) : 'frost'} /> : <FrozenTitan size={64} cracked={pct != null ? 1 - pct : 0} />}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={styles.kickRow}>
@@ -178,25 +179,6 @@ export function RaidNews({ onGo, onClose }: { onGo: () => void; onClose: () => v
   );
 }
 
-/** The reveal when the ice breaks: its true form, by name. */
-export function RaidReveal({ onGo }: { onGo: () => void }) {
-  useEffect(() => { buzz('heavy'); }, []);
-  return (
-    <View style={[styles.dim, { backgroundColor: 'rgba(20,40,90,0.85)' }]}>
-      <PopIn from={0.4}>
-        <View style={{ alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
-          <Text style={styles.revealKicker}>THE ICE SHATTERED!</Text>
-          <TitanArt size={260} />
-          <Text style={styles.revealSmall}>THE FROZEN TITAN IS</Text>
-          <Text style={styles.revealName}>{BOSS_NAME.toUpperCase()}</Text>
-          <Text style={styles.revealBody}>Now battle it together to wear it down.</Text>
-          <Button primary label="To battle!" onPress={onGo} />
-        </View>
-      </PopIn>
-    </View>
-  );
-}
-
 /** Opens the right raid window once per app open: teaser, news, the ice-break reveal, or your strike. */
 export function RaidGate() {
   const raid = useRaid();
@@ -218,13 +200,23 @@ export function RaidGate() {
       overlay.open(<RaidNews onGo={openRaid} onClose={overlay.close} />);
     } else if (phase === 'fight' && !local.breakShown) {
       done.current = true;
-      setLocal((l) => ({ ...l, breakShown: true }));
-      overlay.open(<RaidReveal onGo={openRaid} />);
+      const form = formFor(raid.st.bossDmg, raid.st.bossMax);
+      setLocal((l) => ({ ...l, breakShown: true, formSeen: form }));
+      overlay.open(<BossReveal form={form} onGo={() => { overlay.close(); openRaid(); }} />);
     } else if ((phase === 'ice' || phase === 'fight') && local.strikeDmg > 0) {
       done.current = true;
       openRaid();
     }
   }, [raid?.st, raid?.phase]);
+  // The boss changed form since this phone last saw it: play the change (once), even mid-session.
+  const form = raid?.st && raid.phase === 'fight' ? formFor(raid.st.bossDmg, raid.st.bossMax) : null;
+  useEffect(() => {
+    if (!raid || !form || !raid.local.breakShown) return;
+    const seen = raid.local.formSeen ?? 'frost';
+    if (seen === form) return;
+    raid.setLocal((l) => ({ ...l, formSeen: form }));
+    overlay.open(<BossShift from={seen} to={form} onGo={() => { overlay.close(); overlay.open(<RaidScreen onClose={overlay.close} />); }} />);
+  }, [form, raid?.local.breakShown]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 

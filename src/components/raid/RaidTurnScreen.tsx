@@ -9,18 +9,18 @@ import PetSprite from '../PetSprite';
 import { SPECIES_BY_ID } from '../../game/species';
 import { ELEMENT_COLOR, ELEMENT_LABEL } from '../../game/battle';
 import type { Element, OwnedPet } from '../../game/types';
-import { act, startTurn, movesFor, typeBonus, BOSS_MOVES, BOSS_NAME, CHARGE_EVERY, TURN_MOVES, type RaidTurn, type TurnAction } from '../../game/raid';
-import { TitanArt, Snow } from './RaidArt';
+import { act, startTurn, movesFor, typeBonus, bossMoveName, FORMS, formWeakTo, CHARGE_EVERY, TURN_MOVES, type FormId, type RaidTurn, type TurnAction } from '../../game/raid';
+import { TitanArt, Snow, ElementRain } from './RaidArt';
 
 /**
  * One raid turn: 6 moves at your own pace (no timer). The Oni charges up while you act and, every third
  * move, unleashes one of four attacks you can't see coming. Your damage goes to everyone's shared bar.
  */
-export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLeft, bossMax, onDone, onClose }: {
+export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLeft, bossMax, onDone, onClose }: {
   pets: OwnedPet[];
   frostbitten: string[];
   struck: boolean;
-  weak: Element;
+  form: FormId;
   bossLeft: number;
   bossMax: number;
   onDone: (dmg: number, knocked: string[]) => Promise<{ ok: boolean; dmg?: number; why?: string }>;
@@ -28,7 +28,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLe
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useScreenSize();
-  const [t, setT] = useState<RaidTurn>(() => startTurn(pets, weak, { struck, frostbitten }));
+  const [t, setT] = useState<RaidTurn>(() => startTurn(pets, form, { struck, frostbitten }));
   const [result, setResult] = useState<null | { ok: boolean; dmg?: number; why?: string }>(null);
   const [sending, setSending] = useState(false);
   const shake = useRef(new Animated.Value(0)).current;
@@ -89,7 +89,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLe
         <View style={[styles.col, { width: W }]}>
           <View style={styles.hpCard}>
             <View style={styles.row}>
-              <Text style={styles.hpLabel} numberOfLines={1}>{BOSS_NAME} · everyone’s bar</Text>
+              <Text style={styles.hpLabel} numberOfLines={1}>{FORMS[form].name} · everyone’s bar</Text>
               <Text style={styles.hpLabel}>{Math.ceil((Math.max(0, bossLeft - t.total) / bossMax) * 100)}%</Text>
             </View>
             <View style={styles.barBg}><View style={[styles.barFill, { width: `${Math.max(0, (bossLeft - t.total) / bossMax) * 100}%` }]} /></View>
@@ -97,7 +97,8 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLe
 
           <View style={{ height: bossSize * 0.92, alignItems: 'center', justifyContent: 'center' }}>
             <Animated.View style={{ transform: [{ translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-10, 10] }) }] }}>
-              <TitanArt size={bossSize} />
+              <TitanArt size={bossSize} form={form} />
+              <ElementRain form={form} width={bossSize} height={bossSize} count={12} />
             </Animated.View>
             {charging && !t.done ? (
               <View style={styles.chargeTag}><Text style={styles.chargeText}>It’s charging{'\n'}something...</Text></View>
@@ -149,14 +150,14 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLe
               {t.log.slice(-2).map((l, i, arr) => <Text key={t.log.length - arr.length + i} style={[styles.logText, i < arr.length - 1 && { opacity: 0.7 }]}>{l}</Text>)}
             </View>
           ) : (
-            <View style={styles.log}><Text style={styles.logText}>Today it’s weak to {ELEMENT_LABEL[weak]}. Chain {ELEMENT_LABEL[weak]} hits for a combo!</Text></View>
+            <View style={styles.log}><Text style={styles.logText}>It’s weak to {formWeakTo(form).map((e) => ELEMENT_LABEL[e]).join(' and ')}. Chain those hits for a combo!</Text></View>
           )}
 
           {!t.done ? (
             <View style={{ gap: 8 }}>
               <View style={styles.moves}>
                 {movesFor(me).map((m, i) => {
-                  const b = typeBonus(m.element, weak);
+                  const b = typeBonus(m.element, form);
                   return (
                     <Pressable key={m.id} onPress={() => doAct({ type: 'attack', move: i })} style={({ pressed }) => [styles.move, { backgroundColor: m.element === 'normal' ? '#8A9AA0' : ELEMENT_COLOR[m.element as Element] }, pressed && { transform: [{ scale: 0.96 }] }]} accessibilityRole="button">
                       <Text style={styles.moveName} numberOfLines={1}>{m.name}</Text>
@@ -180,7 +181,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, weak, bossLe
               <Text style={styles.endTitle}>{t.team.every((x) => x.hp <= 0) ? 'Your team was knocked out!' : 'Turn over!'}</Text>
               <Text style={styles.endBig}>-{sendDmg.toLocaleString('en-US')}</Text>
               <Text style={styles.endSub}>to everyone’s bar · best hit {t.best}</Text>
-              {boss ? <Text style={styles.endSub}>Its last move: {BOSS_MOVES[boss.move].name}</Text> : null}
+              {boss ? <Text style={styles.endSub}>Its last move: {bossMoveName(form, boss.move)}</Text> : null}
               {t.knocked.length ? <Text style={styles.endWarn}>Knocked-out sprites have Frostbite until you walk 1,000 steps.</Text> : null}
               {result && !result.ok ? <Text style={styles.endWarn}>{result.why === 'none' ? 'You’re out of attacks for now, so this one didn’t count. Walk 2,000 steps for another.' : 'Couldn’t reach the server, so this turn didn’t count.'}</Text> : null}
               <Button primary label={sending ? 'Sending...' : 'Back to the raid'} disabled={sending} onPress={onClose} style={{ alignSelf: 'stretch' }} />

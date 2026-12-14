@@ -2,11 +2,18 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Path, Stop, ClipPath, G, Ellipse } from 'react-native-svg';
 
-const TITAN = require('../../../assets/raid/titan.png');
+import type { FormId } from '../../game/raid';
+const BEASTS: Record<FormId, number> = {
+  frost: require('../../../assets/raid/beast_frost.png'),
+  storm: require('../../../assets/raid/beast_storm.png'),
+  toxic: require('../../../assets/raid/beast_toxic.png'),
+  ember: require('../../../assets/raid/beast_ember.png'),
+};
+export const beastImage = (f: FormId) => BEASTS[f];
 const WIND_SHADOW = require('../../../assets/raid/wind_shadow.png');
 
-/** The Glacier Oni, huge and glowing once it's free. */
-export function TitanArt({ size, shake = false }: { size: number; shake?: boolean }) {
+/** The boss, huge once it's free, in its current form. */
+export function TitanArt({ size, shake = false, form = 'frost' }: { size: number; shake?: boolean; form?: FormId }) {
   const bob = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
@@ -18,7 +25,7 @@ export function TitanArt({ size, shake = false }: { size: number; shake?: boolea
   }, [bob]);
   return (
     <Animated.View style={{ width: size, height: size, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.03] }) }, ...(shake ? [{ rotate: '2deg' }] : [])] }}>
-      <Image source={TITAN} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel="The Glacier Oni" />
+      <Image source={BEASTS[form]} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel="The boss" />
     </Animated.View>
   );
 }
@@ -293,3 +300,62 @@ export function FrostEdges({ strength }: { strength: number }) {
 const styles = StyleSheet.create({
   edge: { position: 'absolute', backgroundColor: 'rgba(214,238,255,0.85)', shadowColor: '#BFE3FF', shadowOpacity: 1, shadowRadius: 20 },
 });
+
+
+/* ---------------- Element weather around the boss ---------------- */
+const RAIN_COLORS: Record<FormId, string[]> = {
+  frost: ['#FFFFFF', '#DDF3FF'],
+  storm: ['#FFF7B0', '#FFE14A'],
+  toxic: ['#B6FF3C', '#7ED321'],
+  ember: ['#FFC24A', '#FF7A1A'],
+};
+/** The boss's element falling around it: snow, sparks, slime drips or embers. Storm adds lightning strikes. */
+export function ElementRain({ form, width, height, count = 22 }: { form: FormId; width: number; height: number; count?: number }) {
+  const fall = useRef(new Animated.Value(0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    fall.setValue(0);
+    const a = Animated.loop(Animated.timing(fall, { toValue: 1, duration: form === 'storm' ? 2600 : form === 'frost' ? 7000 : 4200, easing: Easing.linear, useNativeDriver: true }));
+    const b = Animated.loop(Animated.sequence([
+      Animated.delay(900),
+      Animated.timing(flash, { toValue: 1, duration: 60, useNativeDriver: true }),
+      Animated.timing(flash, { toValue: 0.2, duration: 80, useNativeDriver: true }),
+      Animated.timing(flash, { toValue: 1, duration: 60, useNativeDriver: true }),
+      Animated.timing(flash, { toValue: 0, duration: 300, useNativeDriver: true }),
+      Animated.delay(1300),
+    ]));
+    a.start(); if (form === 'storm') b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [fall, flash, form]);
+  const drops = React.useMemo(() => Array.from({ length: count }, (_, i) => {
+    const r = (k: number) => ((Math.sin((i + 1) * 9.13 * k) * 43758.5453) % 1 + 1) % 1;
+    return { x: r(1) * width, y: r(2) * height, s: 3 + r(3) * 5, c: RAIN_COLORS[form][i % 2] };
+  }), [count, width, height, form]);
+  const shape = (d: { x: number; y: number; s: number; c: string }, k: string, dy: number) => {
+    const base = { position: 'absolute' as const, left: d.x, top: d.y + dy, backgroundColor: d.c };
+    if (form === 'storm') return <View key={k} style={{ ...base, width: 2.5, height: d.s * 3, borderRadius: 2, shadowColor: d.c, shadowOpacity: 1, shadowRadius: 6 }} />;
+    if (form === 'toxic') return <View key={k} style={{ ...base, width: d.s, height: d.s * 1.5, borderTopLeftRadius: d.s, borderTopRightRadius: d.s, borderBottomLeftRadius: d.s, borderBottomRightRadius: d.s, opacity: 0.85 }} />;
+    if (form === 'ember') return <View key={k} style={{ ...base, width: d.s, height: d.s, borderRadius: d.s, shadowColor: '#FF6A00', shadowOpacity: 1, shadowRadius: 8 }} />;
+    return <View key={k} style={{ ...base, width: d.s, height: d.s, borderRadius: d.s, opacity: 0.9 }} />;
+  };
+  const bolt = (x: number, y: number, sc: number, k: string) => (
+    <Svg key={k} width={34 * sc} height={76 * sc} viewBox="0 0 34 76" style={{ position: 'absolute', left: x, top: y }}>
+      <Path d="M20 0 L8 34 L18 34 L4 72 L30 26 L19 26 L28 0 Z" fill="#FFFFFF" stroke="#FFE14A" strokeWidth={2} />
+    </Svg>
+  );
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, overflow: 'hidden' }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: fall.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] }) }] }]}>
+        {drops.map((d, i) => shape(d, `a${i}`, 0))}
+        {drops.map((d, i) => shape(d, `b${i}`, height))}
+      </Animated.View>
+      {form === 'storm' ? (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: flash }]}>
+          {bolt(width * 0.06, height * 0.12, 1.3, 'l1')}
+          {bolt(width * 0.78, height * 0.3, 1.1, 'l2')}
+          {bolt(width * 0.62, height * 0.02, 0.8, 'l3')}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}

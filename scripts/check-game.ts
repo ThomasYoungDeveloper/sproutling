@@ -1697,13 +1697,15 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const h = A.hatch({ ...gold, eggs: [ge] }, ge.id);
   ok(!!h && h.pet.speciesId === RAID.BABY_TITAN && h.pet.skin === 'glacier', 'a lucky Gold Titan Egg hatches a Baby Titan in Glacier');
   const pets = SPECIES.slice(0, 3).map((sp, i) => ({ id: 'rp' + i, speciesId: sp.id, nickname: sp.name, xp: 3000, hatchedOn: '2026-01-01' })) as any;
-  let t = RAID.startTurn(pets, 'ember');
+  ok(RAID.formFor(0, 100) === 'frost' && RAID.formFor(30, 100) === 'storm' && RAID.formFor(60, 100) === 'toxic' && RAID.formFor(80, 100) === 'ember', 'the boss changes form each quarter of its health');
+  ok(RAID.typeBonus('ember', 'frost') > 1 && RAID.typeBonus('frost', 'storm') > 1 && RAID.typeBonus('frost', 'ember') < 1, 'each form is weak to what beats its type');
+  let t = RAID.startTurn(pets, 'frost');
   let n = 0;
   while (!t.done && n++ < 20) t = RAID.act(t, { type: 'attack', move: 0 });
   ok(t.done && t.movesLeft === 0 && t.total > 0, `a raid turn lasts ${RAID.TURN_MOVES} moves and deals damage (${t.total})`);
-  const bit = RAID.startTurn(pets, 'ember', { frostbitten: ['rp0'] });
+  const bit = RAID.startTurn(pets, 'frost', { frostbitten: ['rp0'] });
   ok(bit.team.length === 2 && !bit.team.some((x) => x.petId === 'rp0'), 'frostbitten sprites sit out');
-  const struck = RAID.startTurn(pets, 'ember', { struck: true });
+  const struck = RAID.startTurn(pets, 'frost', { struck: true });
   ok(struck.team.every((x) => x.hp < x.maxHp), 'a struck team starts hurt');
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

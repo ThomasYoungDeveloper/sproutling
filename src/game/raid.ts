@@ -4,7 +4,7 @@
  * phone needs: phases, attacks, the raid turn itself, egg tiers and the 2X XP window.
  */
 import type { Element, GameState, OwnedPet, Rarity } from './types';
-import { makeFighter, effectiveness } from './battle';
+import { makeFighter, effectiveness, weakTo } from './battle';
 import { type MoveDef } from './stats';
 import { SPECIES_BY_ID } from './species';
 import { type Rng, defaultRng } from './random';
@@ -16,7 +16,39 @@ export const RAID_FALLBACK = {
   startsAt: '2026-12-16T13:00:00Z',
   endsAt: '2026-12-21T01:00:00Z',
 };
-export const BOSS_NAME = 'Glacier Oni';
+/* ---------------- The boss's four forms ---------------- */
+/** The boss turns into a new beast each time it loses another quarter of its health. */
+export type FormId = 'frost' | 'storm' | 'toxic' | 'ember';
+export const FORM_ORDER: FormId[] = ['frost', 'storm', 'toxic', 'ember'];
+export interface BossForm {
+  name: string;
+  element: Element;
+  /** One line shown when it changes into this form. */
+  line: string;
+  /** Glow and particle colour. */
+  color: string;
+  moves: Record<'slam' | 'blizzard' | 'roar' | 'freeze', string>;
+  /** "X is ___ for a move." */
+  stuck: string;
+}
+export const FORMS: Record<FormId, BossForm> = {
+  frost: { name: 'Frost Yeti', element: 'frost', line: 'It’s free. Battle it together to wear it down.', color: '#7FD8FF',
+    moves: { slam: 'Glacier Slam', blizzard: 'Blizzard Breath', roar: 'Frozen Roar', freeze: 'Deep Freeze' }, stuck: 'frozen' },
+  storm: { name: 'Thunder Mech', element: 'spark', line: 'Lightning crackles all around it.', color: '#FFE14A',
+    moves: { slam: 'Thunder Slam', blizzard: 'Static Burst', roar: 'Thunder Roar', freeze: 'Paralyze' }, stuck: 'paralyzed' },
+  toxic: { name: 'Sludge Golem', element: 'toxic', line: 'Green slime is oozing everywhere.', color: '#B6FF3C',
+    moves: { slam: 'Sludge Slam', blizzard: 'Poison Mist', roar: 'Toxic Roar', freeze: 'Gunk Trap' }, stuck: 'stuck in gunk' },
+  ember: { name: 'Magma Beast', element: 'ember', line: 'It’s burning hot now.', color: '#FF8A2A',
+    moves: { slam: 'Magma Slam', blizzard: 'Scald Breath', roar: 'Blazing Roar', freeze: 'Burn' }, stuck: 'burned' },
+};
+/** Which form the boss is in for how much of its health is left. */
+export function formFor(bossDmg: number, bossMax: number): FormId {
+  const left = 1 - Math.min(1, Math.max(0, bossDmg) / Math.max(1, bossMax));
+  return left > 0.75 ? 'frost' : left > 0.5 ? 'storm' : left > 0.25 ? 'toxic' : 'ember';
+}
+/** The types that hit this form hardest (from the type chart). */
+export const formWeakTo = (f: FormId): Element[] => weakTo(FORMS[f].element);
+export const BOSS_NAME = FORMS.frost.name;
 export const RAID_TITLE = 'The Big Freeze';
 
 export { DOUBLE_XP_DAYS, xpMult } from './raidDates';
@@ -82,12 +114,6 @@ export function stepsToNextAttack(daySteps: number) {
   return STEPS_PER_ATTACK - (Math.max(0, daySteps) % STEPS_PER_ATTACK);
 }
 
-/** Each day the Oni is weak to a different type, so players bring different sprites. */
-const WEAK_BY_DAY: Element[] = ['ember', 'spark', 'stone', 'ember', 'toxic', 'spark'];
-export function weakToday(startsAt: string, now = Date.now()): Element {
-  const d = Math.max(0, Math.floor((now - Date.parse(startsAt)) / 86_400_000));
-  return WEAK_BY_DAY[d % WEAK_BY_DAY.length];
-}
 
 /* ---------------- Titan Eggs ---------------- */
 export type EggTier = 'bronze' | 'silver' | 'gold';
@@ -124,8 +150,9 @@ export const BOSS_MOVES: Record<BossMove, { name: string; text: string }> = {
   slam: { name: 'Glacier Slam', text: 'hit one sprite hard' },
   blizzard: { name: 'Blizzard Breath', text: 'hit your whole team' },
   roar: { name: 'Frozen Roar', text: 'your team hits softer' },
-  freeze: { name: 'Deep Freeze', text: 'froze a sprite' },
+  freeze: { name: 'Deep Freeze', text: 'stopped a sprite' },
 };
+export const bossMoveName = (form: FormId, m: BossMove) => FORMS[form].moves[m];
 
 export interface RaidSprite {
   key: string;
@@ -159,14 +186,15 @@ export interface RaidTurn {
   lastHitElement: Element | 'normal' | null;
   total: number;
   best: number;
-  weak: Element;
+  /** The boss's form for this turn; its type sets what hits hard. */
+  form: FormId;
   log: string[];
   last?: { hit?: RaidHit; boss?: { move: BossMove; dmg: number; target?: string } };
   done: boolean;
   knocked: string[];
 }
 
-export function startTurn(pets: OwnedPet[], weak: Element, opts: { struck?: boolean; frostbitten?: string[] } = {}): RaidTurn {
+export function startTurn(pets: OwnedPet[], form: FormId, opts: { struck?: boolean; frostbitten?: string[] } = {}): RaidTurn {
   const team = pets
     .filter((p) => !(opts.frostbitten ?? []).includes(p.id))
     .slice(0, 3)
@@ -180,19 +208,17 @@ export function startTurn(pets: OwnedPet[], weak: Element, opts: { struck?: bool
         frozen: false,
       };
     });
-  return { team, active: 0, movesLeft: TURN_MOVES, charge: 0, shield: false, roar: 0, rally: 0, combo: 0, lastHitElement: null, total: 0, best: 0, weak, log: [], done: team.length === 0, knocked: [] };
+  return { team, active: 0, movesLeft: TURN_MOVES, charge: 0, shield: false, roar: 0, rally: 0, combo: 0, lastHitElement: null, total: 0, best: 0, form, log: [], done: team.length === 0, knocked: [] };
 }
 
 const BASIC: MoveDef = { id: 'raid-strike', name: 'Strike', emoji: '', element: 'normal', kind: 'attack', cost: 0, power: 40 } as MoveDef;
 export const movesFor = (sp: RaidSprite): MoveDef[] => (sp.moves.length ? sp.moves : [BASIC]);
 
-/** How strongly a move hits the Oni today. */
-export function typeBonus(el: Element | 'normal', weak: Element): number {
-  if (el === weak) return 1.6;
+/** How strongly a move hits the boss in this form (from the type chart). */
+export function typeBonus(el: Element | 'normal', form: FormId): number {
   if (el === 'normal') return 1;
-  // The Oni is ice: whatever beats frost does well, frost itself does little.
-  const e = effectiveness(el, 'frost');
-  return e > 1 ? 1.3 : e < 1 ? 0.7 : 1;
+  const e = effectiveness(el, FORMS[form].element);
+  return e > 1 ? 1.6 : e < 1 ? 0.7 : 1;
 }
 
 export type TurnAction = { type: 'attack'; move: number } | { type: 'shield' } | { type: 'swap'; to: number } | { type: 'rally' };
@@ -221,7 +247,7 @@ export function act(t0: RaidTurn, a: TurnAction, rng: Rng = defaultRng): RaidTur
     } else {
       const mv = movesFor(me)[a.move] ?? movesFor(me)[0];
       const el = mv.element;
-      const bonus = typeBonus(el, t.weak);
+      const bonus = typeBonus(el, t.form);
       const superEff = bonus > 1;
       t.combo = superEff && t.lastHitElement === el ? t.combo + 1 : superEff ? 1 : 0;
       t.lastHitElement = el;
@@ -259,7 +285,7 @@ function bossAct(t: RaidTurn, rng: Rng) {
     const dmg = Math.round(target.maxHp * 0.55 * (shield ? 0.3 : 1));
     target.hp = Math.max(0, target.hp - dmg);
     t.last = { ...t.last, boss: { move, dmg, target: target.name } };
-    t.log.push(`Glacier Slam! ${target.name} took ${dmg}${shield ? ' (blocked most of it)' : ''}.`);
+    t.log.push(`${FORMS[t.form].moves.slam}! ${target.name} took ${dmg}${shield ? ' (blocked most of it)' : ''}.`);
   } else if (move === 'blizzard') {
     let dmg = 0;
     for (const x of alive) {
@@ -267,16 +293,16 @@ function bossAct(t: RaidTurn, rng: Rng) {
       x.hp = Math.max(0, x.hp - dmg);
     }
     t.last = { ...t.last, boss: { move, dmg } };
-    t.log.push(`Blizzard Breath! Your whole team took ${dmg} each.`);
+    t.log.push(`${FORMS[t.form].moves.blizzard}! Your whole team took ${dmg} each.`);
   } else if (move === 'roar') {
     t.roar = shield ? 1 : 2;
     t.last = { ...t.last, boss: { move, dmg: 0 } };
-    t.log.push('Frozen Roar! Your team hits softer for a bit.');
+    t.log.push(`${FORMS[t.form].moves.roar}! Your team hits softer for a bit.`);
   } else {
     const target = alive[Math.floor(rng() * alive.length)];
     if (!shield) target.frozen = true;
     t.last = { ...t.last, boss: { move, dmg: 0, target: target.name } };
-    t.log.push(shield ? 'Deep Freeze! Your shield stopped it.' : `Deep Freeze! ${target.name} is frozen for a move.`);
+    t.log.push(shield ? `${FORMS[t.form].moves.freeze}! Your shield stopped it.` : `${FORMS[t.form].moves.freeze}! ${target.name} is ${FORMS[t.form].stuck} for a move.`);
   }
   for (const x of t.team) if (x.hp <= 0 && !t.knocked.includes(x.petId)) t.knocked.push(x.petId);
   if (t.team[t.active].hp <= 0) {

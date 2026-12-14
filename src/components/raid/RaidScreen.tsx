@@ -10,9 +10,9 @@ import { useRaid, frostbitten, frostbiteLeft } from '../../lib/raid';
 import * as A from '../../game/actions';
 import { defaultTeam, ELEMENT_LABEL, ELEMENT_COLOR } from '../../game/battle';
 import {
-  BOSS_NAME, EGG_TIERS, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, weakToday, addTitanEgg, type EggTier,
+  FORMS, EGG_TIERS, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, formFor, formWeakTo, addTitanEgg, type EggTier, type FormId,
 } from '../../game/raid';
-import { FrozenTitan, Snow, TitanArt } from './RaidArt';
+import { ElementRain, FrozenTitan, Snow, TitanArt } from './RaidArt';
 import RaidTurnScreen from './RaidTurnScreen';
 
 const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
@@ -50,7 +50,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
         pets={pets}
         frostbitten={bitten}
         struck={struck}
-        weak={weakToday(st.startsAt)}
+        form={formFor(st.bossDmg, st.bossMax)}
         bossLeft={st.bossMax - st.bossDmg}
         bossMax={st.bossMax}
         onDone={async (dmg, knocked) => {
@@ -74,7 +74,8 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
   const ready = attacksReady(st?.me ?? null, daySteps);
   const toNext = stepsToNextAttack(Math.max(daySteps, st?.me?.daySteps ?? 0));
   const myTier = tierFor(st?.me?.steps ?? 0, st?.me?.attacksUsed ?? 0);
-  const weak = st ? weakToday(st.startsAt) : 'ember';
+  const form = st ? formFor(st.bossDmg, st.bossMax) : 'frost';
+  const weakList = formWeakTo(form);
   const bitten = frostbitten(local, dayKey, daySteps);
   const recentStrike = st?.me?.struckAt && Date.now() - Date.parse(st.me.struckAt) < 12 * 3600_000;
   const iceSteps = st ? st.iceMax * st.stepsPerDmg : 0;
@@ -121,6 +122,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
               max={phase === 'ice' ? st.iceMax : st.bossMax}
               away={st.away}
               awayN={st.awayN}
+              form={form}
               onDone={() => {
                 setStrike(false);
                 raid.setLocal((l) => ({ ...l, strikeSteps: 0, strikeDmg: 0 }));
@@ -155,14 +157,14 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
               ) : phase === 'fight' ? (
                 <>
                   <View style={{ alignItems: 'center' }}>
-                    <TitanArt size={Math.min(W, art * 1.2)} />
+                    <TitanArt size={Math.min(W, art * 1.2)} form={form} />
+                    <ElementRain form={form} width={Math.min(W, art * 1.2)} height={Math.min(W, art * 1.2)} count={16} />
                     <View style={styles.nameTag}>
-                      <Text style={styles.nameKicker}>THE FROZEN TITAN IS</Text>
-                      <Text style={styles.name}>{BOSS_NAME.toUpperCase()}</Text>
+                      <Text style={styles.name}>{FORMS[form].name.toUpperCase()}</Text>
                     </View>
                   </View>
                   <View style={styles.chipRow}>
-                    <Chip text={`Today: weak to ${ELEMENT_LABEL[weak]}`} bg={ELEMENT_COLOR[weak]} />
+                    {weakList.map((e) => <Chip key={e} text={`Weak to ${ELEMENT_LABEL[e]}`} bg={ELEMENT_COLOR[e]} />)}
                   </View>
                   <Objective label="RIGHT NOW" text="Battle it together to wear it down" sub={`${Math.ceil(bossPct * 100)}% of its health left · ${st?.players ?? 0} trainers fighting`} pct={1 - bossPct} />
                   {recentStrike ? (
@@ -185,7 +187,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
               ) : (
                 <>
                   <Text style={[styles.title, { color: '#FFFFFF' }]}>{phase === 'fallen' ? 'It fell!' : 'The raid is over'}</Text>
-                  <View style={{ alignItems: 'center' }}><TitanArt size={Math.min(W * 0.7, art)} /></View>
+                  <View style={{ alignItems: 'center' }}><TitanArt size={Math.min(W * 0.7, art)} form={form} /></View>
                   <View style={styles.card}>
                     <Text style={styles.kicker}>EVERY TITAN EGG HATCHES IN</Text>
                     <Text style={styles.cardTitle}>the limited Glacier skin</Text>
@@ -239,7 +241,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
 }
 
 /** Your steps since last time fly at the boss: count up, hits land, the bar drops. Then everyone else's. */
-function Strike({ steps, dmg, phase, left, max, away, awayN, onDone }: { steps: number; dmg: number; phase: string; left: number; max: number; away: number; awayN: number; onDone: () => void }) {
+function Strike({ steps, dmg, phase, left, max, away, awayN, form, onDone }: { steps: number; dmg: number; phase: string; left: number; max: number; away: number; awayN: number; form: FormId; onDone: () => void }) {
   const count = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(Math.min(1, (left + dmg + away) / max))).current;
   const [shown, setShown] = useState(0);
@@ -268,7 +270,7 @@ function Strike({ steps, dmg, phase, left, max, away, awayN, onDone }: { steps: 
     <Pressable onPress={onDone} style={styles.strike} accessibilityRole="button" accessibilityLabel={`You walked ${steps} steps and hit for ${dmg}. Tap to continue`}>
       <Text style={styles.title}>{RAID_TITLE}</Text>
       <View style={{ alignItems: 'center', height: 230, justifyContent: 'center' }}>
-        {phase === 'fight' ? <TitanArt size={220} shake={stage !== 'count'} /> : <FrozenTitan size={190} cracked={1 - left / max} />}
+        {phase === 'fight' ? <TitanArt size={220} shake={stage !== 'count'} form={form} /> : <FrozenTitan size={190} cracked={1 - left / max} />}
         {stage !== 'count' ? pops.map((p, i) => (
           <Animated.Text key={i} style={[styles.pop, { left: `${p.x}%`, top: `${p.y}%`, opacity: popAnim[i].interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 0] }), transform: [{ translateY: popAnim[i].interpolate({ inputRange: [0, 1], outputRange: [0, -30] }) }] }]}>
             -{p.v}
