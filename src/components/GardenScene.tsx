@@ -520,6 +520,10 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
     cam.setValue(1.14);
     buzz('success', 'chime');
     Animated.timing(cam, { toValue: 1, duration: 2000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    // The new tiles glow for a moment so you notice them, then go back to normal on their own.
+    // (They used to stay yellow until you placed something on them.)
+    const t = setTimeout(() => apply((s) => G.markGardenSeen(s)), 6000);
+    return () => clearTimeout(t);
   }, [growth?.lots, growth?.sprites, cam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // First look after the update: remember the size so later level-ups can show the garden growing.
