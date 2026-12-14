@@ -99,7 +99,7 @@ export function OddsSheet({ day, rarity, onClose }: { day: string; rarity?: Rari
             </View>
             {inside.map((o) => (
               <View key={o.species.id} style={styles.spRow}>
-                <Text style={[styles.spName, o.featured && { color: '#C26A00' }]}>{o.species.name}{o.featured ? `  ·  Featured ${FEATURED_BOOST}x` : ''}</Text>
+                <Text style={[styles.spName, o.featured && { color: '#C26A00' }]}>{state.dex[o.species.id] ? o.species.name : '???'}{o.featured ? `  ·  Featured ${FEATURED_BOOST}x` : ''}</Text>
                 <Text style={styles.barPct}>{pct(o.chance * 100)}</Text>
               </View>
             ))}
@@ -116,6 +116,7 @@ export function OddsSheet({ day, rarity, onClose }: { day: string; rarity?: Rari
 export function FeaturedCard({ day, onOdds }: { day: string; onOdds: () => void }) {
   const ids = featuredFor(day);
   const left = featuredDaysLeft(day);
+  const { state } = useGame();
   return (
     <View style={styles.featured}>
       <View style={styles.featHead}>
@@ -125,10 +126,12 @@ export function FeaturedCard({ day, onOdds }: { day: string; onOdds: () => void 
       <View style={styles.featRow}>
         {ids.map((id) => {
           const sp = SPECIES_BY_ID[id];
+          // Ones you haven't found yet stay a mystery: just a shape and "???".
+          const known = !!state.dex[id];
           return (
             <View key={id} style={styles.featCell}>
-              <PetSprite species={sp} stage="adult" size={58} rays={false} noShadow />
-              <Text style={styles.featName} numberOfLines={1}>{sp.name}</Text>
+              <PetSprite species={sp} stage="adult" size={58} rays={false} noShadow silhouette={!known} />
+              <Text style={styles.featName} numberOfLines={1}>{known ? sp.name : '???'}</Text>
               <Text style={[styles.featRarity, { color: RARITY_INFO[sp.rarity].color }]}>{RARITY_INFO[sp.rarity].label.toUpperCase()}</Text>
               <View style={styles.boost}><Text style={styles.boostText}>{FEATURED_BOOST}x chance</Text></View>
             </View>
