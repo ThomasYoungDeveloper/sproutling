@@ -11,6 +11,8 @@ import { DECOR_ART } from './decorArt';
 import { LotSheet } from './YardLots';
 import { HomeAmbient, homeScene, sceneGround } from './PetScene';
 import { HOME_ART } from './homeArt';
+import { BlizzardSky, Snow } from './raid/RaidArt';
+import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
 import PetSheet from './PetSheet';
@@ -70,15 +72,27 @@ function blockedOf(L: ReturnType<typeof plotLayout>, items: Y.YardItem[]): Box[]
   return items.filter((it) => !Y.isGround(it.id)).map((it) => { const [w, h] = Y.sizeOf(it.id, it.turn); return tileBox(L, it.at, w, h); });
 }
 
+/** During the raid (until the boss falls) every garden is snowed in. */
+function useSnowy() {
+  const r = useRaid();
+  return r?.phase === 'ice' || r?.phase === 'fight';
+}
+/** In the days before it arrives, a few slow flurries drift over the (still green) garden. */
+function useFlurries() {
+  return useRaid()?.phase === 'teaser';
+}
+const SNOW_GROUND = '#EDF5FB';
+
 function Floor({ w, h: H, scene, band = BAND }: { w: number; h: number; scene: string; band?: number }) {
-  const ground = sceneGround(scene);
+  const snowy = useSnowy();
+  const ground = snowy ? SNOW_GROUND : sceneGround(scene);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: band, width: w, height: H - band, backgroundColor: ground }}>
       <Svg width={w} height={H - band}>
         <Defs>
           <Pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
-            <Circle cx="10" cy="14" r="2.2" fill="#000000" fillOpacity={0.06} />
-            <Circle cx="30" cy="34" r="2.2" fill="#000000" fillOpacity={0.06} />
+            <Circle cx="10" cy="14" r="2.2" fill={snowy ? '#5B8DB8' : '#000000'} fillOpacity={snowy ? 0.1 : 0.06} />
+            <Circle cx="30" cy="34" r="2.2" fill={snowy ? '#5B8DB8' : '#000000'} fillOpacity={snowy ? 0.1 : 0.06} />
           </Pattern>
         </Defs>
         <Rect x="0" y="0" width={w} height={5} fill="#000000" fillOpacity={0.08} />
@@ -89,6 +103,8 @@ function Floor({ w, h: H, scene, band = BAND }: { w: number; h: number; scene: s
 }
 
 function Backdrop({ w, scene, band: BAND_H = BAND }: { w: number; scene: string; band?: number }) {
+  const snowy = useSnowy();
+  const raidPhase = useRaid()?.phase;
   const id = homeScene(scene);
   const tiles = Math.ceil(w / 390);
   return (
@@ -99,6 +115,12 @@ function Backdrop({ w, scene, band: BAND_H = BAND }: { w: number; scene: string;
       <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: BAND_H }}>
         <HomeAmbient scene={id} h={BAND_H} />
       </View>
+      {snowy ? (
+        <>
+          <BlizzardSky w={w} h={BAND_H} eyes={raidPhase === 'ice'} />
+          <View style={{ position: 'absolute', left: -10, right: -10, bottom: -8, height: 22, borderRadius: 14, backgroundColor: '#F6FBFF' }} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -449,6 +471,8 @@ function Notes({ size }: { size: number }) {
 }
 
 export default function GardenScene({ onShop, onDressUp, onAccount, account }: { onShop?: () => void; onDressUp?: () => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null } }) {
+  const snowy = useSnowy();
+  const flurries = useFlurries();
   const { state, apply } = useGame();
   const overlay = useOverlay();
   const { width: screenW } = useScreenSize();
@@ -645,7 +669,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
 
   return (
     <View style={{ alignItems: 'center', width: '100%' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && Math.abs(w - boxW) > 1) setBoxW(w); }}>
-    <View style={{ width: worldW, height: L.H, backgroundColor: sceneGround(state.scene), overflow: 'hidden' }}>
+    <View style={{ width: worldW, height: L.H, backgroundColor: snowy ? SNOW_GROUND : sceneGround(state.scene), overflow: 'hidden' }}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -677,6 +701,8 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           />
         ))}
         </Animated.View>
+        {snowy ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Snow width={worldW} height={L.H} count={34} onLight /></View> : null}
+        {flurries ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.85 }]}><Snow width={worldW} height={L.H} count={12} duration={20000} /></View> : null}
       </ScrollView>
 
       {/* Top bar: garden level, coins, account */}

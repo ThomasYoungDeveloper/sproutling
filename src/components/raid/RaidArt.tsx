@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop, ClipPath, G, Ellipse } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Path, Stop, ClipPath, G, Ellipse } from 'react-native-svg';
 
 const TITAN = require('../../../assets/raid/titan.png');
-const SHADOW = require('../../../assets/raid/titan_shadow.png');
+const WIND_SHADOW = require('../../../assets/raid/wind_shadow.png');
 
 /** The Glacier Oni, huge and glowing once it's free. */
 export function TitanArt({ size, shake = false }: { size: number; shake?: boolean }) {
@@ -23,88 +23,254 @@ export function TitanArt({ size, shake = false }: { size: number; shake?: boolea
   );
 }
 
-/** The mystery: a dark shape with glowing eyes, frozen inside a glacier. `cracked` 0..1 adds cracks as the ice weakens. */
+/** The mystery: a huge glacier with a cold light pulsing somewhere deep inside. No shape is shown.
+ *  `cracked` 0..1 adds cracks as the ice weakens. */
 export function FrozenTitan({ size, cracked = 0 }: { size: number; cracked?: number }) {
-  const w = size * 1.25;
+  const w = size * 1.3;
   const h = size;
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
-      Animated.timing(glow, { toValue: 1, duration: 1400, useNativeDriver: true }),
-      Animated.timing(glow, { toValue: 0.4, duration: 1400, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
     ]));
     a.start();
     return () => a.stop();
   }, [glow]);
   return (
-    <View style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Something huge, frozen in a glacier">
+    <View style={{ width: w, height: h }} accessibilityLabel="A huge glacier. Something is inside.">
       <Glacier w={w} h={h} part="back" cracked={cracked} />
-      <Animated.Image source={SHADOW} style={{ position: 'absolute', width: size * 0.72, height: size * 0.72, top: h * 0.16, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.75, 0.95] }) }} resizeMode="contain" />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.85] }) }]}>
+        <CoreGlow w={w} h={h} />
+      </Animated.View>
       <Glacier w={w} h={h} part="front" cracked={cracked} />
     </View>
   );
 }
 
-const PEAKS: [number, number][] = [[0, 0.62], [0.07, 0.4], [0.16, 0.3], [0.24, 0.12], [0.33, 0.22], [0.42, 0.04], [0.52, 0.16], [0.6, 0.07], [0.7, 0.24], [0.79, 0.14], [0.88, 0.34], [0.95, 0.44], [1, 0.62]];
+/** Before it arrives: a little blizzard scene. Snow blows sideways across a dark sky, and far behind it,
+ *  barely visible, something huge with glowing eyes is waiting. */
+export function ColdWind({ size }: { size: number }) {
+  const w = Math.round(size * 1.3);
+  const h = Math.round(size);
+  const near = useRef(new Animated.Value(0)).current;
+  const far = useRef(new Animated.Value(0)).current;
+  const glow = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.timing(near, { toValue: 1, duration: 1900, easing: Easing.linear, useNativeDriver: true }));
+    const b = Animated.loop(Animated.timing(far, { toValue: 1, duration: 3600, easing: Easing.linear, useNativeDriver: true }));
+    const c = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    a.start(); b.start(); c.start();
+    return () => { a.stop(); b.stop(); c.stop(); };
+  }, [near, far, glow]);
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const flakes = React.useMemo(() => (n: number, seed: number, big: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const r = (k: number) => ((Math.sin((i + 1) * 12.9898 * k + seed) * 43758.5453) % 1 + 1) % 1;
+      return { x: r(1) * w, y: r(2) * h, s: Math.max(1.5, big * (0.6 + r(3) * 0.8)) };
+    }), [w, h]);
+  const layer = (v: Animated.Value, pts: { x: number; y: number; s: number }[], op: number) => (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, opacity: op,
+      transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -w] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, h] }) }] }}>
+      {[[0, 0], [w, 0], [0, -h], [w, -h]].map(([ox, oy], k) => pts.map((f, i) => (
+        <View key={`${k}-${i}`} style={{ position: 'absolute', left: f.x + ox, top: f.y + oy, width: f.s * 1.8, height: f.s, borderRadius: f.s, backgroundColor: '#FFFFFF', transform: [{ rotate: '-38deg' }] }} />
+      )))}
+    </Animated.View>
+  );
+  const sil = h * 1.45;
+  return (
+    <View style={{ width: w, height: h, borderRadius: Math.max(10, h * 0.14), overflow: 'hidden' }} accessibilityLabel="A blizzard. Something huge is out there.">
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#101B38" />
+            <Stop offset="0.7" stopColor="#3A5A8E" />
+            <Stop offset="1" stopColor="#7FA6D4" />
+          </LinearGradient>
+        </Defs>
+        <Path d={`M0,0 H${w} V${h} H0 Z`} fill={`url(#sky${uid})`} />
+      </Svg>
+      {layer(far, flakes(14, 7, h * 0.018), 0.55)}
+      {/* far away, behind the snow: very blurry, just a shape and two eyes */}
+      <Animated.Image source={WIND_SHADOW} resizeMode="contain" style={{ position: 'absolute', width: sil, height: sil, left: (w - sil) / 2, top: h * 0.42 - sil * 0.406,
+        opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] }) }} />
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={`fog${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.35" stopColor="#CFE3F7" stopOpacity={0} />
+            <Stop offset="1" stopColor="#CFE3F7" stopOpacity={0.7} />
+          </LinearGradient>
+        </Defs>
+        <Path d={`M0,0 H${w} V${h} H0 Z`} fill={`url(#fog${uid})`} />
+        <Path d={`M0,${h * 0.8} C${w * 0.2},${h * 0.72} ${w * 0.38},${h * 0.84} ${w * 0.55},${h * 0.79} C${w * 0.72},${h * 0.74} ${w * 0.86},${h * 0.8} ${w},${h * 0.76} V${h} H0 Z`} fill="#EAF4FF" />
+        <Path d={`M0,${h * 0.9} C${w * 0.3},${h * 0.85} ${w * 0.6},${h * 0.95} ${w},${h * 0.88} V${h} H0 Z`} fill="#FFFFFF" />
+      </Svg>
+      {layer(near, flakes(18, 3, h * 0.03), 0.95)}
+    </View>
+  );
+}
 
+/* A wide, flat-topped slab of ice: stepped ledges, a snow cap, blue faces and hanging icicles. */
+const TOP: [number, number][] = [[0.05, 0.5], [0.11, 0.37], [0.27, 0.34], [0.33, 0.22], [0.64, 0.2], [0.7, 0.31], [0.87, 0.33], [0.94, 0.47]];
+const pt = (w: number, h: number, [x, y]: [number, number]) => `${(x * w).toFixed(1)},${(y * h).toFixed(1)}`;
 function glacierPath(w: number, h: number) {
-  const top = PEAKS.slice(1).map(([x, y]) => `L${(x * w).toFixed(1)},${(y * h).toFixed(1)}`).join(' ');
-  return `M0,${h * 0.62} ${top} C${w * 1.02},${h * 0.8} ${w * 0.96},${h * 0.97} ${w * 0.8},${h} L${w * 0.2},${h} C${w * 0.04},${h * 0.97} ${-w * 0.02},${h * 0.8} 0,${h * 0.62} Z`;
+  return `M${pt(w, h, [0.02, 0.9])} L${TOP.map((q) => pt(w, h, q)).join(' L')} L${pt(w, h, [0.98, 0.9])} Q${pt(w, h, [0.97, 0.99])} ${pt(w, h, [0.86, 0.99])} L${pt(w, h, [0.14, 0.99])} Q${pt(w, h, [0.03, 0.99])} ${pt(w, h, [0.02, 0.9])} Z`;
+}
+function snowPath(w: number, h: number) {
+  // a cap that follows the top edge, with soft drips
+  const drop = (x: number, y: number, d: number) => `L${pt(w, h, [x, y + d])} L${pt(w, h, [x + 0.03, y + 0.02])}`;
+  return `M${pt(w, h, [0.05, 0.5])} L${pt(w, h, [0.11, 0.37])} L${pt(w, h, [0.27, 0.34])} L${pt(w, h, [0.33, 0.22])} L${pt(w, h, [0.64, 0.2])} L${pt(w, h, [0.7, 0.31])} L${pt(w, h, [0.87, 0.33])} L${pt(w, h, [0.94, 0.47])}
+    L${pt(w, h, [0.9, 0.44])} ${drop(0.84, 0.39, 0.05)} L${pt(w, h, [0.72, 0.38])} L${pt(w, h, [0.66, 0.28])} ${drop(0.56, 0.27, 0.06)} L${pt(w, h, [0.44, 0.28])} ${drop(0.38, 0.28, 0.04)} L${pt(w, h, [0.32, 0.3])} L${pt(w, h, [0.27, 0.4])} ${drop(0.18, 0.4, 0.05)} L${pt(w, h, [0.12, 0.43])} Z`;
+}
+
+function CoreGlow({ w, h }: { w: number; h: number }) {
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <RadialGradient id={`cg${uid}`} cx="50%" cy="62%" rx="34%" ry="30%">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} />
+          <Stop offset="0.35" stopColor="#9FE6FF" stopOpacity={0.7} />
+          <Stop offset="1" stopColor="#4FA8E8" stopOpacity={0} />
+        </RadialGradient>
+        <ClipPath id={`cc${uid}`}><Path d={glacierPath(w, h)} /></ClipPath>
+      </Defs>
+      <G clipPath={`url(#cc${uid})`}><Ellipse cx={w * 0.5} cy={h * 0.62} rx={w * 0.34} ry={h * 0.3} fill={`url(#cg${uid})`} /></G>
+    </Svg>
+  );
 }
 
 function Glacier({ w, h, part, cracked }: { w: number; h: number; part: 'back' | 'front'; cracked: number }) {
   const d = glacierPath(w, h);
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const X = (x: number) => x * w;
+  const Y = (y: number) => y * h;
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <LinearGradient id={`gb${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#E9F7FF" />
-          <Stop offset="0.6" stopColor="#9ED2F7" />
-          <Stop offset="1" stopColor="#6BAEE6" />
-        </LinearGradient>
-        <LinearGradient id={`gf${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
-          <Stop offset="0.5" stopColor="#CFEBFF" stopOpacity={0.18} />
-          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.4} />
+          <Stop offset="0" stopColor="#CDEBFF" />
+          <Stop offset="0.55" stopColor="#7DBDEB" />
+          <Stop offset="1" stopColor="#3F86C9" />
         </LinearGradient>
         <ClipPath id={`gc${uid}`}><Path d={d} /></ClipPath>
       </Defs>
       {part === 'back' ? (
-        <Path d={d} fill={`url(#gb${uid})`} />
+        <G clipPath={`url(#gc${uid})`}>
+          <Path d={d} fill={`url(#gb${uid})`} />
+          {/* faces catching the light (left) and in shadow (right) */}
+          <Path d={`M${X(0.02)},${Y(0.9)} L${X(0.05)},${Y(0.5)} L${X(0.11)},${Y(0.37)} L${X(0.2)},${Y(0.99)} Z`} fill="rgba(255,255,255,0.28)" />
+          <Path d={`M${X(0.33)},${Y(0.22)} L${X(0.4)},${Y(0.99)} L${X(0.27)},${Y(0.99)} L${X(0.27)},${Y(0.34)} Z`} fill="rgba(255,255,255,0.16)" />
+          <Path d={`M${X(0.64)},${Y(0.2)} L${X(0.7)},${Y(0.31)} L${X(0.74)},${Y(0.99)} L${X(0.6)},${Y(0.99)} Z`} fill="rgba(20,70,140,0.18)" />
+          <Path d={`M${X(0.87)},${Y(0.33)} L${X(0.94)},${Y(0.47)} L${X(0.98)},${Y(0.9)} L${X(0.84)},${Y(0.99)} Z`} fill="rgba(20,70,140,0.28)" />
+          {/* layered bands and deep crevasses */}
+          {[0.55, 0.68, 0.8].map((y) => <Path key={y} d={`M0,${Y(y)} C${X(0.3)},${Y(y - 0.03)} ${X(0.6)},${Y(y + 0.03)} ${w},${Y(y - 0.01)}`} stroke="rgba(255,255,255,0.22)" strokeWidth={2} fill="none" />)}
+          {[0.22, 0.46, 0.58, 0.8].map((x, i) => <Path key={x} d={`M${X(x)},${Y(0.4 + (i % 2) * 0.05)} l${i % 2 ? -4 : 3},${Y(0.25)} l${i % 2 ? 3 : -2},${Y(0.18)}`} stroke="rgba(25,80,150,0.35)" strokeWidth={2} fill="none" strokeLinecap="round" />)}
+        </G>
       ) : (
         <>
           <G clipPath={`url(#gc${uid})`}>
-            <Path d={d} fill={`url(#gf${uid})`} />
-            <Ellipse cx={w * 0.28} cy={h * 0.34} rx={w * 0.1} ry={h * 0.05} fill="rgba(255,255,255,0.55)" />
-            <Path d={`M0,${h * 0.86} C${w * 0.3},${h * 0.8} ${w * 0.7},${h * 0.92} ${w},${h * 0.84} L${w},${h} L0,${h} Z`} fill="rgba(255,255,255,0.75)" />
-            {cracked > 0.2 ? <Path d={`M${w * 0.36},${h * 0.18} l14,30 l-10,22 l20,26`} stroke="#FFFFFF" strokeWidth={3.5} fill="none" strokeLinecap="round" /> : null}
-            {cracked > 0.45 ? <Path d={`M${w * 0.66},${h * 0.14} l-12,34 l14,24 l-8,20`} stroke="#FFFFFF" strokeWidth={3.5} fill="none" strokeLinecap="round" /> : null}
-            {cracked > 0.7 ? <Path d={`M${w * 0.18},${h * 0.5} l24,10 l10,24 M${w * 0.8},${h * 0.5} l-22,14 l-6,26`} stroke="#FFFFFF" strokeWidth={3} fill="none" strokeLinecap="round" /> : null}
+            <Path d={snowPath(w, h)} fill="#FFFFFF" />
+            <Path d={`M${X(0.12)},${Y(0.52)} L${X(0.17)},${Y(0.48)} L${X(0.15)},${Y(0.7)} Z`} fill="rgba(255,255,255,0.6)" />
+            <Path d={`M0,${Y(0.9)} C${X(0.3)},${Y(0.86)} ${X(0.7)},${Y(0.95)} ${w},${Y(0.88)} L${w},${h} L0,${h} Z`} fill="rgba(255,255,255,0.85)" />
+            {cracked > 0.2 ? <Path d={`M${X(0.4)},${Y(0.3)} l10,22 l-8,18 l14,22`} stroke="#FFFFFF" strokeWidth={3.5} fill="none" strokeLinecap="round" /> : null}
+            {cracked > 0.45 ? <Path d={`M${X(0.62)},${Y(0.28)} l-9,26 l11,18 l-6,18`} stroke="#FFFFFF" strokeWidth={3.5} fill="none" strokeLinecap="round" /> : null}
+            {cracked > 0.7 ? <Path d={`M${X(0.18)},${Y(0.56)} l22,8 l8,20 M${X(0.82)},${Y(0.56)} l-20,12 l-5,22`} stroke="#FFFFFF" strokeWidth={3} fill="none" strokeLinecap="round" /> : null}
           </G>
-          <Path d={d} fill="none" stroke="rgba(255,255,255,0.95)" strokeWidth={3} strokeLinejoin="round" />
+          {/* icicles hanging off the upper ledges */}
+          {[[0.15, 0.4, 0.07], [0.2, 0.36, 0.05], [0.45, 0.27, 0.06], [0.52, 0.27, 0.04], [0.78, 0.36, 0.06], [0.83, 0.37, 0.04]].map(([x, y, l], i) => (
+            <Path key={i} d={`M${X(x - 0.012)},${Y(y)} L${X(x + 0.012)},${Y(y)} L${X(x)},${Y(y + l)} Z`} fill="rgba(240,250,255,0.95)" />
+          ))}
+          <Path d={d} fill="none" stroke="rgba(255,255,255,0.95)" strokeWidth={2.5} strokeLinejoin="round" />
         </>
       )}
     </Svg>
   );
 }
 
-/** Falling snow for raid backgrounds. */
-export function Snow({ width, height, count = 26 }: { width: number; height: number; count?: number }) {
-  const fall = useRef(new Animated.Value(0)).current;
+/** The garden sky during the event: a dark blizzard sky and, far off on the horizon, a glacier with two eyes
+ *  glowing inside it. `eyes` false once it has broken free (the glacier is cracked open and empty). */
+export function BlizzardSky({ w, h, eyes = true }: { w: number; h: number; eyes?: boolean }) {
+  const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const a = Animated.loop(Animated.timing(fall, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
     a.start();
     return () => a.stop();
-  }, [fall]);
+  }, [glow]);
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const cx = w * 0.64;
+  const gw = Math.min(w * 0.44, 240);
+  const top = h - 104;
+  const base = h - 34;
+  const X = (k: number) => cx + gw * k;
+  const glacier = `M${X(-0.5)},${base} L${X(-0.44)},${top + 22} L${X(-0.3)},${top + 16} L${X(-0.24)},${top} L${X(0.2)},${top - 2} L${X(0.27)},${top + 14} L${X(0.42)},${top + 18} L${X(0.5)},${base} Z`;
+  const ey = top + 34;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
+      <Svg width={w} height={h}>
+        <Defs>
+          <LinearGradient id={`bs${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#0E1833" stopOpacity={0.96} />
+            <Stop offset="0.65" stopColor="#2C4677" stopOpacity={0.93} />
+            <Stop offset="1" stopColor="#9DB9DD" stopOpacity={0.9} />
+          </LinearGradient>
+          <LinearGradient id={`gl${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#C9DFF5" stopOpacity={0.75} />
+            <Stop offset="1" stopColor="#7E9FC9" stopOpacity={0.55} />
+          </LinearGradient>
+          <LinearGradient id={`fg${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#DCEBFA" stopOpacity={0} />
+            <Stop offset="1" stopColor="#DCEBFA" stopOpacity={0.85} />
+          </LinearGradient>
+        </Defs>
+        <Path d={`M0,0 H${w} V${h} H0 Z`} fill={`url(#bs${uid})`} />
+        <Path d={`M0,${base - 18} L${w * 0.12},${base - 40} L${w * 0.24},${base - 22} L${w * 0.34},${base - 46} L${w * 0.44},${base - 24} L${w},${base - 30} V${h} H0 Z`} fill="#4B6797" opacity={0.6} />
+        <Path d={glacier} fill={`url(#gl${uid})`} />
+        <Path d={`M${X(-0.44)},${top + 22} L${X(-0.3)},${top + 16} L${X(-0.24)},${top} L${X(0.2)},${top - 2} L${X(0.27)},${top + 14} L${X(0.42)},${top + 18} L${X(0.38)},${top + 24} L${X(0.24)},${top + 20} L${X(0.18)},${top + 6} L${X(-0.2)},${top + 8} L${X(-0.28)},${top + 22} Z`} fill="#F2F8FF" opacity={0.7} />
+        {!eyes ? <Path d={`M${X(-0.04)},${top + 4} l6,18 l-8,14 l10,20`} stroke="#0E1833" strokeWidth={3} fill="none" opacity={0.7} /> : null}
+        <Path d={`M0,${h * 0.45} H${w} V${h} H0 Z`} fill={`url(#fg${uid})`} />
+      </Svg>
+      {eyes ? (
+        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }}>
+          <Svg width={w} height={h}>
+            {[-1, 1].map((sd) => (
+              <React.Fragment key={sd}>
+                <Ellipse cx={cx + sd * 13} cy={ey} rx={11} ry={6} fill="#7FD8FF" opacity={0.45} />
+                <Path d={`M${cx + sd * 6},${ey + 2} L${cx + sd * 20},${ey - 3} L${cx + sd * 19},${ey + 1} L${cx + sd * 7},${ey + 4} Z`} fill="#F4FCFF" />
+              </React.Fragment>
+            ))}
+          </Svg>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+/** On a white, snowy garden plain white flakes vanish, so give them a soft blue edge. */
+const FLAKE_ON_LIGHT = { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(110,160,205,0.45)' };
+
+/** Falling snow for raid backgrounds. */
+export function Snow({ width, height, count = 26, onLight = false, duration = 9000 }: { width: number; height: number; count?: number; onLight?: boolean; duration?: number }) {
+  const fall = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.timing(fall, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
+    a.start();
+    return () => a.stop();
+  }, [fall, duration]);
   const flakes = React.useMemo(() => Array.from({ length: count }, (_, i) => ({ x: (i * 53) % Math.max(1, width), y: (i * 97) % Math.max(1, height), s: 3 + (i % 3) * 2 })), [count, width, height]);
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: fall.interpolate({ inputRange: [0, 1], outputRange: [-height * 0.25, 0] }) }] }]}>
       {flakes.map((f, i) => (
-        <View key={i} style={{ position: 'absolute', left: f.x, top: f.y, width: f.s, height: f.s, borderRadius: f.s, backgroundColor: 'rgba(255,255,255,0.85)' }} />
+        <View key={i} style={{ position: 'absolute', left: f.x, top: f.y, width: f.s, height: f.s, borderRadius: f.s, backgroundColor: 'rgba(255,255,255,0.85)', ...(onLight ? FLAKE_ON_LIGHT : null) }} />
       ))}
       {flakes.map((f, i) => (
-        <View key={`b${i}`} style={{ position: 'absolute', left: f.x, top: f.y + height * 0.25, width: f.s, height: f.s, borderRadius: f.s, backgroundColor: 'rgba(255,255,255,0.85)' }} />
+        <View key={`b${i}`} style={{ position: 'absolute', left: f.x, top: f.y + height * 0.25, width: f.s, height: f.s, borderRadius: f.s, backgroundColor: 'rgba(255,255,255,0.85)', ...(onLight ? FLAKE_ON_LIGHT : null) }} />
       ))}
     </Animated.View>
   );

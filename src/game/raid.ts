@@ -12,12 +12,12 @@ import { type Rng, defaultRng } from './random';
 export const RAID_ID = 'frost26';
 /** Used until the server answers (and offline). The server's times win. */
 export const RAID_FALLBACK = {
-  teaserAt: '2026-12-14T05:00:00Z',
+  teaserAt: '2026-12-13T23:30:00Z',
   startsAt: '2026-12-16T13:00:00Z',
   endsAt: '2026-12-21T01:00:00Z',
 };
 export const BOSS_NAME = 'Glacier Oni';
-export const RAID_TITLE = 'The Frozen Titan';
+export const RAID_TITLE = 'The Big Freeze';
 
 export { DOUBLE_XP_DAYS, xpMult } from './raidDates';
 import { localDayKey } from './raidDates';
@@ -92,9 +92,9 @@ export function weakToday(startsAt: string, now = Date.now()): Element {
 /* ---------------- Titan Eggs ---------------- */
 export type EggTier = 'bronze' | 'silver' | 'gold';
 export const EGG_TIERS: { tier: EggTier; label: string; steps: number; attacks: number; prize: string }[] = [
-  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Common or Uncommon' },
-  { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Rare' },
-  { tier: 'gold', label: 'Gold', steps: 50000, attacks: 15, prize: 'Epic, or a Baby Titan' },
+  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Common or Uncommon, small chance of a surprise' },
+  { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Rare, or a surprise' },
+  { tier: 'gold', label: 'Gold', steps: 50000, attacks: 15, prize: 'Epic, or a surprise' },
 ];
 /** The tier you're on track for right now (what the server will give you). */
 export function tierFor(steps: number, attacks: number): EggTier | null {
@@ -103,12 +103,13 @@ export function tierFor(steps: number, attacks: number): EggTier | null {
   return best;
 }
 export const BABY_TITAN = 'p69';
-export const BABY_TITAN_CHANCE = 0.1;
+/** Chance a Titan Egg hatches a Baby Titan instead, by tier. */
+export const BABY_TITAN_CHANCE: Record<EggTier, number> = { bronze: 0.1, silver: 0.25, gold: 0.5 };
 
 /** Adds a Titan Egg: it always hatches in the Glacier skin, and its tier sets how rare the sprite is. */
 export function addTitanEgg(s: GameState, tier: EggTier, rng: Rng = defaultRng): GameState {
   const rarity: Rarity = tier === 'gold' ? 'epic' : tier === 'silver' ? 'rare' : rng() < 0.5 ? 'common' : 'uncommon';
-  const species = tier === 'gold' && rng() < BABY_TITAN_CHANCE ? BABY_TITAN : undefined;
+  const species = rng() < BABY_TITAN_CHANCE[tier] ? BABY_TITAN : undefined;
   const egg = { id: 'titan-' + Math.floor(rng() * 1e9).toString(36) + Date.now().toString(36), rarity, stepsWalked: 0, incubating: false, foundOn: localDayKey(), skin: 'glacier' as const, titan: tier, ...(species ? { species } : {}) };
   return { ...s, eggs: [...s.eggs, egg] };
 }

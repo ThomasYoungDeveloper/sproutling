@@ -84,12 +84,12 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
     buzz('medium');
     const tier = await raid.claimEgg();
     if (!tier) return setEggMsg('Couldn’t reach the server. Try again in a moment.');
-    if (tier === 'none') return setEggMsg('You needed 10,000 event steps for a Titan Egg. Thanks for helping!');
+    if (tier === 'none') return setEggMsg('You needed 10,000 event steps for a Frost Egg. Thanks for helping!');
     if (!local.eggAdded) {
       apply((s) => addTitanEgg(s, tier as EggTier));
       raid.setLocal((l) => ({ ...l, eggAdded: true }));
     }
-    setEggMsg(`Your ${tier[0].toUpperCase() + tier.slice(1)} Titan Egg is in your egg basket. Walk to hatch it!`);
+    setEggMsg(`Your ${tier[0].toUpperCase() + tier.slice(1)} Frost Egg is in your egg basket. Walk to hatch it!`);
   };
 
   const bg = phase === 'fight' ? ['#5F8FD0', '#BFE0FF'] : phase === 'fallen' || phase === 'over' ? ['#3B4FA8', '#1B2E5A'] : ['#BFE3FF', '#EAF6FF'];
@@ -184,7 +184,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
                 </>
               ) : (
                 <>
-                  <Text style={[styles.title, { color: '#FFFFFF' }]}>{phase === 'fallen' ? 'The Titan fell!' : 'The raid is over'}</Text>
+                  <Text style={[styles.title, { color: '#FFFFFF' }]}>{phase === 'fallen' ? 'It fell!' : 'The raid is over'}</Text>
                   <View style={{ alignItems: 'center' }}><TitanArt size={Math.min(W * 0.7, art)} /></View>
                   <View style={styles.card}>
                     <Text style={styles.kicker}>EVERY TITAN EGG HATCHES IN</Text>
@@ -200,7 +200,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
                       ))}
                     </View>
                   </View>
-                  {eggMsg ? <Text style={[styles.hintCenter, { color: '#FFFFFF' }]}>{eggMsg}</Text> : <Button primary label="Claim your Titan Egg" onPress={claim} style={{ alignSelf: 'stretch' }} />}
+                  {eggMsg ? <Text style={[styles.hintCenter, { color: '#FFFFFF' }]}>{eggMsg}</Text> : <Button primary label="Claim your Frost Egg" onPress={claim} style={{ alignSelf: 'stretch' }} />}
                 </>
               )}
 
@@ -208,7 +208,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
                 <>
                   <View style={styles.card}>
                     <Row l="YOUR DAMAGE SO FAR" r={fmt(st.me?.dmg ?? 0)} kicker />
-                    <Text style={styles.small}>Event steps {fmt(st.me?.steps ?? 0)} · attacks used {st.me?.attacksUsed ?? 0}{myTier ? ` · on track for a ${myTier[0].toUpperCase() + myTier.slice(1)} Titan Egg` : ' · 10,000 steps earns a Titan Egg'}</Text>
+                    <Text style={styles.small}>Event steps {fmt(st.me?.steps ?? 0)} · attacks used {st.me?.attacksUsed ?? 0}{myTier ? ` · on track for a ${myTier[0].toUpperCase() + myTier.slice(1)} Frost Egg` : ' · 10,000 steps earns a Frost Egg'}</Text>
                   </View>
                   {st.top.length ? (
                     <View style={styles.card}>
@@ -281,7 +281,7 @@ function Strike({ steps, dmg, phase, left, max, away, awayN, onDone }: { steps: 
         <Text style={styles.small}>{stage === 'count' ? 'Your steps are hitting the ice!' : `Your strike: -${fmt(dmg)}`}</Text>
       </View>
       <View style={styles.card}>
-        <Row l={phase === 'fight' ? 'Titan health' : 'Ice left'} r={`${Math.ceil((left / max) * 100)}%`} />
+        <Row l={phase === 'fight' ? 'Its health' : 'Ice left'} r={`${Math.ceil((left / max) * 100)}%`} />
         <View style={styles.barBg}>
           <Animated.View style={[styles.barFill, { width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }), backgroundColor: phase === 'fight' ? '#3B7DD8' : '#8FC8FF' }]} />
         </View>

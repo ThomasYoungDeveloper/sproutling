@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ScaledText';
 import { buzz, PopIn } from '../fx';
 import { Button } from '../ui';
@@ -7,8 +7,8 @@ import { useOverlay } from '../Overlay';
 import { useGame } from '../../state/GameContext';
 import { useRaid } from '../../lib/raid';
 import * as A from '../../game/actions';
-import { BOSS_NAME, RAID_TITLE, attacksReady, daysUntil } from '../../game/raid';
-import { FrozenTitan, TitanArt } from './RaidArt';
+import { BOSS_NAME, RAID_FALLBACK, RAID_TITLE, attacksReady } from '../../game/raid';
+import { ColdWind, FrozenTitan, TitanArt } from './RaidArt';
 import RaidScreen from './RaidScreen';
 import { localDayKey } from '../../game/raidDates';
 
@@ -29,18 +29,25 @@ export default function RaidCard() {
     else overlay.open(<RaidScreen onClose={overlay.close} />);
   };
 
-  let kicker = 'LEGENDARY RAID';
+  if (phase === 'teaser') {
+    return (
+      <PopIn>
+        <Pressable onPress={open} style={({ pressed }) => [styles.card, styles.mystCard, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel="Something is coming">
+          <View style={styles.art}><ColdWind size={58} /></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <Text style={styles.mystLine} numberOfLines={2}>{whisper()}</Text>
+            <Countdown to={st?.startsAt ?? RAID_FALLBACK.startsAt} small />
+          </View>
+        </Pressable>
+      </PopIn>
+    );
+  }
+
+  let kicker = 'HOLIDAY EVENT';
   let title = RAID_TITLE;
   let line = '';
   let pct: number | null = null;
-  if (phase === 'teaser' && st) {
-    kicker = 'SOMETHING IS COMING';
-    title = 'Brr... it’s close.';
-    line = `Arrives in ${daysUntil(st.startsAt)} ${daysUntil(st.startsAt) === 1 ? 'day' : 'days'}`;
-  } else if (phase === 'teaser') {
-    kicker = 'SOMETHING IS COMING';
-    title = 'Brr... it’s close.';
-  } else if (phase === 'ice' && st) {
+  if (phase === 'ice' && st) {
     line = `Walk ${fmt(st.iceMax * st.stepsPerDmg)} steps together to break the ice`;
     pct = (st.iceMax - st.iceDmg) / st.iceMax;
   } else if (phase === 'fight' && st) {
@@ -50,8 +57,8 @@ export default function RaidCard() {
     pct = (st.bossMax - st.bossDmg) / st.bossMax;
   } else if (phase === 'fallen' || phase === 'over') {
     kicker = phase === 'fallen' ? 'YOU DID IT' : 'THE RAID IS OVER';
-    title = phase === 'fallen' ? 'The Titan fell!' : RAID_TITLE;
-    line = raid.local.eggAdded ? 'Your Titan Egg is in your basket' : 'Claim your Titan Egg';
+    title = phase === 'fallen' ? 'It fell!' : RAID_TITLE;
+    line = raid.local.eggAdded ? 'Your Frost Egg is in your basket' : 'Claim your Frost Egg';
   }
 
   return (
@@ -75,20 +82,72 @@ export default function RaidCard() {
   );
 }
 
+/** The line shown with the countdown. Never says what's coming. */
+const WHISPERS = ['There’s a chill in the air...'];
+function whisper() {
+  const d = Math.floor(Date.now() / 86_400_000);
+  return WHISPERS[d % WHISPERS.length];
+}
+
+/** One digit box: a soft icy flash and a little bump every time its number changes. */
+function CdBox({ n, label, small }: { n: number; label: string; small?: boolean }) {
+  const flash = useRef(new Animated.Value(0)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    flash.setValue(1);
+    Animated.timing(flash, { toValue: 0, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [n, flash]);
+  return (
+    <Animated.View style={[styles.cdBox, small && styles.cdBoxSmall, { transform: [{ scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] }]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cdFlash, { opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] }) }]} />
+      <Text style={[styles.cdNum, small && styles.cdNumSmall]}>{String(n).padStart(2, '0')}</Text>
+      <Text style={[styles.cdLabel, small && { fontSize: 8.5 }]}>{label}</Text>
+    </Animated.View>
+  );
+}
+
+/** Ticking days / hours / minutes / seconds until `to`, with a frosty shimmer sweeping across now and then. */
+export function Countdown({ to, small }: { to: string; small?: boolean }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const sweep = useRef(new Animated.Value(0)).current;
+  const [rowW, setRowW] = useState(0);
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.delay(2600),
+      Animated.timing(sweep, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(sweep, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [sweep]);
+  const left = Math.max(0, Date.parse(to) - now);
+  const parts: [number, string][] = [
+    [Math.floor(left / 86_400_000), 'DAYS'], [Math.floor(left / 3_600_000) % 24, 'HRS'],
+    [Math.floor(left / 60_000) % 60, 'MIN'], [Math.floor(left / 1000) % 60, 'SEC'],
+  ];
+  return (
+    <View onLayout={(e) => setRowW(e.nativeEvent.layout.width)} style={[styles.cdRow, small && { gap: 5 }]} accessibilityLabel={`${parts[0][0]} days ${parts[1][0]} hours ${parts[2][0]} minutes`}>
+      {parts.map(([n, l]) => <CdBox key={l} n={n} label={l} small={small} />)}
+      {rowW > 0 ? (
+        <Animated.View pointerEvents="none" style={[styles.cdSweep, { transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-60, rowW + 20] }) }, { skewX: '-20deg' }] }]} />
+      ) : null}
+    </View>
+  );
+}
+
 /** Shown once a day before the event (for everyone, notifications or not). */
 export function TeaserWindow({ onClose }: { onClose: () => void }) {
   const raid = useRaid();
-  const st = raid?.st;
-  const days = st ? daysUntil(st.startsAt) : 2;
+  const to = raid?.st?.startsAt ?? RAID_FALLBACK.startsAt;
   return (
-    <View style={styles.dim}>
-      <View style={styles.window}>
-        <Text style={styles.winKicker}>SOMETHING IS COMING</Text>
-        <View style={{ alignItems: 'center', marginVertical: 8 }}><FrozenTitan size={130} /></View>
-        <Text style={styles.winTitle}>Brr... it’s close.</Text>
-        <Text style={styles.winBody}>Your sprites keep looking at the sky. Whatever it is, you can feel it coming.</Text>
-        <Text style={styles.winWhen}>Arrives in {days} {days === 1 ? 'day' : 'days'}</Text>
-        <Button primary label="I’m ready" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+    <View style={[styles.dim, { backgroundColor: 'rgba(8,14,32,0.82)' }]}>
+      <View style={[styles.window, styles.mystWindow]}>
+        <View style={{ alignItems: 'center', marginVertical: 8 }}><ColdWind size={150} /></View>
+        <Text style={styles.mystTitle}>{whisper()}</Text>
+        <Countdown to={to} />
+        <Button primary label="I’ll be ready" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: 10 }} />
       </View>
     </View>
   );
@@ -104,7 +163,7 @@ export function RaidNews({ onGo, onClose }: { onGo: () => void; onClose: () => v
           <Text style={styles.xp}>2X XP</Text>
         </View>
         <View style={{ alignItems: 'center', marginVertical: 6 }}><FrozenTitan size={130} /></View>
-        <Text style={styles.winKicker}>LEGENDARY RAID</Text>
+        <Text style={styles.winKicker}>HOLIDAY EVENT</Text>
         <Text style={styles.winTitle}>{RAID_TITLE}</Text>
         <Text style={styles.winWhen}>Wed Dec 16 to Sun Dec 20</Text>
         <Text style={styles.winBody}>Something huge is frozen in the ice. Nobody knows what it is. Every trainer has to work together to set it free.</Text>
@@ -170,6 +229,18 @@ export function RaidGate() {
 }
 
 const styles = StyleSheet.create({
+  mystCard: { backgroundColor: '#142342', borderColor: '#5E8FD0', shadowColor: '#0A1428' },
+  mystLine: { fontSize: 14.5, fontWeight: '900', color: '#DCEBFF' },
+  mystWindow: { backgroundColor: '#142342', borderWidth: 2, borderColor: '#5E8FD0' },
+  mystTitle: { fontSize: 22, fontWeight: '900', color: '#FFFFFF', textAlign: 'center', marginBottom: 6 },
+  cdRow: { flexDirection: 'row', gap: 8, justifyContent: 'center', overflow: 'hidden', borderRadius: 12 },
+  cdFlash: { backgroundColor: '#CFF0FF', borderRadius: 12 },
+  cdSweep: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 34, backgroundColor: 'rgba(220,245,255,0.28)' },
+  cdBox: { overflow: 'hidden', minWidth: 62, flexShrink: 1, alignItems: 'center', backgroundColor: 'rgba(143,200,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(143,200,255,0.45)', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 4 },
+  cdBoxSmall: { minWidth: 0, flex: 1, borderRadius: 9, paddingVertical: 3 },
+  cdNum: { fontSize: 28, fontWeight: '900', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
+  cdNumSmall: { fontSize: 17 },
+  cdLabel: { fontSize: 10, fontWeight: '900', color: '#8FC8FF', letterSpacing: 1 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#DDF0FF', borderRadius: 20, borderWidth: 2, borderColor: '#FFFFFF', padding: 10, shadowColor: '#7FB3E0', shadowOpacity: 0.5, shadowRadius: 0, shadowOffset: { width: 0, height: 4 } },
   art: { width: 80, height: 70, alignItems: 'center', justifyContent: 'center' },
   kickRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

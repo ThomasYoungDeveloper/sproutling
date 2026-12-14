@@ -61,7 +61,7 @@ alter table public.raid_hits enable row level security;
 -- No direct table access: everything goes through the functions below.
 
 insert into public.raid_events (id, title, teaser_at, starts_at, ends_at, ice_max, boss_max, daily_goal)
-values ('frost26', 'The Frozen Titan',
+values ('frost26', 'The Big Freeze',
         '2026-12-14 05:00:00+00',   -- Mon Dec 14, midnight Eastern
         '2026-12-16 13:00:00+00',   -- Wed Dec 16, 8 AM Eastern
         '2026-12-21 01:00:00+00',   -- Sun Dec 20, 8 PM Eastern
@@ -150,7 +150,7 @@ begin
     end if;
     if e.boss_dmg >= e.boss_max then
       update public.raid_events set fell_at = now() where id = p_event;
-      perform public.raid_push_all('The Titan fell!', 'You did it! Open Sproutling to claim your Titan Egg.', 'raid-fell');
+      perform public.raid_push_all('It fell!', 'You did it! Open Sproutling to claim your Frost Egg.', 'raid-fell');
     end if;
   end if;
   insert into public.raid_hits (event_id, user_id, dmg, kind) values (p_event, p_user, d, p_kind);
