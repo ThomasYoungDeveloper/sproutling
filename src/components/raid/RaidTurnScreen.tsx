@@ -13,7 +13,7 @@ import { act, startTurn, movesFor, typeBonus, bossMoveName, FORMS, formWeakTo, C
 import { TitanArt, Snow, ElementRain } from './RaidArt';
 
 /**
- * One raid turn: 6 moves at your own pace (no timer). The Oni charges up while you act and, every third
+ * One raid turn: 6 moves at your own pace (no timer). The boss charges up while you act and, every third
  * move, unleashes one of four attacks you can't see coming. Your damage goes to everyone's shared bar.
  */
 export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLeft, bossMax, onDone, onClose }: {
