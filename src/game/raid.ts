@@ -118,8 +118,8 @@ export function stepsToNextAttack(daySteps: number) {
 /* ---------------- Titan Eggs ---------------- */
 export type EggTier = 'bronze' | 'silver' | 'gold';
 export const EGG_TIERS: { tier: EggTier; label: string; steps: number; attacks: number; prize: string }[] = [
-  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Uncommon, or maybe a surprise' },
-  { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Rare, or likely a surprise' },
+  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Uncommon or Rare, or maybe a surprise' },
+  { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Epic or Legendary, or likely a surprise' },
   { tier: 'gold', label: 'Gold', steps: 50000, attacks: 15, prize: 'A guaranteed surprise' },
 ];
 /** The tier you're on track for right now (what the server will give you). */
@@ -136,7 +136,10 @@ export const BABY_TITAN_CHANCE: Record<EggTier, number> = { bronze: 0.4, silver:
 
 /** Adds a Titan Egg: it always hatches in the Glacier skin, and its tier sets how rare the sprite is. */
 export function addTitanEgg(s: GameState, tier: EggTier, rng: Rng = defaultRng): GameState {
-  const rarity: Rarity = tier === 'gold' ? 'epic' : tier === 'silver' ? 'rare' : 'uncommon';
+  // If it isn't a Baby Titan: Silver is Epic or Legendary, Bronze is Uncommon or Rare, split with the
+  // same weights as a normal egg (Uncommon 30 : Rare 17, Epic 7 : Legendary 1).
+  const roll = rng();
+  const rarity: Rarity = tier === 'gold' ? 'epic' : tier === 'silver' ? (roll < 7 / 8 ? 'epic' : 'legendary') : roll < 30 / 47 ? 'uncommon' : 'rare';
   const species = rng() < BABY_TITAN_CHANCE[tier] ? BABY_TITANS[Math.floor(rng() * BABY_TITANS.length) % BABY_TITANS.length] : undefined;
   const egg = { id: 'titan-' + Math.floor(rng() * 1e9).toString(36) + Date.now().toString(36), rarity, stepsWalked: 0, incubating: false, foundOn: localDayKey(), skin: 'glacier' as const, titan: tier, ...(species ? { species } : {}) };
   return { ...s, eggs: [...s.eggs, egg], eventEggs: { ...(s.eventEggs ?? {}), [RAID_ID]: tier } };
