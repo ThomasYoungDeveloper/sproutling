@@ -1693,6 +1693,10 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(g.eventEggs?.[RAID.RAID_ID] === 'silver', 'a claimed Frost Egg is remembered so it can only be claimed once');
   const egg = g.eggs[g.eggs.length - 1];
   ok(egg.skin === 'glacier' && egg.rarity === 'rare' && egg.titan === 'silver', 'a Silver Titan Egg is Rare and hatches in Glacier');
+  const g2 = RAID.addTitanEgg(newGame(), 'gold', () => 0.99);
+  ok(RAID.BABY_TITANS.includes(g2.eggs[g2.eggs.length - 1].species ?? ''), 'a Gold Frost Egg always hatches a Baby Titan');
+  const b2 = RAID.addTitanEgg(newGame(), 'bronze', () => 0.9);
+  ok(b2.eggs[b2.eggs.length - 1].rarity === 'uncommon' && !b2.eggs[b2.eggs.length - 1].species, 'an unlucky Bronze Frost Egg is Uncommon');
   const gold = RAID.addTitanEgg(newGame(), 'gold', () => 0.01);
   const ge = { ...gold.eggs[gold.eggs.length - 1], stepsWalked: 1e9, incubating: true };
   const h = A.hatch({ ...gold, eggs: [ge] }, ge.id);
