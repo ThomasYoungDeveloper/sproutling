@@ -1,6 +1,6 @@
 import { HIDDEN } from './features';
 import type { ChestKind, DayLog, GameState } from './types';
-import { SPECIES } from './species';
+import { SPECIES, dexFound } from './species';
 import { scoreDay } from './scoring';
 import { totalSteps } from './expedition';
 import { grantCosmetic } from './cosmetics';
@@ -56,7 +56,7 @@ const big = (n: number) => (n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` :
 const ALL_BADGES: Badge[] = [
   { id: 'walker', name: 'Walker', icon: 'walk', what: 'Total steps', steps: [10_000, 100_000, 500_000, 1_000_000, 5_000_000], value: totalSteps, unit: big },
   { id: 'eggs', name: 'Egg Whisperer', icon: 'egg', what: 'Eggs hatched', steps: [5, 25, 100, 250, 500], value: (s) => s.stats?.hatched ?? 0 },
-  { id: 'collector', name: 'Collector', icon: 'book', what: 'Pet kinds found', steps: [10, 25, 50, 75, SPECIES.length], value: (s) => Object.keys(s.dex).length },
+  { id: 'collector', name: 'Collector', icon: 'book', what: 'Pet kinds found', steps: [10, 25, 50, 75, SPECIES.length], value: (s) => dexFound(s.dex) },
   { id: 'streak', name: 'Streak Keeper', icon: 'flame', what: 'Best streak (days)', steps: [3, 7, 30, 100, 365], value: longestStreak },
   { id: 'water', name: 'Hydrated', icon: 'drop', what: 'Days at your water goal', steps: [10, 50, 100, 250, 500], value: (s) => days(s).filter((d) => d.water > 0 && d.water >= (d.waterGoal ?? 8)).length },
   { id: 'sleep', name: 'Well Rested', icon: 'moon', what: 'Nights with 7+ hours', steps: [10, 50, 100, 250, 500], value: (s) => days(s).filter((d) => d.sleepHours >= 7).length },

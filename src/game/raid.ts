@@ -118,7 +118,7 @@ export function stepsToNextAttack(daySteps: number) {
 /* ---------------- Titan Eggs ---------------- */
 export type EggTier = 'bronze' | 'silver' | 'gold';
 export const EGG_TIERS: { tier: EggTier; label: string; steps: number; attacks: number; prize: string }[] = [
-  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Common or Uncommon, small chance of a surprise' },
+  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Common or Uncommon, or a surprise' },
   { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Rare, or a surprise' },
   { tier: 'gold', label: 'Gold', steps: 50000, attacks: 15, prize: 'Epic, or a surprise' },
 ];
@@ -128,16 +128,18 @@ export function tierFor(steps: number, attacks: number): EggTier | null {
   for (const t of EGG_TIERS) if (steps >= t.steps && attacks >= t.attacks) best = t.tier;
   return best;
 }
-export const BABY_TITAN = 'p69';
+/** Baby Titans: one of these five event-only sprites, picked at random. */
+export const BABY_TITANS = ['p90', 'p91', 'p92', 'p93', 'p94'];
+export const BABY_TITAN = BABY_TITANS[0];
 /** Chance a Titan Egg hatches a Baby Titan instead, by tier. */
-export const BABY_TITAN_CHANCE: Record<EggTier, number> = { bronze: 0.1, silver: 0.25, gold: 0.5 };
+export const BABY_TITAN_CHANCE: Record<EggTier, number> = { bronze: 0.25, silver: 0.5, gold: 0.8 };
 
 /** Adds a Titan Egg: it always hatches in the Glacier skin, and its tier sets how rare the sprite is. */
 export function addTitanEgg(s: GameState, tier: EggTier, rng: Rng = defaultRng): GameState {
   const rarity: Rarity = tier === 'gold' ? 'epic' : tier === 'silver' ? 'rare' : rng() < 0.5 ? 'common' : 'uncommon';
-  const species = rng() < BABY_TITAN_CHANCE[tier] ? BABY_TITAN : undefined;
+  const species = rng() < BABY_TITAN_CHANCE[tier] ? BABY_TITANS[Math.floor(rng() * BABY_TITANS.length) % BABY_TITANS.length] : undefined;
   const egg = { id: 'titan-' + Math.floor(rng() * 1e9).toString(36) + Date.now().toString(36), rarity, stepsWalked: 0, incubating: false, foundOn: localDayKey(), skin: 'glacier' as const, titan: tier, ...(species ? { species } : {}) };
-  return { ...s, eggs: [...s.eggs, egg] };
+  return { ...s, eggs: [...s.eggs, egg], eventEggs: { ...(s.eventEggs ?? {}), [RAID_ID]: tier } };
 }
 
 /* ---------------- The raid turn ---------------- */

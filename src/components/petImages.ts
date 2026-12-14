@@ -89,4 +89,9 @@ export const PET_IMAGES: Record<string, number> = {
   p87: require('../../assets/pets/p87.png'),
   p88: require('../../assets/pets/p88.png'),
   p89: require('../../assets/pets/p89.png'),
+  p90: require('../../assets/pets/p90.png'),
+  p91: require('../../assets/pets/p91.png'),
+  p92: require('../../assets/pets/p92.png'),
+  p93: require('../../assets/pets/p93.png'),
+  p94: require('../../assets/pets/p94.png'),
 };

@@ -10,7 +10,7 @@ import { useRaid, frostbitten, frostbiteLeft } from '../../lib/raid';
 import * as A from '../../game/actions';
 import { defaultTeam, ELEMENT_LABEL, ELEMENT_COLOR } from '../../game/battle';
 import {
-  FORMS, EGG_TIERS, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, formFor, formWeakTo, addTitanEgg, type EggTier, type FormId,
+  FORMS, EGG_TIERS, RAID_ID, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, formFor, formWeakTo, addTitanEgg, type EggTier, type FormId,
 } from '../../game/raid';
 import { ElementRain, FrozenTitan, Snow, TitanArt } from './RaidArt';
 import RaidTurnScreen from './RaidTurnScreen';
@@ -86,8 +86,9 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
     const tier = await raid.claimEgg();
     if (!tier) return setEggMsg('Couldn’t reach the server. Try again in a moment.');
     if (tier === 'none') return setEggMsg('You needed 10,000 event steps for a Frost Egg. Thanks for helping!');
+    // One Frost Egg per player: skip if this game already got it (even after a reinstall, via the cloud save).
     if (!local.eggAdded) {
-      apply((s) => addTitanEgg(s, tier as EggTier));
+      apply((s) => (s.eventEggs?.[RAID_ID] ? s : addTitanEgg(s, tier as EggTier)));
       raid.setLocal((l) => ({ ...l, eggAdded: true }));
     }
     setEggMsg(`Your ${tier[0].toUpperCase() + tier.slice(1)} Frost Egg is in your egg basket. Walk to hatch it!`);

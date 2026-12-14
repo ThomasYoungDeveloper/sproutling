@@ -1,3 +1,4 @@
+import { dexFound } from './species';
 import { sizeOf, type SpriteSize } from './size';
 import { hasRainbow, tiersEarned } from './badges';
 import type { GameState, Skin } from './types';
@@ -90,7 +91,7 @@ export function buildCard(s: GameState): PublicCard {
     active: active ? toCardPet(active) : undefined,
     team,
     streak: A.streak(s),
-    dex: Object.keys(s.dex).length,
+    dex: dexFound(s.dex),
     pets: s.pets.length,
     todayXp: scoreDay(A.today(s)).total,
     day: A.todayKey(s),

@@ -72,7 +72,7 @@ def glacier(pid, seed=1, cell=72):
 import os, sys
 OUT='/home/claude/sproutling-app/public/skins/glacier'
 os.makedirs(OUT, exist_ok=True)
-for n in range(1, 90):
+for n in range(1, 95):
     pid = 'p%02d' % n
     im = glacier(pid, n)
     im = im.resize((256, 256), Image.LANCZOS)

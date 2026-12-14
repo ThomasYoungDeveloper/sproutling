@@ -145,6 +145,8 @@ export interface Chest {
 }
 
 export interface GameState {
+  /** Event eggs already claimed, by event id (one per player per event). */
+  eventEggs?: Record<string, string>;
   version: 1;
   coins: number;
   activePetId: string | null;

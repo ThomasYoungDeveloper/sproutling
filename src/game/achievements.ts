@@ -1,6 +1,6 @@
 import { badgeStatus, tiersEarned } from './badges';
 import type { ChestKind, GameState } from './types';
-import { SPECIES, SPECIES_BY_ID } from './species';
+import { SPECIES, SPECIES_BY_ID, dexFound } from './species';
 import { levelFor } from './scoring';
 import { grantCosmetic } from './cosmetics';
 import { ownsSkin, skinDexCount } from './skins';
@@ -27,7 +27,7 @@ export interface Achievement {
 }
 
 const maxLevel = (s: GameState) => Math.max(0, ...s.pets.map((p) => levelFor(p.xp)));
-const dexCount = (s: GameState) => Object.keys(s.dex).length;
+const dexCount = (s: GameState) => dexFound(s.dex);
 const loginCount = (s: GameState) => s.login?.count ?? 0;
 const wardrobeCount = (s: GameState) => Object.keys(s.wardrobe ?? {}).length;
 const bestStreak = (s: GameState) => A.streak(s);

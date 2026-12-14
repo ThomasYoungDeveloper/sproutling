@@ -96,7 +96,22 @@ export const SPECIES: Species[] = [
   { id: 'p89', name: 'Melon Soda', rarity: 'common', element: 'frost', blurb: 'A fizzy green friend who reminds you to drink up.' },
 ];
 
-export const SPECIES_BY_ID: Record<string, Species> = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
+/**
+ * Event-only sprites (the Baby Titans from The Big Freeze, Dec 2026). They never come from normal eggs,
+ * wild finds, trails or breeding, and don't count toward the Sprite-dex total.
+ */
+export const EVENT_SPECIES: Species[] = [
+  { id: 'p90', name: 'Snow Angel', rarity: 'legendary', element: 'moon', blurb: 'A tiny ice angel who watches over the garden through the longest winter nights.' },
+  { id: 'p91', name: 'Cloud Wisp', rarity: 'legendary', element: 'wind', blurb: 'A sleepy spirit that drifts along inside its own little snow cloud.' },
+  { id: 'p92', name: 'Ice Cube', rarity: 'legendary', element: 'frost', blurb: 'A chunky ice-block buddy. Keeps its cool no matter what.' },
+  { id: 'p93', name: 'Snow Pup', rarity: 'legendary', element: 'frost', blurb: 'A fluffy wolf pup that followed the blizzard home.' },
+  { id: 'p94', name: 'Ice Sprite', rarity: 'legendary', element: 'tide', blurb: 'A frost fairy with swirling ice hair and a cold little smile.' },
+];
+
+export const SPECIES_BY_ID: Record<string, Species> = Object.fromEntries([...SPECIES, ...EVENT_SPECIES].map((s) => [s.id, s]));
+const REGULAR = new Set(SPECIES.map((s) => s.id));
+/** Sprite-dex entries that count toward the total (event-only sprites are a bonus). */
+export const dexFound = (dex: Record<string, unknown>) => Object.keys(dex).filter((id) => REGULAR.has(id)).length;
 
 export function speciesOfRarity(r: Rarity): Species[] {
   return SPECIES.filter((s) => s.rarity === r);

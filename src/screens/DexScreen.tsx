@@ -10,7 +10,7 @@ import { useGame } from '../state/GameContext';
 import { Card, SectionHead, RarityBadge, Chip, GradeChip, ProgressBar } from '../components/ui';
 import PetSprite from '../components/PetSprite';
 import { colors, font, space } from '../theme';
-import { SPECIES, SPECIES_BY_ID } from '../game/species';
+import { SPECIES, SPECIES_BY_ID, dexFound } from '../game/species';
 import { RARITIES, RARITY_INFO } from '../game/rarity';
 import { levelFor, stageFor } from '../game/scoring';
 import { gradeOf } from '../game/stats';
@@ -84,7 +84,7 @@ const RARITY_TINT: Record<string, string> = { common: '#E8F6FF', uncommon: '#E2F
 
 export default function DexScreen() {
   const { state, apply } = useGame();
-  const found = Object.keys(state.dex).length;
+  const found = dexFound(state.dex);
   const overlay = useOverlay();
   const [filter, setFilter] = useState<DexFilter>('all');
   const [allStyles, setAllStyles] = useState(false);
