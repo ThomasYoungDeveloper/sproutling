@@ -11,7 +11,7 @@ import { DECOR_ART } from './decorArt';
 import { LotSheet } from './YardLots';
 import { HomeAmbient, homeScene, sceneGround } from './PetScene';
 import { HOME_ART } from './homeArt';
-import { BlizzardSky, IceFloor, Snow } from './raid/RaidArt';
+import { BlizzardSky, GardenFrost, IceFloor, Snow } from './raid/RaidArt';
 import { freedCount, FREE_STEPS } from '../game/raid';
 import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
@@ -88,6 +88,12 @@ const ICE_GROUND = '#D3E8F7';
 /** In the days before it arrives, a few slow flurries drift over the (still green) garden. */
 function useFlurries() {
   return useRaid()?.phase === 'teaser';
+}
+/** Teaser days: frost creeps in over the garden's edges, a little more the closer it gets. */
+function useTeaserFrost() {
+  const r = useRaid();
+  if (r?.phase !== 'teaser' || !r.st) return 0;
+  return Math.max(0.35, 1 - (Date.parse(r.st.startsAt) - Date.now()) / (3 * 86_400_000));
 }
 const SNOW_GROUND = '#EDF5FB';
 
@@ -515,6 +521,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
   const frozenG = useFrozen();
   const freed = freedCount(frozenG.steps);
   const flurries = useFlurries();
+  const teaserFrost = useTeaserFrost();
   const { state, apply } = useGame();
   const overlay = useOverlay();
   const { width: screenW } = useScreenSize();
@@ -751,6 +758,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         {snowy ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Snow width={worldW} height={L.H} count={34} onLight /></View> : null}
         {flurries ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.85 }]}><Snow width={worldW} height={L.H} count={12} duration={20000} /></View> : null}
       </ScrollView>
+      {teaserFrost > 0 ? <GardenFrost w={worldW} h={L.H} strength={teaserFrost} /> : null}
 
       {/* Top bar: garden level, coins, account */}
       <View style={[styles.hud, { top: hudTop }]} pointerEvents="box-none">

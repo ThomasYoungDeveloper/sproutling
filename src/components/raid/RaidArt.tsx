@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Path, Stop, ClipPath, G, Ellipse } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Path, Stop, ClipPath, G, Ellipse, Rect } from 'react-native-svg';
 
 import type { FormId } from '../../game/raid';
 const BEASTS: Record<FormId, number> = {
@@ -382,5 +382,84 @@ export function ElementRain({ form, width, height, count = 22 }: { form: FormId;
         </Animated.View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Frost creeping in over the garden in the days before it arrives: soft white frost along the garden's own
+ * edges with fern-like ice crystals growing from the corners and sides. Only covers the garden, never the
+ * controls. `strength` 0..1 (more the closer it gets).
+ */
+export function GardenFrost({ w, h, strength }: { w: number; h: number; strength: number }) {
+  const s = Math.max(0, Math.min(1, strength));
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const edge = 22 + 46 * s;
+  const ferns = React.useMemo(() => {
+    const out: { d: string; o: number; w: number }[] = [];
+    const rnd = (i: number) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+    let seed = 1;
+    const grow = (x: number, y: number, a: number, len: number, depth: number) => {
+      if (depth <= 0 || len < 4) return;
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      out.push({ d: `M${x.toFixed(1)},${y.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`, o: 0.35 + depth * 0.12, w: 0.6 + depth * 0.45 });
+      // side needles all along the branch, like frost on a window
+      const n = 3 + Math.floor(len / 14);
+      for (let k = 1; k <= n; k++) {
+        const t = k / (n + 1);
+        const px = x + (x2 - x) * t, py = y + (y2 - y) * t;
+        const nl = len * 0.32 * (1 - t * 0.5);
+        for (const side of [-1, 1]) {
+          const na = a + side * (0.95 + rnd(seed++) * 0.2);
+          out.push({ d: `M${px.toFixed(1)},${py.toFixed(1)} L${(px + Math.cos(na) * nl).toFixed(1)},${(py + Math.sin(na) * nl).toFixed(1)}`, o: 0.3 + depth * 0.08, w: 0.5 + depth * 0.2 });
+        }
+      }
+      grow(x2, y2, a + (rnd(seed++) - 0.5) * 0.5, len * 0.72, depth - 1);
+      if (depth > 1) grow(x + (x2 - x) * 0.55, y + (y2 - y) * 0.55, a + (rnd(seed++) > 0.5 ? 0.7 : -0.7), len * 0.55, depth - 1);
+    };
+    const reach = 40 + 70 * s;
+    // corners
+    grow(0, 0, Math.PI * 0.25, reach, 3); grow(0, 0, Math.PI * 0.1, reach * 0.8, 3); grow(0, 0, Math.PI * 0.4, reach * 0.8, 3);
+    grow(w, 0, Math.PI * 0.75, reach, 3); grow(w, 0, Math.PI * 0.9, reach * 0.8, 3); grow(w, 0, Math.PI * 0.6, reach * 0.8, 3);
+    grow(0, h, -Math.PI * 0.25, reach, 3); grow(0, h, -Math.PI * 0.1, reach * 0.8, 3); grow(0, h, -Math.PI * 0.4, reach * 0.8, 3);
+    grow(w, h, -Math.PI * 0.75, reach, 3); grow(w, h, -Math.PI * 0.9, reach * 0.8, 3); grow(w, h, -Math.PI * 0.6, reach * 0.8, 3);
+    // a few shorter ones creeping in from the sides
+    for (let i = 1; i <= 3; i++) {
+      const y = (h * i) / 4 + (rnd(seed++) - 0.5) * 60;
+      grow(0, y, (rnd(seed++) - 0.5) * 0.6, reach * 0.55, 2);
+      grow(w, y + 30, Math.PI + (rnd(seed++) - 0.5) * 0.6, reach * 0.55, 2);
+    }
+    for (let i = 1; i <= 3; i++) grow((w * i) / 4, 0, Math.PI / 2 + (rnd(seed++) - 0.5) * 0.6, reach * 0.4, 2);
+    return out;
+  }, [w, h, s]);
+  const sparkles = React.useMemo(() => {
+    const r = (i: number) => ((Math.sin(i * 7.77) * 43758.5453) % 1 + 1) % 1;
+    const out: [number, number, number][] = [];
+    for (let i = 0; i < 14; i++) {
+      const corner = i % 4;
+      const dx = r(i * 3 + 1) * edge * 2.2, dy = r(i * 3 + 2) * edge * 2.2;
+      out.push([corner % 2 ? w - dx : dx, corner > 1 ? h - dy : dy, 3 + r(i * 3 + 3) * 4]);
+    }
+    return out;
+  }, [w, h, edge]);
+  if (s <= 0) return null;
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={`ft${uid}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#F4FBFF" stopOpacity={0.85} /><Stop offset="1" stopColor="#F4FBFF" stopOpacity={0} /></LinearGradient>
+        <LinearGradient id={`fb${uid}`} x1="0" y1="1" x2="0" y2="0"><Stop offset="0" stopColor="#F4FBFF" stopOpacity={0.85} /><Stop offset="1" stopColor="#F4FBFF" stopOpacity={0} /></LinearGradient>
+        <LinearGradient id={`fl${uid}`} x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#F4FBFF" stopOpacity={0.8} /><Stop offset="1" stopColor="#F4FBFF" stopOpacity={0} /></LinearGradient>
+        <LinearGradient id={`fr${uid}`} x1="1" y1="0" x2="0" y2="0"><Stop offset="0" stopColor="#F4FBFF" stopOpacity={0.8} /><Stop offset="1" stopColor="#F4FBFF" stopOpacity={0} /></LinearGradient>
+        <RadialGradient id={`fc${uid}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#F6FCFF" stopOpacity={0.75} /><Stop offset="1" stopColor="#F6FCFF" stopOpacity={0} /></RadialGradient>
+      </Defs>
+      {[[0, 0], [w, 0], [0, h], [w, h]].map(([cx, cy], i) => <Ellipse key={`c${i}`} cx={cx} cy={cy} rx={edge * 2.6} ry={edge * 2.2} fill={`url(#fc${uid})`} />)}
+      <Rect x={0} y={0} width={w} height={edge} fill={`url(#ft${uid})`} />
+      <Rect x={0} y={h - edge} width={w} height={edge} fill={`url(#fb${uid})`} />
+      <Rect x={0} y={0} width={edge * 0.8} height={h} fill={`url(#fl${uid})`} />
+      <Rect x={w - edge * 0.8} y={0} width={edge * 0.8} height={h} fill={`url(#fr${uid})`} />
+      {/* a soft frosted glow under the thicker branches, then the crisp crystal lines on top */}
+      {ferns.filter((f) => f.w > 1.2).map((f, i) => <Path key={`g${i}`} d={f.d} stroke="#EAF6FF" strokeOpacity={0.35} strokeWidth={f.w * 3.2} strokeLinecap="round" />)}
+      {ferns.map((f, i) => <Path key={i} d={f.d} stroke="#FFFFFF" strokeOpacity={Math.min(1, f.o)} strokeWidth={f.w} strokeLinecap="round" />)}
+      {sparkles.map(([x, y, r], i) => <Path key={`s${i}`} d={`M${x},${y - r} L${x + r * 0.25},${y - r * 0.25} L${x + r},${y} L${x + r * 0.25},${y + r * 0.25} L${x},${y + r} L${x - r * 0.25},${y + r * 0.25} L${x - r},${y} L${x - r * 0.25},${y - r * 0.25} Z`} fill="#FFFFFF" fillOpacity={0.9} />)}
+    </Svg>
   );
 }
