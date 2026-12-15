@@ -32,7 +32,7 @@ export interface BossForm {
   stuck: string;
 }
 export const FORMS: Record<FormId, BossForm> = {
-  frost: { name: 'Frost Yeti', element: 'frost', line: 'It’s free. Battle it together to wear it down.', color: '#7FD8FF',
+  frost: { name: 'Frost Yeti', element: 'frost', line: 'It froze your garden. Battle it together to wear it down.', color: '#7FD8FF',
     moves: { slam: 'Glacier Slam', blizzard: 'Blizzard Breath', roar: 'Frozen Roar', freeze: 'Deep Freeze' }, stuck: 'frozen' },
   storm: { name: 'Thunder Mech', element: 'spark', line: 'Lightning crackles all around it.', color: '#FFE14A',
     moves: { slam: 'Thunder Slam', blizzard: 'Static Burst', roar: 'Thunder Roar', freeze: 'Paralyze' }, stuck: 'paralyzed' },
@@ -318,6 +318,13 @@ function bossAct(t: RaidTurn, rng: Rng) {
     }
   }
 }
+
+/* ---------------- Saving your garden (while it's frozen) ---------------- */
+/** Every this many of your own event steps frees one of your garden sprites from the ice. */
+export const FREE_STEPS = 2500;
+export const freedCount = (eventSteps: number) => Math.floor(Math.max(0, eventSteps) / FREE_STEPS);
+/** Steps until your next sprite breaks free. */
+export const stepsToFree = (eventSteps: number) => FREE_STEPS - (Math.max(0, eventSteps) % FREE_STEPS);
 
 /** Frostbite: a sprite knocked out in a raid sits out until you walk this many more steps. */
 export const FROSTBITE_STEPS = 1000;

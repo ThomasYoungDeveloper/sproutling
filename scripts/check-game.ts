@@ -1704,6 +1704,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const pets = SPECIES.slice(0, 3).map((sp, i) => ({ id: 'rp' + i, speciesId: sp.id, nickname: sp.name, xp: 3000, hatchedOn: '2026-01-01' })) as any;
   ok(RAID.formFor(0, 100) === 'frost' && RAID.formFor(30, 100) === 'storm' && RAID.formFor(60, 100) === 'toxic' && RAID.formFor(80, 100) === 'ember', 'the boss changes form each quarter of its health');
   ok(RAID.typeBonus('ember', 'frost') > 1 && RAID.typeBonus('frost', 'storm') > 1 && RAID.typeBonus('frost', 'ember') < 1, 'each form is weak to what beats its type');
+  ok(RAID.freedCount(2499) === 0 && RAID.freedCount(2500) === 1 && RAID.stepsToFree(3000) === 2000, 'every 2,500 of your steps frees one garden sprite');
   let t = RAID.startTurn(pets, 'frost');
   let n = 0;
   while (!t.done && n++ < 20) t = RAID.act(t, { type: 'attack', move: 0 });

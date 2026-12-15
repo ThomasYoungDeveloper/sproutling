@@ -47,9 +47,6 @@ export function FrozenTitan({ size, cracked = 0 }: { size: number; cracked?: num
   return (
     <View style={{ width: w, height: h }} accessibilityLabel="A huge glacier. Something is inside.">
       <Glacier w={w} h={h} part="back" cracked={cracked} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.85] }) }]}>
-        <CoreGlow w={w} h={h} />
-      </Animated.View>
       <Glacier w={w} h={h} part="front" cracked={cracked} />
     </View>
   );
@@ -198,9 +195,9 @@ function Glacier({ w, h, part, cracked }: { w: number; h: number; part: 'back' |
   );
 }
 
-/** The garden sky during the event: a dark blizzard sky and, far off on the horizon, a glacier with two eyes
- *  glowing inside it. `eyes` false once it has broken free (the glacier is cracked open and empty). */
-export function BlizzardSky({ w, h, eyes = true }: { w: number; h: number; eyes?: boolean }) {
+/** The garden sky during the event: a dark blizzard sky. While gardens are frozen, the thing that froze them
+ *  stands far off in the storm, a blurry shape with two glowing eyes. Once the fight starts it's gone from the sky. */
+export function BlizzardSky({ w, h, titan = true }: { w: number; h: number; titan?: boolean }) {
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const a = Animated.loop(Animated.sequence([
@@ -211,51 +208,79 @@ export function BlizzardSky({ w, h, eyes = true }: { w: number; h: number; eyes?
     return () => a.stop();
   }, [glow]);
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const cx = w * 0.64;
-  const gw = Math.min(w * 0.44, 240);
-  const top = h - 104;
   const base = h - 34;
-  const X = (k: number) => cx + gw * k;
-  const glacier = `M${X(-0.5)},${base} L${X(-0.44)},${top + 22} L${X(-0.3)},${top + 16} L${X(-0.24)},${top} L${X(0.2)},${top - 2} L${X(0.27)},${top + 14} L${X(0.42)},${top + 18} L${X(0.5)},${base} Z`;
-  const ey = top + 34;
+  const sil = Math.min(170, h * 0.95);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
-      <Svg width={w} height={h}>
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id={`bs${uid}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#0E1833" stopOpacity={0.96} />
             <Stop offset="0.65" stopColor="#2C4677" stopOpacity={0.93} />
             <Stop offset="1" stopColor="#9DB9DD" stopOpacity={0.9} />
           </LinearGradient>
-          <LinearGradient id={`gl${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#C9DFF5" stopOpacity={0.75} />
-            <Stop offset="1" stopColor="#7E9FC9" stopOpacity={0.55} />
-          </LinearGradient>
+        </Defs>
+        <Path d={`M0,0 H${w} V${h} H0 Z`} fill={`url(#bs${uid})`} />
+        <Path d={`M0,${base - 18} L${w * 0.12},${base - 40} L${w * 0.24},${base - 22} L${w * 0.34},${base - 46} L${w * 0.44},${base - 24} L${w},${base - 30} V${h} H0 Z`} fill="#4B6797" opacity={0.6} />
+      </Svg>
+      {titan ? (
+        <Animated.Image source={WIND_SHADOW} resizeMode="contain" style={{ position: 'absolute', width: sil, height: sil, left: w * 0.66 - sil / 2, top: base - sil * 0.78,
+          opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] }) }} />
+      ) : null}
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+        <Defs>
           <LinearGradient id={`fg${uid}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#DCEBFA" stopOpacity={0} />
             <Stop offset="1" stopColor="#DCEBFA" stopOpacity={0.85} />
           </LinearGradient>
         </Defs>
-        <Path d={`M0,0 H${w} V${h} H0 Z`} fill={`url(#bs${uid})`} />
-        <Path d={`M0,${base - 18} L${w * 0.12},${base - 40} L${w * 0.24},${base - 22} L${w * 0.34},${base - 46} L${w * 0.44},${base - 24} L${w},${base - 30} V${h} H0 Z`} fill="#4B6797" opacity={0.6} />
-        <Path d={glacier} fill={`url(#gl${uid})`} />
-        <Path d={`M${X(-0.44)},${top + 22} L${X(-0.3)},${top + 16} L${X(-0.24)},${top} L${X(0.2)},${top - 2} L${X(0.27)},${top + 14} L${X(0.42)},${top + 18} L${X(0.38)},${top + 24} L${X(0.24)},${top + 20} L${X(0.18)},${top + 6} L${X(-0.2)},${top + 8} L${X(-0.28)},${top + 22} Z`} fill="#F2F8FF" opacity={0.7} />
-        {!eyes ? <Path d={`M${X(-0.04)},${top + 4} l6,18 l-8,14 l10,20`} stroke="#0E1833" strokeWidth={3} fill="none" opacity={0.7} /> : null}
-        <Path d={`M0,${h * 0.45} H${w} V${h} H0 Z`} fill={`url(#fg${uid})`} />
+        <Path d={`M0,${h * 0.5} H${w} V${h} H0 Z`} fill={`url(#fg${uid})`} />
       </Svg>
-      {eyes ? (
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }}>
-          <Svg width={w} height={h}>
-            {[-1, 1].map((sd) => (
-              <React.Fragment key={sd}>
-                <Ellipse cx={cx + sd * 13} cy={ey} rx={11} ry={6} fill="#7FD8FF" opacity={0.45} />
-                <Path d={`M${cx + sd * 6},${ey + 2} L${cx + sd * 20},${ey - 3} L${cx + sd * 19},${ey + 1} L${cx + sd * 7},${ey + 4} Z`} fill="#F4FCFF" />
-              </React.Fragment>
-            ))}
-          </Svg>
-        </Animated.View>
-      ) : null}
     </View>
+  );
+}
+
+/** A frozen garden floor: thick ice in big plates, a few long shine streaks, and cracks that spread as
+ *  `cracked` goes from 0 to 1 (your own steps). */
+export function IceFloor({ w, h, cracked = 0 }: { w: number; h: number; cracked?: number }) {
+  const cells = React.useMemo(() => {
+    // A fixed, hand-made-looking web of ice plates (no randomness, so it never jumps).
+    const out: string[] = [];
+    const cols = Math.ceil(w / 96) + 1;
+    const rows = Math.ceil(h / 84) + 1;
+    const jit = (i: number, k: number) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+    const P = (c: number, r: number) => [c * 96 + (jit(c * 31 + r, 1) - 0.5) * 50, r * 84 + (jit(c + r * 17, 2) - 0.5) * 44];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const [x, y] = P(c, r); const [x2, y2] = P(c + 1, r); const [x3, y3] = P(c, r + 1);
+      out.push(`M${x.toFixed(0)},${y.toFixed(0)} L${x2.toFixed(0)},${y2.toFixed(0)} M${x.toFixed(0)},${y.toFixed(0)} L${x3.toFixed(0)},${y3.toFixed(0)}`);
+    }
+    return out.join(' ');
+  }, [w, h]);
+  const cracks = React.useMemo(() => {
+    const list: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const jit = (k: number) => ((Math.sin((i + 1) * 91.7 * k) * 43758.5453) % 1 + 1) % 1;
+      let x = 30 + jit(1) * (w - 60), y = 20 + jit(2) * (h - 40), a = jit(3) * 6.28;
+      let d = `M${x.toFixed(0)},${y.toFixed(0)}`;
+      for (let k = 0; k < 7; k++) { a += (jit(4 + k) - 0.5) * 1.2; x += Math.cos(a) * 26; y += Math.sin(a) * 26; d += ` L${x.toFixed(0)},${y.toFixed(0)}`; }
+      list.push(d);
+    }
+    return list;
+  }, [w, h]);
+  const shown = Math.round(Math.min(1, Math.max(0, cracked)) * cracks.length);
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Path d={cells} stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth={1.6} fill="none" />
+      {[0.08, 0.42, 0.74].map((k) => (
+        <Path key={k} d={`M${w * k},${h} L${w * k + 50},${h} L${w * k + 50 + h * 0.8},0 L${w * k + h * 0.8},0 Z`} fill="#FFFFFF" fillOpacity={0.12} />
+      ))}
+      {cracks.slice(0, shown).map((d, i) => (
+        <React.Fragment key={i}>
+          <Path d={d} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={d} stroke="#FFFFFF" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </React.Fragment>
+      ))}
+    </Svg>
   );
 }
 

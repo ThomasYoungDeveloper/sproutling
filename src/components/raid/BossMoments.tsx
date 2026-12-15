@@ -58,7 +58,7 @@ export function BossReveal({ form, onGo }: { form: FormId; onGo: () => void }) {
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: seg(t, [0, 0.72, 0.78], [0, 0, 1]) }]}>
         <Glow color={FORMS[form].color} />
       </Animated.View>
-      <Animated.Text style={[styles.kicker, { opacity: seg(t, [0, 0.05, 0.55, 0.62], [0, 1, 1, 0]) }]}>The ice is breaking...</Animated.Text>
+      <Animated.Text style={[styles.kicker, { opacity: seg(t, [0, 0.05, 0.55, 0.62], [0, 1, 1, 0]) }]}>Something is coming out of the storm...</Animated.Text>
       <Animated.View style={[styles.stage, { transform: [{ translateX: shake }, { scale: creep }] }]}>
         <Animated.Image source={WIND_SHADOW} resizeMode="contain" style={[styles.layer, { width: size * 0.9, height: size * 0.9, opacity: seg(t, [0, 0.12, 0.42, 0.6], [0, 1, 1, 0]) }]} />
         <Animated.Image source={img} blurRadius={14} tintColor="#101A36" resizeMode="contain" style={[styles.layer, { width: size, height: size, opacity: seg(t, [0, 0.2, 0.42, 0.6, 0.68], [0, 0, 0.9, 0.9, 0]) }]} />

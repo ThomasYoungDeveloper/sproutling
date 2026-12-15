@@ -22,6 +22,8 @@ interface RaidLocal {
   breakShown?: boolean;
   /** The boss form this phone has already seen (its change plays once). */
   formSeen?: 'frost' | 'storm' | 'toxic' | 'ember';
+  /** How many of your garden sprites you'd already seen break free of the ice. */
+  freedSeen?: number;
   /** Titan Egg added to this phone. */
   eggAdded?: boolean;
   /** Frostbitten sprites: pet id -> today's steps when it was knocked out. */

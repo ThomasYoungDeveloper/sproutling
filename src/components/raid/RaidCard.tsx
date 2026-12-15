@@ -7,8 +7,10 @@ import { useOverlay } from '../Overlay';
 import { useGame } from '../../state/GameContext';
 import { useRaid } from '../../lib/raid';
 import * as A from '../../game/actions';
-import { FORMS, RAID_FALLBACK, RAID_TITLE, attacksReady, formFor } from '../../game/raid';
+import { FORMS, RAID_FALLBACK, RAID_TITLE, attacksReady, formFor, freedCount, stepsToFree } from '../../game/raid';
 import { BossReveal, BossShift } from './BossMoments';
+import { IceShatter, SpriteFreed, StormIntro } from './StoryMoments';
+import * as G from '../../game/garden';
 import { ColdWind, FrozenTitan, TitanArt } from './RaidArt';
 import RaidScreen from './RaidScreen';
 import { localDayKey } from '../../game/raidDates';
@@ -19,6 +21,7 @@ const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 export default function RaidCard() {
   const raid = useRaid();
   const overlay = useOverlay();
+  const { state } = useGame();
   if (!raid) return null;
   const { st, phase, daySteps } = raid;
   if (phase === 'before') return null;
@@ -49,7 +52,14 @@ export default function RaidCard() {
   let line = '';
   let pct: number | null = null;
   if (phase === 'ice' && st) {
-    line = `Walk ${fmt(st.iceMax * st.stepsPerDmg)} steps together to break the ice`;
+    // Your part: how many of your garden sprites you've freed, and the next one.
+    const mine = Math.max(st.me?.steps ?? 0, 0);
+    const garden = G.gardenPets(state).length;
+    const freed = Math.min(garden, freedCount(mine));
+    title = 'Save your garden';
+    line = garden > 0 && freed < garden
+      ? `${freed} of ${garden} sprites free · next one in ${fmt(stepsToFree(mine))} steps`
+      : 'Your sprites are free! Help everyone break the frost.';
     pct = (st.iceMax - st.iceDmg) / st.iceMax;
   } else if (phase === 'fight' && st) {
     title = FORMS[formFor(st.bossDmg, st.bossMax)].name;
@@ -66,7 +76,7 @@ export default function RaidCard() {
     <PopIn>
       <Pressable onPress={open} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.98 }] }]} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
         <View style={styles.art}>
-          {phase === 'fight' || phase === 'fallen' || phase === 'over' ? <TitanArt size={76} form={st ? formFor(st.bossDmg, st.bossMax) : 'frost'} /> : <FrozenTitan size={64} cracked={pct != null ? 1 - pct : 0} />}
+          {phase === 'fight' || phase === 'fallen' || phase === 'over' ? <TitanArt size={76} form={st ? formFor(st.bossDmg, st.bossMax) : 'frost'} /> : <ColdWind size={58} />}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={styles.kickRow}>
@@ -167,7 +177,7 @@ export function RaidNews({ onGo, onClose }: { onGo: () => void; onClose: () => v
         <Text style={styles.winKicker}>HOLIDAY EVENT</Text>
         <Text style={styles.winTitle}>{RAID_TITLE}</Text>
         <Text style={styles.winWhen}>Wed Dec 16 to Sun Dec 20</Text>
-        <Text style={styles.winBody}>Something huge is frozen in the ice. Nobody knows what it is. Every trainer has to work together to set it free.</Text>
+        <Text style={styles.winBody}>The storm froze every garden. Walk with your sprites to break them free, and break the frost together.</Text>
         <View style={styles.goal}>
           <Text style={styles.goalKicker}>EVERY TRAINER, TOGETHER</Text>
           <Text style={styles.goalText}>Walk together to break the ice.</Text>
@@ -194,20 +204,35 @@ export function RaidGate() {
       done.current = true;
       setLocal((l) => ({ ...l, teaserDay: today }));
       overlay.open(<TeaserWindow onClose={overlay.close} />);
-    } else if ((phase === 'ice' || phase === 'fight') && !local.newsShown) {
+    } else if (phase === 'ice' && !local.newsShown) {
+      // The storm hits: the blizzard, then your garden freezes underneath it.
       done.current = true;
-      setLocal((l) => ({ ...l, newsShown: true, ...(phase === 'fight' ? {} : { breakShown: false }) }));
-      overlay.open(<RaidNews onGo={openRaid} onClose={overlay.close} />);
-    } else if (phase === 'fight' && !local.breakShown) {
+      setLocal((l) => ({ ...l, newsShown: true, breakShown: false, freedSeen: freedCount(raid.st?.me?.steps ?? 0) }));
+      overlay.open(<StormIntro onGo={() => { overlay.close(); openRaid(); }} onClose={overlay.close} />);
+    } else if (phase === 'fight' && (!local.breakShown || !local.newsShown)) {
+      // Everyone broke the frost: the ice shatters, then the thing that froze it steps out of the storm.
       done.current = true;
       const form = formFor(raid.st.bossDmg, raid.st.bossMax);
-      setLocal((l) => ({ ...l, breakShown: true, formSeen: form }));
-      overlay.open(<BossReveal form={form} onGo={() => { overlay.close(); openRaid(); }} />);
+      setLocal((l) => ({ ...l, newsShown: true, breakShown: true, formSeen: form }));
+      overlay.open(<IceShatter onDone={() => { overlay.close(); overlay.open(<BossReveal form={form} onGo={() => { overlay.close(); openRaid(); }} />); }} />);
     } else if ((phase === 'ice' || phase === 'fight') && local.strikeDmg > 0) {
       done.current = true;
       openRaid();
     }
   }, [raid?.st, raid?.phase]);
+  // Your own steps freed another of your garden sprites from the ice: celebrate it (once each).
+  const freed = raid?.st && raid.phase === 'ice' ? freedCount(Math.max(raid.st.me?.steps ?? 0, 0)) : null;
+  useEffect(() => {
+    if (!raid || freed == null || !raid.local.newsShown) return;
+    const seen = raid.local.freedSeen ?? 0;
+    if (freed <= seen) return;
+    const garden = G.gardenPets(state);
+    raid.setLocal((l) => ({ ...l, freedSeen: freed }));
+    const pet = garden[seen];
+    if (!pet) return;
+    const more = Math.max(0, Math.min(garden.length, freed) - seen - 1);
+    overlay.open(<SpriteFreed pet={pet} more={more} onClose={overlay.close} />);
+  }, [freed, raid?.local.newsShown]); // eslint-disable-line react-hooks/exhaustive-deps
   // The boss changed form since this phone last saw it: play the change (once), even mid-session.
   const form = raid?.st && raid.phase === 'fight' ? formFor(raid.st.bossDmg, raid.st.bossMax) : null;
   useEffect(() => {

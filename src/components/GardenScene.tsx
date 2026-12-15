@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useScreenSize } from '../lib/screenSize';
-import Svg, { Circle, Defs, Pattern, Rect, SvgXml } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, Pattern, Rect, SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './ScaledText';
 import PetSprite from './PetSprite';
@@ -11,7 +11,8 @@ import { DECOR_ART } from './decorArt';
 import { LotSheet } from './YardLots';
 import { HomeAmbient, homeScene, sceneGround } from './PetScene';
 import { HOME_ART } from './homeArt';
-import { BlizzardSky, Snow } from './raid/RaidArt';
+import { BlizzardSky, IceFloor, Snow } from './raid/RaidArt';
+import { freedCount, FREE_STEPS } from '../game/raid';
 import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
@@ -77,6 +78,13 @@ function useSnowy() {
   const r = useRaid();
   return r?.phase === 'ice' || r?.phase === 'fight';
 }
+/** While the frost holds (before the ice breaks), gardens are frozen solid; your own steps crack yours. */
+function useFrozen(): { on: boolean; steps: number } {
+  const r = useRaid();
+  if (r?.phase !== 'ice') return { on: false, steps: 0 };
+  return { on: true, steps: Math.max(r.st?.me?.steps ?? 0, r.daySteps ?? 0) };
+}
+const ICE_GROUND = '#D3E8F7';
 /** In the days before it arrives, a few slow flurries drift over the (still green) garden. */
 function useFlurries() {
   return useRaid()?.phase === 'teaser';
@@ -85,9 +93,11 @@ const SNOW_GROUND = '#EDF5FB';
 
 function Floor({ w, h: H, scene, band = BAND }: { w: number; h: number; scene: string; band?: number }) {
   const snowy = useSnowy();
-  const ground = snowy ? SNOW_GROUND : sceneGround(scene);
+  const frozen = useFrozen();
+  const ground = frozen.on ? ICE_GROUND : snowy ? SNOW_GROUND : sceneGround(scene);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: band, width: w, height: H - band, backgroundColor: ground }}>
+      {frozen.on ? <IceFloor w={w} h={H - band} cracked={frozen.steps / (FREE_STEPS * 4)} /> : null}
       <Svg width={w} height={H - band}>
         <Defs>
           <Pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -117,7 +127,7 @@ function Backdrop({ w, scene, band: BAND_H = BAND }: { w: number; scene: string;
       </View>
       {snowy ? (
         <>
-          <BlizzardSky w={w} h={BAND_H} eyes={raidPhase === 'ice'} />
+          <BlizzardSky w={w} h={BAND_H} titan={raidPhase === 'ice'} />
           <View style={{ position: 'absolute', left: -10, right: -10, bottom: -8, height: 22, borderRadius: 14, backgroundColor: '#F6FBFF' }} />
         </>
       ) : null}
@@ -140,7 +150,7 @@ function freeSpot(b: Box[], area: Area, near?: { x: number; y: number }) {
   return near ?? { x: (area.x0 + area.x1) / 2, y: area.y1 };
 }
 
-function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd, onPos, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; unit?: number; cmd?: PetCmd; onPos?: (x: number, y: number) => void; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
+function GardenPet({ pet, partner, home, area, blocked, frozen, iced = false, unit = PET, cmd, onPos, onTap, onCarry, onDrop }: { pet: OwnedPet; partner: boolean; home: { x: number; y: number }; area: Area; frozen?: boolean; /** Trapped in an ice block (The Big Freeze): stays put, can still be tapped. */ iced?: boolean; unit?: number; cmd?: PetCmd; onPos?: (x: number, y: number) => void; blocked: Box[]; onTap: () => void; onCarry: (on: boolean) => void; onDrop: (x: number, y: number) => void }) {
   const sp = SPECIES_BY_ID[pet.speciesId];
   const scale = Math.min(1.45, SIZE_INFO[sizeOf(pet)].scale);
   const size = unit * scale;
@@ -157,6 +167,8 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
   const at = useRef(home);
   const held = useRef(false);
   const pickUpRef = useRef<(() => void) | null>(null);
+  const icedRef = useRef(iced);
+  icedRef.current = iced;
   const [mood, setMood] = useState<'dance' | 'sweat'>('dance');
   // While held: a happy little dance, or a nervous wobble with sweat drops (like picking up a Mii).
   const [wig] = useState(() => new Animated.Value(0));
@@ -180,7 +192,7 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
     return () => l.stop();
   }, [act, actv]);
   useEffect(() => {
-    if (!cmd || held.current) return;
+    if (!cmd || held.current || icedRef.current) return;
     busy.current = true;
     setAct(null);
     const from = at.current;
@@ -204,7 +216,7 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
     let t: ReturnType<typeof setTimeout>;
     const step = () => {
       t = setTimeout(() => {
-        if (!held.current && !busy.current) {
+        if (!held.current && !busy.current && !icedRef.current) {
           const { x: nx, y: ny } = freeSpot(blocked, area, at.current);
           setFlip(nx < at.current.x);
           at.current = { x: nx, y: ny };
@@ -234,6 +246,7 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
           setScrollLock(true);
           cb.current.onCarry(true);
           const pickUp = () => {
+            if (icedRef.current) return;
             if (held.current) return;
             if (timer.current) { clearTimeout(timer.current); timer.current = null; }
             held.current = true;
@@ -376,6 +389,7 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
         <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? (mood === 'dance' ? 'joy' : 'sleepy') : 'happy'} rays={false} noShadow={carrying} />
       </Animated.View>
       </Animated.View>
+      {iced ? <IceBlock size={size} /> : null}
       {act ? <PlayFx act={act} size={size} v={actv} /> : null}
       {carrying && mood === 'sweat' ? <Sweat size={size} /> : null}
       {carrying && mood === 'dance' ? <Notes size={size} /> : null}
@@ -384,6 +398,32 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, unit = PET, cmd,
           <Text style={styles.restText}>{H.isKnockedOut(pet) ? 'Napping' : `Resting · ${Math.round(H.hpPct(pet))}% HP`}</Text>
         </View>
       ) : null}
+    </Animated.View>
+  );
+}
+
+/** The ice block a sprite is trapped in during The Big Freeze: see-through, with a shine and a little shiver. */
+function IceBlock({ size }: { size: number }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const l = Animated.loop(Animated.sequence([
+      Animated.delay(2200 + Math.random() * 2500),
+      Animated.timing(v, { toValue: 1, duration: 90, useNativeDriver: true }),
+      Animated.timing(v, { toValue: -1, duration: 90, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.6, duration: 90, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 90, useNativeDriver: true }),
+    ]));
+    l.start();
+    return () => l.stop();
+  }, [v]);
+  const w = size * 1.04;
+  const h = size * 1.08;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', top: size - h + size * 0.04, width: w, height: h, borderRadius: Math.max(10, size * 0.16), backgroundColor: 'rgba(170,220,255,0.45)', borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.95)', overflow: 'hidden', transform: [{ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ['-2.5deg', '2.5deg'] }) }] }}>
+      <Svg width={w} height={h}>
+        <Path d={`M${w * 0.1},${h * 0.08} L${w * 0.34},${h * 0.08} L${w * 0.12},${h * 0.48} Z`} fill="#FFFFFF" fillOpacity={0.55} />
+        <Path d={`M${w * 0.82},${h * 0.14} l-${w * 0.08},${h * 0.2} l${w * 0.06},${h * 0.14}`} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={2} fill="none" />
+      </Svg>
     </Animated.View>
   );
 }
@@ -472,6 +512,8 @@ function Notes({ size }: { size: number }) {
 
 export default function GardenScene({ onShop, onDressUp, onAccount, account }: { onShop?: () => void; onDressUp?: () => void; onAccount?: () => void; account?: { initial: string; label: string; warn?: boolean; name?: string | null } }) {
   const snowy = useSnowy();
+  const frozenG = useFrozen();
+  const freed = freedCount(frozenG.steps);
   const flurries = useFlurries();
   const { state, apply } = useGame();
   const overlay = useOverlay();
@@ -673,7 +715,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
 
   return (
     <View style={{ alignItems: 'center', width: '100%' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && Math.abs(w - boxW) > 1) setBoxW(w); }}>
-    <View style={{ width: worldW, height: L.H, backgroundColor: snowy ? SNOW_GROUND : sceneGround(state.scene), overflow: 'hidden' }}>
+    <View style={{ width: worldW, height: L.H, backgroundColor: frozenG.on ? ICE_GROUND : snowy ? SNOW_GROUND : sceneGround(state.scene), overflow: 'hidden' }}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -698,6 +740,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             cmd={cmds[p.id]}
             onPos={(x, y) => { petPos.current[p.id] = { x, y }; }}
             frozen={decorating}
+            iced={frozenG.on && i >= freed}
             blocked={blocked}
             onTap={() => { buzz('light', 'pop'); openCard(p); }}
             onCarry={(on) => { setScrollOn(!on); if (on) petOnce(p); }}

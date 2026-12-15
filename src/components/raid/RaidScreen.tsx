@@ -10,10 +10,13 @@ import { useRaid, frostbitten, frostbiteLeft } from '../../lib/raid';
 import * as A from '../../game/actions';
 import { defaultTeam, ELEMENT_LABEL, ELEMENT_COLOR } from '../../game/battle';
 import {
-  FORMS, EGG_TIERS, RAID_ID, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, formFor, formWeakTo, addTitanEgg, type EggTier, type FormId,
+  FORMS, EGG_TIERS, RAID_ID, RAID_TITLE, attacksReady, stepsToNextAttack, tierFor, formFor, formWeakTo, addTitanEgg, freedCount, stepsToFree, type EggTier, type FormId,
 } from '../../game/raid';
 import { ElementRain, FrozenTitan, Snow, TitanArt } from './RaidArt';
 import RaidTurnScreen from './RaidTurnScreen';
+import PetSprite from '../PetSprite';
+import { SPECIES_BY_ID } from '../../game/species';
+import * as G from '../../game/garden';
 
 const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
@@ -41,7 +44,8 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
   const art = Math.min(W - 40, height * 0.36, 360);
 
   if (turn && st) {
-    const ids = defaultTeam(state);
+    // The sprites you saved from the ice (your garden team) fight first; your battle team fills any gaps.
+    const ids = [...G.gardenPets(state).map((p) => p.id), ...defaultTeam(state)].filter((id, i, a) => a.indexOf(id) === i);
     const bitten = frostbitten(local, dayKey, daySteps);
     const pets = ids.map((id) => state.pets.find((p) => p.id === id)).filter(Boolean) as typeof state.pets;
     const struck = !!st.me?.struckAt && st.me.struckAt !== local.struckSeen;
@@ -79,6 +83,10 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
   const bitten = frostbitten(local, dayKey, daySteps);
   const recentStrike = st?.me?.struckAt && Date.now() - Date.parse(st.me.struckAt) < 12 * 3600_000;
   const iceSteps = st ? st.iceMax * st.stepsPerDmg : 0;
+  // Your part: your garden sprites, freed one by one by your own event steps (all free once the frost breaks).
+  const garden = G.gardenPets(state);
+  const myEventSteps = Math.max(st?.me?.steps ?? 0, 0);
+  const freedNow = phase === 'ice' ? Math.min(garden.length, freedCount(myEventSteps)) : garden.length;
   const iceDoneSteps = st ? st.iceDmg * st.stepsPerDmg : 0;
 
   const claim = async () => {
@@ -133,22 +141,48 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
             <>
               {phase === 'ice' || phase === 'teaser' || phase === 'before' ? (
                 <>
-                  <Text style={styles.title}>{RAID_TITLE}</Text>
-                  <View style={{ alignItems: 'center' }}><FrozenTitan size={art} cracked={1 - icePct} /></View>
+                  <Text style={styles.title}>{phase === 'ice' ? 'Save your garden' : RAID_TITLE}</Text>
                   <Objective
                     label="RIGHT NOW"
-                    text={`Walk ${fmt(iceSteps)} steps together to break the ice`}
-                    sub={`${fmt(iceDoneSteps)} of ${fmt(iceSteps)} steps · every trainer in Sproutling`}
-                    pct={1 - icePct}
+                    text="Break the ice and save your sprites"
+                    sub={`Your steps free your own sprites. Everyone together breaks the whole frost.`}
+                    pct={Math.min(1, garden.length ? freedNow / garden.length : 1)}
                     ice
                   />
-                  {st ? (
+                  {garden.length ? (
                     <View style={styles.card}>
-                      <Row l="Today’s team goal" r={`${fmt(st.todaySteps)} / ${fmt(st.dailyGoal)}`} />
-                      <Bar pct={Math.min(1, st.todaySteps / st.dailyGoal)} color="#2EB88A" h={10} />
-                      <Text style={styles.warn}>{st.todaySteps >= st.dailyGoal ? 'Goal done. No healing tonight!' : 'Miss it and the ice grows back a little overnight.'}</Text>
+                      <Text style={styles.cardKicker}>YOUR TEAM</Text>
+                      <View style={styles.teamRow}>
+                        {garden.slice(0, 6).map((p, i) => {
+                          const free = i < freedNow;
+                          return (
+                            <View key={p.id} style={[styles.teamCell, free ? styles.teamFree : styles.teamIced]}>
+                              <View style={{ opacity: free ? 1 : 0.55 }}><PetSprite species={SPECIES_BY_ID[p.speciesId]} stage="adult" size={44} skin={p.skin} shiny={p.shiny} rays={false} noShadow /></View>
+                              {!free ? <View pointerEvents="none" style={styles.teamIce} /> : null}
+                              <Text style={[styles.teamTag, { color: free ? '#1F8A64' : '#3B7DD8' }]} numberOfLines={1}>{free ? 'FREE!' : 'FROZEN'}</Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                      <Text style={styles.small}>
+                        {freedNow >= garden.length
+                          ? 'Your whole team is free! Keep walking to help everyone break the frost.'
+                          : `${freedNow > 0 ? `${garden[0].nickname}${freedNow > 1 ? ` and ${freedNow - 1} more are` : ' is'} free and chipping the ice with you. ` : ''}${fmt(stepsToFree(myEventSteps))} more steps frees ${garden[freedNow].nickname}.`}
+                      </Text>
                     </View>
                   ) : null}
+                  <View style={styles.card}>
+                    <Text style={styles.cardKicker}>EVERYONE TOGETHER</Text>
+                    <Bar pct={1 - icePct} color="#7B4FD0" h={12} />
+                    <Text style={styles.small}>The frost is {Math.round((1 - icePct) * 100)}% cracked · {st?.players ?? 0} trainers. When it breaks, every garden breaks free.</Text>
+                    {st ? (
+                      <>
+                        <Row l="Today’s team goal" r={`${fmt(st.todaySteps)} / ${fmt(st.dailyGoal)}`} />
+                        <Bar pct={Math.min(1, st.todaySteps / st.dailyGoal)} color="#2EB88A" h={10} />
+                        <Text style={styles.warn}>{st.todaySteps >= st.dailyGoal ? 'Goal done. The ice can’t grow back tonight!' : 'Miss it and the frost grows back a little overnight.'}</Text>
+                      </>
+                    ) : null}
+                  </View>
                   <View style={styles.pair}>
                     <Stat label="YOUR STEPS TODAY" value={fmt(Math.max(daySteps, st?.me?.daySteps ?? 0))} color="#2EB88A" />
                     <Stat label="ATTACKS READY" value={`${ready}`} color="#7B4FD0" />
@@ -342,6 +376,13 @@ const styles = StyleSheet.create({
   chipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   title: { fontSize: 24, fontWeight: '900', color: '#1B2E5A', textAlign: 'center' },
   card: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 12, gap: 6 },
+  cardKicker: { fontSize: 11.5, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5 },
+  teamRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  teamCell: { flexGrow: 1, flexBasis: 64, maxWidth: 96, alignItems: 'center', borderRadius: 14, borderWidth: 2, paddingVertical: 5, overflow: 'hidden' },
+  teamFree: { backgroundColor: '#FFFFFF', borderColor: '#2EB88A' },
+  teamIced: { backgroundColor: '#E3F2FF', borderColor: '#8FC8FF' },
+  teamIce: { position: 'absolute', top: 3, left: 3, right: 3, bottom: 20, borderRadius: 10, backgroundColor: 'rgba(170,220,255,0.4)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.95)' },
+  teamTag: { fontSize: 10.5, fontWeight: '900', marginTop: 2 },
   kicker: { fontSize: 11, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5 },
   cardTitle: { fontSize: 17, fontWeight: '900', color: '#1B2E5A' },
   small: { fontSize: 12.5, fontWeight: '700', color: '#5A6F8F' },
