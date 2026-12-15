@@ -758,7 +758,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         {snowy ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Snow width={worldW} height={L.H} count={34} onLight /></View> : null}
         {flurries ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.85 }]}><Snow width={worldW} height={L.H} count={12} duration={20000} /></View> : null}
       </ScrollView>
-      {teaserFrost > 0 ? <GardenFrost w={worldW} h={L.H} strength={teaserFrost} /> : null}
+      {teaserFrost > 0 ? <GardenFrost w={worldW} h={L.H} strength={teaserFrost} top={band} /> : null}
 
       {/* Top bar: garden level, coins, account */}
       <View style={[styles.hud, { top: hudTop }]} pointerEvents="box-none">
