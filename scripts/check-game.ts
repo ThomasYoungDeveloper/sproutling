@@ -1687,7 +1687,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
 // Frozen Titan raid
 {
   ok(RAID.attacksEarned(0) === 1 && RAID.attacksEarned(2000) === 2 && RAID.attacksEarned(99999) === 8, 'raid attacks: 1 free, +1 per 2,000 steps, max 8');
-  ok(RAID.tierFor(9999, 0) === null && RAID.tierFor(10000, 0) === 'bronze' && RAID.tierFor(25000, 5) === 'silver' && RAID.tierFor(50000, 15) === 'gold' && RAID.tierFor(50000, 4) === 'bronze', 'Titan Egg tiers need the right steps and attacks');
+  ok(RAID.tierFor(4999, 0) === null && RAID.tierFor(5000, 0) === 'bronze' && RAID.tierFor(12000, 5) === 'silver' && RAID.tierFor(25000, 10) === 'gold' && RAID.tierFor(25000, 4) === 'bronze', 'Titan Egg tiers need the right steps and attacks');
   ok(xpMult('2026-12-17') === 2 && xpMult('2026-12-21') === 1, '2X XP only during the event');
   const g = RAID.addTitanEgg(newGame(), 'silver', () => 0.9);
   ok(g.eventEggs?.[RAID.RAID_ID] === 'silver', 'a claimed Frost Egg is remembered so it can only be claimed once');
@@ -1704,7 +1704,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const pets = SPECIES.slice(0, 3).map((sp, i) => ({ id: 'rp' + i, speciesId: sp.id, nickname: sp.name, xp: 3000, hatchedOn: '2026-01-01' })) as any;
   ok(RAID.formFor(0, 100) === 'frost' && RAID.formFor(30, 100) === 'storm' && RAID.formFor(60, 100) === 'toxic' && RAID.formFor(80, 100) === 'ember', 'the boss changes form each quarter of its health');
   ok(RAID.typeBonus('ember', 'frost') > 1 && RAID.typeBonus('frost', 'storm') > 1 && RAID.typeBonus('frost', 'ember') < 1, 'each form is weak to what beats its type');
-  ok(RAID.freedCount(2499) === 0 && RAID.freedCount(2500) === 1 && RAID.stepsToFree(3000) === 2000, 'every 2,500 of your steps frees one garden sprite');
+  ok(RAID.freedCount(1499) === 0 && RAID.freedCount(1500) === 1 && RAID.stepsToFree(2000) === 1000, 'every 1,500 of your steps frees one garden sprite');
   let t = RAID.startTurn(pets, 'frost');
   let n = 0;
   while (!t.done && n++ < 20) t = RAID.act(t, { type: 'attack', move: 0 });

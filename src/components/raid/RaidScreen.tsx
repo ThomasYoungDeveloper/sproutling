@@ -93,7 +93,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
     buzz('medium');
     const tier = await raid.claimEgg();
     if (!tier) return setEggMsg('Couldn’t reach the server. Try again in a moment.');
-    if (tier === 'none') return setEggMsg('You needed 10,000 event steps for a Frost Egg. Thanks for helping!');
+    if (tier === 'none') return setEggMsg('You needed 5,000 event steps for a Frost Egg. Thanks for helping!');
     // One Frost Egg per player: skip if this game already got it (even after a reinstall, via the cloud save).
     if (!local.eggAdded) {
       apply((s) => (s.eventEggs?.[RAID_ID] ? s : addTitanEgg(s, tier as EggTier)));
@@ -245,7 +245,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
                 <>
                   <View style={styles.card}>
                     <Row l="YOUR DAMAGE SO FAR" r={fmt(st.me?.dmg ?? 0)} kicker />
-                    <Text style={styles.small}>Event steps {fmt(st.me?.steps ?? 0)} · attacks used {st.me?.attacksUsed ?? 0}{myTier ? ` · on track for a ${myTier[0].toUpperCase() + myTier.slice(1)} Frost Egg` : ' · 10,000 steps earns a Frost Egg'}</Text>
+                    <Text style={styles.small}>Event steps {fmt(st.me?.steps ?? 0)} · attacks used {st.me?.attacksUsed ?? 0}{myTier ? ` · on track for a ${myTier[0].toUpperCase() + myTier.slice(1)} Frost Egg` : ' · 5,000 steps earns a Frost Egg'}</Text>
                   </View>
                   {st.top.length ? (
                     <View style={styles.card}>

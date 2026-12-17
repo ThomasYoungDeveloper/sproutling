@@ -118,9 +118,9 @@ export function stepsToNextAttack(daySteps: number) {
 /* ---------------- Titan Eggs ---------------- */
 export type EggTier = 'bronze' | 'silver' | 'gold';
 export const EGG_TIERS: { tier: EggTier; label: string; steps: number; attacks: number; prize: string }[] = [
-  { tier: 'bronze', label: 'Bronze', steps: 10000, attacks: 0, prize: 'Uncommon or Rare, or maybe a surprise' },
-  { tier: 'silver', label: 'Silver', steps: 25000, attacks: 5, prize: 'Epic or Legendary, or likely a surprise' },
-  { tier: 'gold', label: 'Gold', steps: 50000, attacks: 15, prize: 'A guaranteed surprise' },
+  { tier: 'bronze', label: 'Bronze', steps: 5000, attacks: 0, prize: 'Uncommon or Rare, or maybe a surprise' },
+  { tier: 'silver', label: 'Silver', steps: 12000, attacks: 5, prize: 'Epic or Legendary, or likely a surprise' },
+  { tier: 'gold', label: 'Gold', steps: 25000, attacks: 10, prize: 'A guaranteed surprise' },
 ];
 /** The tier you're on track for right now (what the server will give you). */
 export function tierFor(steps: number, attacks: number): EggTier | null {
@@ -321,7 +321,7 @@ function bossAct(t: RaidTurn, rng: Rng) {
 
 /* ---------------- Saving your garden (while it's frozen) ---------------- */
 /** Every this many of your own event steps frees one of your garden sprites from the ice. */
-export const FREE_STEPS = 2500;
+export const FREE_STEPS = 1500;
 export const freedCount = (eventSteps: number) => Math.floor(Math.max(0, eventSteps) / FREE_STEPS);
 /** Steps until your next sprite breaks free. */
 export const stepsToFree = (eventSteps: number) => FREE_STEPS - (Math.max(0, eventSteps) % FREE_STEPS);
