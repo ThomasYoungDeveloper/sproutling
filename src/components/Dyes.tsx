@@ -44,6 +44,7 @@ const DYE_IMAGES: Partial<Record<Skin, number>> = {
   galaxy: require('../../assets/dyes/galaxy.png'),
   ancient: require('../../assets/dyes/ancient.png'),
   harvest: require('../../assets/dyes/harvest.png'),
+  rainbow: require('../../assets/dyes/rainbow.png'),
 };
 
 /** A dye bottle: its liquid shows the skin (Shadow holds shadow, Galaxy holds stars), its shape shows the rarity. */

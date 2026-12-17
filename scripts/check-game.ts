@@ -896,7 +896,8 @@ console.log('\nEgg basket');
   for (let i = 0; i < 3000; i++) { const d = Dy.dyeOfDay(`2027-01-${i}`); if (d) { days++; if (d.rarity !== 'common' && d.rarity !== 'uncommon') rare++; } }
   ok(Math.abs(days / 3000 - 1 / 3) < 0.03, `about 1 day in 3 is a dye day (${(days / 30).toFixed(1)}%)`);
   ok(Math.abs(rare / days - 0.34) < 0.05, 'about a third of shop dyes are rare or better');
-  ok(!Dy.DYES.some((d: any) => ['silver', 'gold', 'rainbow'].includes(d.skin)), 'Silver, Gold and Rainbow stay hatch-only');
+  ok(!Dy.DYES.some((d: any) => ['silver', 'gold'].includes(d.skin)), 'Silver and Gold stay hatch-only');
+  ok(Dy.dyeOf('rainbow')?.rarity === 'mythic' && Dy.DYE_PRICE.mythic > Dy.DYE_PRICE.legendary && Dy.WHEEL_DYE_ODDS.mythic === 0, 'Rainbow is a pricey Mythic shop dye, never from the Wheel');
   let day = ''; for (let i = 0; i < 50 && !day; i++) if (Dy.dyeOfDay(`2027-02-${i}`)) day = `2027-02-${i}`;
   const d = Dy.dyeOfDay(day);
   const base = { ...R, coins: 20000, items: {}, boughtDye: undefined };

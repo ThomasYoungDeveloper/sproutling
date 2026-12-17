@@ -352,7 +352,7 @@ export function openChestById(s: GameState, chestId: string, rng: Rng = defaultR
   if (potions.small) next = addPotions(next, 'small', potions.small);
   if (potions.full) next = addPotions(next, 'full', potions.full);
   if (chest.kind === 'rainbow') {
-    const dye = rng() < 0.5 ? rollDye(rng, { common: 0, uncommon: 0, rare: 0, epic: 80, legendary: 20 }) : null;
+    const dye = rng() < 0.5 ? rollDye(rng, { common: 0, uncommon: 0, rare: 0, epic: 80, legendary: 20, mythic: 0 }) : null;
     if (dye) { next = addDye(next, dye.skin); result.dye = dye.skin; }
   }
   // Bonus prizes (Lucky Cat): sometimes an extra handful of coins.
