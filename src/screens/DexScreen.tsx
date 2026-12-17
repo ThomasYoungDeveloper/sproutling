@@ -75,7 +75,7 @@ const FILTER_HINT = {
   mono: 'Ink hatches from about 1 in 20 eggs.',
   silver: 'Silver hatches from about 1 in 33 eggs. Nursery eggs make it more likely.',
   gold: 'Gold hatches from about 1 in 67 eggs. Breed two skinned pets for better odds.',
-  rainbow: 'The rarest style: about 1 in 200 eggs, or a Mythic Rainbow Dye when the shop has one.',
+  rainbow: 'The rarest style: about 1 in 200 eggs, or a Mythic Rainbow Dye (rare in the shop, or a Lucky Wheel jackpot).',
   shiny: 'Shiny pets sparkle. Keep hatching!',
 } as Record<DexFilter, string>;
 

@@ -6,7 +6,7 @@ import { dailyQuests } from './scoring';
 import { addPotions } from './hp';
 import { CRYSTAL } from './powerups';
 import { COSMETICS, grantCosmetic, owns, type Cosmetic } from './cosmetics';
-import { addDye, rollDye, type Dye } from './dyes';
+import { addDye, dyeOf, rollDye, type Dye } from './dyes';
 
 /**
  * The Lucky Wheel: finish your 3 daily habit quests to earn one spin a day.
@@ -27,7 +27,9 @@ export interface WheelSlot {
 }
 
 /** In wheel order, clockwise from the top. 16 slices with repeats; each prize's total odds are unchanged. */
-export const JACKPOT_COINS = 1000;
+/** The jackpot is the best prize on the wheel: a huge pile of coins or a Mythic Rainbow Dye, half and half. */
+export const JACKPOT_COINS = 9999;
+export const JACKPOT_DYE_CHANCE = 0.5;
 export const SLOTS: WheelSlot[] = [
   { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
   { kind: 'egg', label: 'Egg', sub: 'RARE', odds: 1.5, color: '#F2617A' },
@@ -36,7 +38,7 @@ export const SLOTS: WheelSlot[] = [
   { kind: 'coins', label: '40', sub: 'coins', coins: 40, odds: 9, color: '#FFE9A8' },
   { kind: 'outfit', label: 'Outfit', odds: 5, color: '#FFC2D6' },
   { kind: 'crystal', label: 'Crystal', odds: 4.5, color: '#B9E4F5' },
-  { kind: 'coins', label: '1,000', sub: 'JACKPOT', coins: JACKPOT_COINS, jackpot: true, odds: 1, color: '#FFD84D' },
+  { kind: 'coins', label: 'JACKPOT', sub: 'JACKPOT', coins: JACKPOT_COINS, jackpot: true, odds: 1, color: '#FFD84D' },
   { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
   { kind: 'dye', label: 'Dye', sub: 'RARE', odds: 6, color: '#6E56CF' },
   { kind: 'coins', label: '150', sub: 'coins', coins: 150, odds: 6, color: '#FFB547' },
@@ -55,7 +57,7 @@ export type Prize =
   | { kind: 'potion' }
   | { kind: 'crystal' }
   | { kind: 'outfit'; item: Cosmetic }
-  | { kind: 'dye'; dye: Dye }
+  | { kind: 'dye'; dye: Dye; jackpot?: boolean }
   | { kind: 'egg'; rarity: Rarity; overflow: boolean };
 
 /** Spins earned today: 1 once all 3 habit quests are done. */
@@ -108,7 +110,11 @@ export function spin(s: GameState, rng: Rng = defaultRng): { state: GameState; s
   const slot = pickSlot(rng);
   const sl = SLOTS[slot];
   let prize: Prize;
-  if (sl.kind === 'coins') {
+  if (sl.jackpot && rng() < JACKPOT_DYE_CHANCE) {
+    const dye = dyeOf('rainbow')!;
+    next = addDye(next, dye.skin as Skin);
+    prize = { kind: 'dye', dye, jackpot: true };
+  } else if (sl.kind === 'coins') {
     next = { ...next, coins: next.coins + sl.coins! };
     prize = { kind: 'coins', coins: sl.coins!, jackpot: !!sl.jackpot };
   } else if (sl.kind === 'potion') {

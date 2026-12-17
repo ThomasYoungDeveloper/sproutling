@@ -897,7 +897,7 @@ console.log('\nEgg basket');
   ok(Math.abs(days / 3000 - 1 / 3) < 0.03, `about 1 day in 3 is a dye day (${(days / 30).toFixed(1)}%)`);
   ok(Math.abs(rare / days - 0.34) < 0.05, 'about a third of shop dyes are rare or better');
   ok(!Dy.DYES.some((d: any) => ['silver', 'gold'].includes(d.skin)), 'Silver and Gold stay hatch-only');
-  ok(Dy.dyeOf('rainbow')?.rarity === 'mythic' && Dy.DYE_PRICE.mythic > Dy.DYE_PRICE.legendary && Dy.WHEEL_DYE_ODDS.mythic === 0, 'Rainbow is a pricey Mythic shop dye, never from the Wheel');
+  ok(Dy.dyeOf('rainbow')?.rarity === 'mythic' && Dy.DYE_PRICE.mythic > Dy.DYE_PRICE.legendary && Dy.WHEEL_DYE_ODDS.mythic === 0, 'Rainbow is a pricey Mythic dye, never a normal Wheel dye');
   let day = ''; for (let i = 0; i < 50 && !day; i++) if (Dy.dyeOfDay(`2027-02-${i}`)) day = `2027-02-${i}`;
   const d = Dy.dyeOfDay(day);
   const base = { ...R, coins: 20000, items: {}, boughtDye: undefined };
@@ -917,7 +917,7 @@ console.log('\nEgg basket');
 {
   const Wh = require('../src/game/wheel');
   ok(Math.abs(Wh.SLOTS.reduce((a: number, b: any) => a + b.odds, 0) - 100) < 1e-9, 'wheel odds add up to 100');
-  ok(Wh.SLOTS.length === 16 && Wh.SLOTS.filter((x: any) => x.jackpot).length === 1 && Wh.JACKPOT_COINS === 1000, 'a 16-slice wheel with one 1,000-coin jackpot');
+  ok(Wh.SLOTS.length === 16 && Wh.SLOTS.filter((x: any) => x.jackpot).length === 1 && Wh.JACKPOT_COINS === 9999, 'a 16-slice wheel with one jackpot');
   let g = { ...R, wheel: undefined } as any;
   g = A.updateToday(g, (d: any) => ({ ...d, steps: 0, water: 0, sleepHours: 0 }));
   ok(Wh.spinsLeft(g) === 0 && !Wh.spin(g), 'no spin until the 3 habits are done');
@@ -929,6 +929,9 @@ console.log('\nEgg basket');
   const counts: Record<string, number> = {};
   for (let i = 0; i < 4000; i++) { const x = Wh.spin(g, rq); counts[x.prize.kind] = (counts[x.prize.kind] ?? 0) + 1; }
   ok(Math.abs((counts.dye ?? 0) / 4000 - 0.06) < 0.015 && Math.abs((counts.egg ?? 0) / 4000 - 0.03) < 0.012, 'dyes about 6%, eggs about 3%');
+  { let gotCoins = false, gotRainbow = false;
+    for (let i = 0; i < 6000 && !(gotCoins && gotRainbow); i++) { const x = Wh.spin(g, rq); if (x.slot === Wh.SLOTS.findIndex((q: any) => q.jackpot)) { if (x.prize.kind === 'coins' && x.prize.coins === 9999 && x.prize.jackpot) gotCoins = true; if (x.prize.kind === 'dye' && x.prize.dye.skin === 'rainbow' && x.prize.jackpot) gotRainbow = true; } }
+    ok(gotCoins && gotRainbow, 'the jackpot is 9,999 coins or a Rainbow Dye'); }
   let gotDye = false, gotEgg = false;
   for (let i = 0; i < 400 && !(gotDye && gotEgg); i++) { const x = Wh.spin(g, rq); if (x.prize.kind === 'dye') gotDye = Object.keys(x.state.items).some((k) => k.endsWith(' Dye')); if (x.prize.kind === 'egg') gotEgg = x.state.eggs.length > g.eggs.length || x.state.coins > g.coins; }
   ok(gotDye && gotEgg, 'dye and egg prizes land in the Bag and the Eggs tab');

@@ -60,7 +60,7 @@ function WheelDisc({ size }: { size: number }) {
 /** The picture in each slice, laid over the wheel and turning with it (the top of each picture faces outward). */
 function SlotArt({ sl, box }: { sl: (typeof Wh.SLOTS)[number]; box: number }) {
   const s = box * (sl.kind === 'coins' ? 0.62 : 0.88);
-  if (sl.kind === 'coins') return sl.jackpot ? <CoinBundle size={s * 1.15} /> : <Image source={COIN_PILE} style={{ width: s, height: s }} resizeMode="contain" />;
+  if (sl.kind === 'coins') return sl.jackpot ? <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}><CoinBundle size={s * 0.95} /><View style={{ marginLeft: -s * 0.3 }}><DyeIcon skin="rainbow" size={s * 0.55} /></View></View> : <Image source={COIN_PILE} style={{ width: s, height: s }} resizeMode="contain" />;
   if (sl.kind === 'potion') return <PotionIcon kind="small" size={s} />;
   if (sl.kind === 'crystal') return <CrystalIcon size={s * 0.85} />;
   if (sl.kind === 'outfit') return <ItemIcon id="wizard" size={s} />;
@@ -79,7 +79,7 @@ function WheelPictures({ size }: { size: number }) {
         return (
           <View key={i} style={{ position: 'absolute', left: c + rr * Math.cos(a) - box / 2, top: c + rr * Math.sin(a) - box / 2, width: box, height: box, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${i * SEG}deg` }] }}>
             <SlotArt sl={sl} box={box} />
-            {sl.kind === 'coins' ? <Text style={[styles.slotNum, { fontSize: size * (sl.jackpot ? 0.04 : 0.045) }]}>{sl.label}</Text> : null}
+            {sl.kind === 'coins' ? <Text style={[styles.slotNum, { fontSize: size * (sl.jackpot ? 0.034 : 0.045) }, sl.jackpot && { color: '#7A2A08', letterSpacing: 0.5 }]} numberOfLines={1}>{sl.label}</Text> : null}
           </View>
         );
       })}
@@ -161,7 +161,7 @@ function PrizeArt({ prize }: { prize: Wh.Prize }) {
   if (prize.kind === 'potion') return <PotionIcon kind="small" size={110} />;
   if (prize.kind === 'crystal') return <CrystalIcon size={110} />;
   if (prize.kind === 'outfit') return <ItemIcon id={prize.item.id} size={130} />;
-  if (prize.kind === 'dye') return <DyeIcon skin={prize.dye.skin} size={96} />;
+  if (prize.kind === 'dye') return <DyeIcon skin={prize.dye.skin} size={prize.jackpot ? 120 : 96} />;
   return <EggSprite rarity={prize.rarity} size={130} />;
 }
 
@@ -170,6 +170,7 @@ function prizeText(p: Wh.Prize): { kicker: string; title: string; body?: string;
   if (p.kind === 'potion') return { kicker: 'YOU WON', title: 'Small Potion', body: 'It’s in your Bag.' };
   if (p.kind === 'crystal') return { kicker: 'YOU WON', title: 'Training Crystal', body: 'Use it from a pet’s page.' };
   if (p.kind === 'outfit') return { kicker: 'NEW LOOK', title: p.item.name, body: 'Put it on from Style.', tag: { text: p.item.rarity.toUpperCase(), color: '#5C6F69' } };
+  if (p.kind === 'dye' && p.jackpot) return { kicker: 'JACKPOT!', title: Dy.dyeName(p.dye.skin), body: 'The rarest look in the game. It’s in your Bag.', tag: { text: 'MYTHIC', color: Dy.DYE_RARITY_COLOR.mythic } };
   if (p.kind === 'dye') return { kicker: 'YOU WON A DYE', title: Dy.dyeName(p.dye.skin), body: 'It’s in your Bag.', tag: { text: Dy.DYE_RARITY_LABEL[p.dye.rarity].toUpperCase(), color: Dy.DYE_RARITY_COLOR[p.dye.rarity] } };
   return { kicker: 'MYSTERY EGG', title: `${RARITY_INFO[p.rarity].label} egg!`, body: p.overflow ? 'Your basket is full. Pick an egg to leave behind on the Eggs tab.' : 'It’s in your Eggs tab.', tag: { text: RARITY_INFO[p.rarity].label.toUpperCase(), color: RARITY_INFO[p.rarity].color } };
 }
@@ -219,7 +220,7 @@ function CoinRain({ amount, width, height }: { amount: number; width: number; he
 function WinScreen({ prize, left, onAgain, onClose }: { prize: Wh.Prize; left: number; onAgain: () => void; onClose: () => void }) {
   const { width, height } = useScreenSize();
   const t = prizeText(prize);
-  const jackpot = prize.kind === 'coins' && prize.jackpot;
+  const jackpot = (prize.kind === 'coins' || prize.kind === 'dye') && !!prize.jackpot;
   const coins = prize.kind === 'coins';
   const rare = jackpot || prize.kind === 'dye' || prize.kind === 'egg';
   const pop = useRef(new Animated.Value(0)).current;
@@ -377,7 +378,7 @@ export function WheelSheet({ onClose }: { onClose: () => void }) {
         <Pressable onPress={() => setShowOdds((v) => !v)} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.oddsLink}>{showOdds ? 'Hide odds' : 'Odds'}</Text>
         </Pressable>
-        {showOdds ? <Text style={styles.odds}>Coins 59% · jackpot (1,000 coins) 1% · potion 12% · outfit 10% · crystal 9% · dye 6% · egg 3%. Dye and egg rarity are rolled after the spin.</Text> : null}
+        {showOdds ? <Text style={styles.odds}>Coins 59% · jackpot 1% (9,999 coins or a Rainbow Dye) · potion 12% · outfit 10% · crystal 9% · dye 6% · egg 3%. Dye and egg rarity are rolled after the spin.</Text> : null}
       </ScrollView>
     </View>
   );

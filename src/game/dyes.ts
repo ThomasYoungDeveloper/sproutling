@@ -6,7 +6,7 @@ import * as A from './actions';
 /**
  * Dyes give one pet a skin for good. They show up in the shop's featured spot about 1 day in 3,
  * come from the Lucky Wheel and events, and sit in the Bag until used. Silver and Gold are hatch-only. Rainbow is a
- * Mythic dye: shop only, rare and pricey (it never comes from the Wheel).
+ * Mythic dye: rare and pricey in the shop, or half of the Lucky Wheel's jackpots (never a normal Wheel dye).
  */
 export type DyeRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
