@@ -57,10 +57,10 @@ export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () =>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
           {empty ? <Text style={font.small}>Nothing here yet. Walks, chests and adventures fill your bag with potions, crystals and treasures.</Text> : null}
           {dyes.length ? (
-            <Section title="Dyes" hint="Gives one pet that skin for good.">
+            <Section title="Dyes to use" hint="Tap Use, then pick a sprite. It keeps that look for good.">
               {dyes.map((d) => (
                 <Pressable key={d.skin} onPress={() => setDyeFor(d.skin)} accessibilityRole="button" accessibilityLabel={`Use ${Dy.dyeName(d.skin)}`}>
-                  <Item icon={<DyeIcon skin={d.skin} size={22} />} name={Dy.dyeName(d.skin)} count={Dy.dyesOwned(state, d.skin)} text={`${Dy.DYE_RARITY_LABEL[d.rarity]} · tap to use`} />
+                  <Item icon={<DyeIcon skin={d.skin} size={22} />} name={Dy.dyeName(d.skin)} count={Dy.dyesOwned(state, d.skin)} text={`${Dy.DYE_RARITY_LABEL[d.rarity]} · you have ${Dy.dyesOwned(state, d.skin)}`} action="Use" />
                 </Pressable>
               ))}
             </Section>
@@ -117,20 +117,26 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function Item({ icon, name, count, text }: { icon: React.ReactNode; name: string; count: number; text?: string }) {
+function Item({ icon, name, count, text, action }: { icon: React.ReactNode; name: string; count: number; text?: string; action?: string }) {
   return (
     <View style={styles.item} accessible accessibilityLabel={`${name}, ${count}${text ? `. ${text}` : ''}`}>
       <View style={styles.icon}>{icon}</View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.name}>{name}</Text>
-        {text ? <Text style={font.small}>{text}</Text> : null}
+        <Text style={styles.name} numberOfLines={1}>{name}</Text>
+        {text ? <Text style={font.small} numberOfLines={1}>{text}</Text> : null}
       </View>
-      <Text style={styles.count}>×{count}</Text>
+      {action ? (
+        <View style={styles.use}><Text style={styles.useText}>{action}</Text></View>
+      ) : (
+        <Text style={styles.count}>×{count}</Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  use: { backgroundColor: '#2EB88A', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, minHeight: 36, justifyContent: 'center' },
+  useText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(24,30,48,0.5)', justifyContent: 'flex-end', alignItems: 'center', zIndex: 60 },
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: space.lg, paddingTop: 10, gap: space.md, width: '100%', maxWidth: 560, maxHeight: '88%' },
   grab: { width: 44, height: 5, borderRadius: 999, backgroundColor: colors.line, alignSelf: 'center' },

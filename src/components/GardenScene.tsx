@@ -16,6 +16,7 @@ import { freedCount, FREE_STEPS } from '../game/raid';
 import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
+import * as Dy from '../game/dyes';
 import PetSheet from './PetSheet';
 import { Icon } from './Icon';
 import { buzz, PopIn, RollingNumber } from './fx';
@@ -888,7 +889,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
     ) : (
       <View style={styles.dock}>
         <DockButton label="Style" icon="palette" color="#7A55E0" bg="#F1EBFC" onPress={() => onDressUp?.()} />
-        <DockButton label="Bag" icon="bag" color="#D9732E" bg="#FDEFE3" onPress={() => overlay.open(<BagSheet onClose={overlay.close} />)} />
+        <DockButton label="Bag" icon="bag" color="#D9732E" bg="#FDEFE3" badge={Dy.ownedDyes(state).reduce((n, d) => n + Dy.dyesOwned(state, d.skin), 0) || undefined} onPress={() => overlay.open(<BagSheet onClose={overlay.close} />)} />
         <DockButton
           label="Garden"
           icon="sprout"

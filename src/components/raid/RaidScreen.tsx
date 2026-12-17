@@ -28,6 +28,8 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
   const [turn, setTurn] = useState(false);
   const [strike, setStrike] = useState(() => (raid?.local.strikeDmg ?? 0) > 0);
   const [eggMsg, setEggMsg] = useState<string | null>(null);
+  const [howTo, setHowTo] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     raid?.setLive(true);
@@ -44,9 +46,12 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
   const art = Math.min(W - 40, height * 0.36, 360);
 
   if (turn && st) {
-    // The sprites you saved from the ice (your garden team) fight first; your battle team fills any gaps.
-    const ids = [...G.gardenPets(state).map((p) => p.id), ...defaultTeam(state)].filter((id, i, a) => a.indexOf(id) === i);
+    // The team you picked fights; without a pick, the sprites you saved (your garden) go first and your battle team fills gaps.
+    // Your picked sprites fight. A backup steps in only for one that has Frostbite.
     const bitten = frostbitten(local, dayKey, daySteps);
+    const picked = battleTeamIds(state, local.team).slice(0, 3);
+    const backups = battleTeamIds(state).filter((id) => !picked.includes(id) && !bitten.includes(id));
+    const ids = [...picked.filter((id) => !bitten.includes(id)), ...backups.slice(0, picked.filter((id) => bitten.includes(id)).length)];
     const pets = ids.map((id) => state.pets.find((p) => p.id === id)).filter(Boolean) as typeof state.pets;
     const struck = !!st.me?.struckAt && st.me.struckAt !== local.struckSeen;
     return (
@@ -57,6 +62,8 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
         form={formFor(st.bossDmg, st.bossMax)}
         bossLeft={st.bossMax - st.bossDmg}
         bossMax={st.bossMax}
+        guide={!local.guideSeen}
+        onGuideDone={() => raid.setLocal((l) => ({ ...l, guideSeen: true }))}
         onDone={async (dmg, knocked) => {
           raid.setLocal((l) => ({
             ...l,
@@ -116,6 +123,9 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
             </Pressable>
             {phase === 'ice' || phase === 'fight' ? (
               <View style={styles.chips}>
+                <Pressable onPress={() => { buzz('light'); setHowTo(true); }} style={styles.howChip} accessibilityRole="button">
+                  <Text style={styles.howChipText}>How to play</Text>
+                </Pressable>
                 {st?.weak ? <Chip text="It’s weakening!" bg="#2EB88A" /> : null}
                 <Chip text="2X XP" bg="#E5A800" />
               </View>
@@ -216,6 +226,7 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
                       </View>
                     ) : null;
                   })}
+                  <TeamCard ids={battleTeamIds(state, local.team).slice(0, 3)} form={form} bitten={bitten} onChange={() => { buzz('light'); setPicking(true); }} />
                   <Button primary label={ready > 0 ? 'Attack!' : 'No attacks ready'} disabled={ready <= 0} onPress={() => { buzz('medium'); setTurn(true); }} style={{ alignSelf: 'stretch' }} />
                   <Text style={styles.hintCenter}>{ready > 0 ? `${ready} ${ready === 1 ? 'attack' : 'attacks'} ready` : 'Walk to earn your next attack'}{toNext ? ` · next one in ${fmt(toNext)} steps` : ''}</Text>
                 </>
@@ -271,6 +282,148 @@ export default function RaidScreen({ onClose }: { onClose: () => void }) {
           )}
         </View>
       </ScrollView>
+      {howTo ? <HowToSheet phase={phase} onReplayGuide={() => raid.setLocal((l) => ({ ...l, guideSeen: false }))} onClose={() => setHowTo(false)} /> : null}
+      {picking ? (
+        <TeamPicker
+          initial={battleTeamIds(state, local.team).slice(0, 3)}
+          form={form}
+          onDone={(ids) => { raid.setLocal((l) => ({ ...l, team: ids })); setPicking(false); }}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** Your battle team: the sprites you picked, or (until you pick) your saved garden sprites, then your usual team. */
+function battleTeamIds(state: ReturnType<typeof useGame>['state'], picked?: string[]) {
+  const have = (id: string) => state.pets.some((p) => p.id === id);
+  const base = picked?.filter(have).length ? picked.filter(have) : [...G.gardenPets(state).map((p) => p.id), ...defaultTeam(state)];
+  return base.filter((id, i, a) => have(id) && a.indexOf(id) === i);
+}
+
+const isWeakPoint = (speciesId: string, form: FormId) => {
+  const el = SPECIES_BY_ID[speciesId]?.element;
+  return !!el && formWeakTo(form).includes(el as never);
+};
+
+function ElChip({ speciesId }: { speciesId: string }) {
+  const el = SPECIES_BY_ID[speciesId]?.element as keyof typeof ELEMENT_LABEL | undefined;
+  if (!el || !ELEMENT_LABEL[el]) return null;
+  return <Chip text={ELEMENT_LABEL[el]} bg={ELEMENT_COLOR[el]} />;
+}
+
+function TeamCard({ ids, form, bitten, onChange }: { ids: string[]; form: FormId; bitten: string[]; onChange: () => void }) {
+  const { state } = useGame();
+  const pets = ids.map((id) => state.pets.find((p) => p.id === id)).filter(Boolean) as typeof state.pets;
+  return (
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <Text style={[styles.cardKicker, { flex: 1 }]} numberOfLines={1}>YOUR BATTLE TEAM</Text>
+        <Pressable onPress={onChange} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change your battle team">
+          <Text style={styles.change}>Change</Text>
+        </Pressable>
+      </View>
+      <View style={styles.slots}>
+        {[0, 1, 2].map((i) => {
+          const p = pets[i];
+          if (!p) {
+            return (
+              <Pressable key={i} onPress={onChange} style={[styles.slot, styles.slotEmpty]} accessibilityRole="button" accessibilityLabel="Add a sprite to your team">
+                <Text style={styles.slotPlus}>+</Text>
+                <Text style={styles.slotAdd} numberOfLines={2}>Add a sprite</Text>
+              </Pressable>
+            );
+          }
+          return (
+            <Pressable key={p.id} onPress={onChange} style={styles.slot} accessibilityRole="button" accessibilityLabel={`${p.nickname}. Tap to change your team`}>
+              <PetSprite species={SPECIES_BY_ID[p.speciesId]} stage="adult" size={48} skin={p.skin} shiny={p.shiny} rays={false} noShadow />
+              <Text style={styles.slotName} numberOfLines={1}>{p.nickname}</Text>
+              <View style={styles.tags}>
+                {bitten.includes(p.id) ? <Chip text="Frostbite" bg="#8FC8FF" /> : isWeakPoint(p.speciesId, form) ? <Chip text="Weak point!" bg="#2EB88A" /> : <ElChip speciesId={p.speciesId} />}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function TeamPicker({ initial, form, onDone, onClose }: { initial: string[]; form: FormId; onDone: (ids: string[]) => void; onClose: () => void }) {
+  const { state } = useGame();
+  const insets = useSafeAreaInsets();
+  const { width } = useScreenSize();
+  const [sel, setSel] = useState<string[]>(initial);
+  const garden = useMemo(() => new Set(G.gardenPets(state).map((p) => p.id)), [state]);
+  const pets = useMemo(
+    () => [...state.pets].sort((a, b) => Number(isWeakPoint(b.speciesId, form)) - Number(isWeakPoint(a.speciesId, form)) || Number(garden.has(b.id)) - Number(garden.has(a.id)) || b.xp - a.xp),
+    [state.pets, form, garden],
+  );
+  const cols = width < 360 ? 2 : 3;
+  const toggle = (id: string) => {
+    buzz('light');
+    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 3 ? s : [...s, id]));
+  };
+  return (
+    <View style={styles.sheetRoot}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <View style={[styles.sheet, { top: insets.top + 40, paddingBottom: insets.bottom + 16 }]}>
+        <Text style={styles.sheetTitle}>Pick your team</Text>
+        <Text style={styles.small}>Choose up to 3. Weak point! sprites hit it hardest.</Text>
+        <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+          {pets.map((p) => {
+            const on = sel.includes(p.id);
+            return (
+              <Pressable key={p.id} onPress={() => toggle(p.id)} style={[styles.pick, { width: `${100 / cols - 3}%` }, on && styles.pickOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p.nickname}>
+                {on ? <View style={styles.check}><Text style={styles.checkText}>{sel.indexOf(p.id) + 1}</Text></View> : null}
+                <PetSprite species={SPECIES_BY_ID[p.speciesId]} stage="adult" size={52} skin={p.skin} shiny={p.shiny} rays={false} noShadow />
+                <Text style={styles.slotName} numberOfLines={1}>{p.nickname}</Text>
+                <View style={styles.tags}>
+                  <ElChip speciesId={p.speciesId} />
+                  {isWeakPoint(p.speciesId, form) ? <Chip text="Weak point!" bg="#2EB88A" /> : null}
+                  {garden.has(p.id) ? <Chip text="Garden" bg="#EEF3FA" /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Button primary label={sel.length ? `Done · ${sel.length} of 3` : 'Pick at least 1'} disabled={!sel.length} onPress={() => { buzz('success'); onDone(sel); }} style={{ alignSelf: 'stretch' }} />
+      </View>
+    </View>
+  );
+}
+
+function HowToSheet({ phase, onReplayGuide, onClose }: { phase: string; onReplayGuide: () => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [replayed, setReplayed] = useState(false);
+  const steps = [
+    { t: 'Walk', d: 'Your steps hit it all day, even when the app is closed.', c: '#2EB88A' },
+    { t: 'Battle', d: 'Walking earns you attacks. Use them to battle it with your team.', c: '#3B7DD8' },
+    { t: 'Together', d: 'Everyone’s hits add up. Help bring it down to earn a Frost Egg.', c: '#7B4FD0' },
+  ];
+  return (
+    <View style={styles.sheetRoot}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <View style={[styles.sheet, { bottom: 0, paddingBottom: insets.bottom + 16 }]}>
+        <Text style={styles.sheetTitle}>How to play</Text>
+        <Text style={styles.small}>The storm froze every garden, and something came out of it.</Text>
+        {steps.map((s, i) => (
+          <View key={s.t} style={styles.howRow}>
+            <View style={[styles.howNum, { backgroundColor: s.c }]}><Text style={styles.howNumText}>{i + 1}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.howT}>{s.t}</Text>
+              <Text style={styles.howD}>{s.d}</Text>
+            </View>
+          </View>
+        ))}
+        {phase === 'fight' ? (
+          <Pressable onPress={() => { onReplayGuide(); setReplayed(true); }} disabled={replayed} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[styles.change, { textAlign: 'center' }]}>{replayed ? 'The battle guide will show on your next attack' : 'Show the battle guide again'}</Text>
+          </Pressable>
+        ) : null}
+        <Button primary label="Got it" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+      </View>
     </View>
   );
 }
@@ -332,7 +485,7 @@ function Strike({ steps, dmg, phase, left, max, away, awayN, form, onDone }: { s
   );
 }
 
-const LIGHT = ['#E5A800', '#E3A800', '#5DBB63', '#4FB985', '#3FB8C9', '#2EB88A', '#FF8A4C'];
+const LIGHT = ['#EEF3FA', '#8FC8FF', '#E5A800', '#E3A800', '#5DBB63', '#4FB985', '#3FB8C9', '#2EB88A', '#FF8A4C'];
 function Chip({ text, bg }: { text: string; bg: string }) {
   return <View style={[styles.chip, { backgroundColor: bg }]}><Text style={[styles.chipText, LIGHT.includes(bg) && { color: '#1B2E5A' }]}>{text}</Text></View>;
 }
@@ -381,6 +534,29 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 12, gap: 6 },
   cardKicker: { fontSize: 11.5, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5 },
   teamRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  howChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 2, borderColor: '#3B7DD8', backgroundColor: '#FFFFFF', minHeight: 28, justifyContent: 'center' },
+  howChipText: { color: '#3B7DD8', fontSize: 12, fontWeight: '900' },
+  change: { color: '#3B7DD8', fontSize: 15, fontWeight: '900' },
+  slots: { flexDirection: 'row', gap: 8, backgroundColor: '#EEF3FA', borderRadius: 16, padding: 8 },
+  slot: { flex: 1, minWidth: 0, backgroundColor: '#FFFFFF', borderRadius: 14, paddingVertical: 6, paddingHorizontal: 4, alignItems: 'center', minHeight: 112, justifyContent: 'center' },
+  slotEmpty: { backgroundColor: 'transparent', borderWidth: 2, borderStyle: 'dashed', borderColor: '#9FB3D1' },
+  slotPlus: { fontSize: 26, fontWeight: '900', color: '#5B7AAE', lineHeight: 28 },
+  slotAdd: { fontSize: 12.5, fontWeight: '900', color: '#5B7AAE', textAlign: 'center' },
+  slotName: { fontSize: 12.5, fontWeight: '900', color: '#1B2E5A', maxWidth: '100%' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, justifyContent: 'center', marginTop: 3 },
+  sheetRoot: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,20,45,0.55)', zIndex: 120 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#F4F7FC', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10 },
+  sheetTitle: { fontSize: 22, fontWeight: '900', color: '#1B2E5A' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-start', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 4 },
+  pick: { backgroundColor: '#FFFFFF', borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', borderWidth: 3, borderColor: 'transparent' },
+  pickOn: { borderColor: '#3B7DD8' },
+  check: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: '#3B7DD8', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  checkText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  howRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 },
+  howNum: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  howNumText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  howT: { fontSize: 16, fontWeight: '900', color: '#1B2E5A' },
+  howD: { fontSize: 14, fontWeight: '700', color: '#3C4A63', lineHeight: 19 },
   teamCell: { flexGrow: 1, flexBasis: 64, maxWidth: 96, alignItems: 'center', borderRadius: 14, borderWidth: 2, paddingVertical: 5, overflow: 'hidden' },
   teamFree: { backgroundColor: '#FFFFFF', borderColor: '#2EB88A' },
   teamIced: { backgroundColor: '#E3F2FF', borderColor: '#8FC8FF' },

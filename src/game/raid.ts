@@ -268,6 +268,8 @@ export function act(t0: RaidTurn, a: TurnAction, rng: Rng = defaultRng): RaidTur
     if (t.roar > 0) t.roar--;
     if (t.rally > 0) t.rally--;
   }
+  // Swapping is free: it doesn't use a move or bring its strike-back closer.
+  if (a.type === 'swap') return t;
   t.movesLeft--;
   t.charge++;
   if (t.charge >= CHARGE_EVERY) {

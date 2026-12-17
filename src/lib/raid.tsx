@@ -30,6 +30,10 @@ interface RaidLocal {
   frostbite: Record<string, { day: string; steps: number }>;
   /** Last struck time already shown. */
   struckSeen?: string;
+  /** The first-battle guide was shown. */
+  guideSeen?: boolean;
+  /** The battle team you picked (pet ids, up to 3). Empty means saved garden sprites first. */
+  team?: string[];
 }
 const KEY = `sproutling/raid/${RAID_ID}`;
 const EMPTY: RaidLocal = { strikeSteps: 0, strikeDmg: 0, frostbite: {} };

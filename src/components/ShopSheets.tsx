@@ -267,6 +267,8 @@ function DyeFeature({ onUse }: { onUse: (skin: Skin) => void }) {
     }
     buzz('success', 'coin');
     apply(() => r.state);
+    // Straight to "who gets it?" (Not now keeps it in the Bag).
+    setTimeout(() => onUse(d.skin), 250);
   };
   return (
     <View style={styles.dyeCard}>

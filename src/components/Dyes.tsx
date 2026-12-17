@@ -104,8 +104,8 @@ export function UseDyeSheet({ skin, onClose }: { skin: Skin; onClose: () => void
           </PopIn>
         ) : (
           <>
-            <Text style={styles.title}>Give a pet the {info.label} look</Text>
-            <Text style={styles.body}>It’s theirs to keep. One dye, one pet, so choose wisely. You have {have}.</Text>
+            <Text style={styles.title}>Who gets the {info.label} look?</Text>
+            <Text style={styles.body}>It’s theirs to keep. One dye, one pet, so choose wisely. You have {have}. Not now keeps it in your Bag.</Text>
             {pet && sp ? (
               <View style={styles.compare}>
                 <View style={styles.col}>

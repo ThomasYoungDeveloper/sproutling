@@ -16,13 +16,16 @@ import { TitanArt, Snow, ElementRain } from './RaidArt';
  * One raid turn: 6 moves at your own pace (no timer). The boss charges up while you act and, every third
  * move, unleashes one of four attacks you can't see coming. Your damage goes to everyone's shared bar.
  */
-export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLeft, bossMax, onDone, onClose }: {
+export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLeft, bossMax, guide, onGuideDone, onDone, onClose }: {
   pets: OwnedPet[];
   frostbitten: string[];
   struck: boolean;
   form: FormId;
   bossLeft: number;
   bossMax: number;
+  /** Show the 3-card battle guide first (first battle, or from How to play). */
+  guide?: boolean;
+  onGuideDone?: () => void;
   onDone: (dmg: number, knocked: string[]) => Promise<{ ok: boolean; dmg?: number; why?: string }>;
   onClose: () => void;
 }) {
@@ -37,6 +40,12 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
   const W = Math.min(width, 520);
   const bossSize = Math.min(W * 0.95, height * 0.34, 380);
   const me = t.team[t.active];
+  const [gStep, setGStep] = useState(guide ? 0 : -1);
+  const nextGuide = () => {
+    buzz('light');
+    if (gStep >= GUIDE.length - 1) { setGStep(-1); onGuideDone?.(); } else setGStep(gStep + 1);
+  };
+  const ring = (k: 'moves' | 'team') => (gStep >= 0 && GUIDE[gStep].ring === k ? styles.ring : null);
 
   const doAct = (a: TurnAction) => {
     const n = act(t, a);
@@ -123,7 +132,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
             </View>
           </View>
 
-          <View style={styles.team}>
+          <View style={[styles.team, ring('team')]}>
             {t.team.map((s, i) => {
               const sp = SPECIES_BY_ID[s.speciesId];
               const dead = s.hp <= 0;
@@ -134,7 +143,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
                   onPress={() => doAct({ type: 'swap', to: i })}
                   style={[styles.mate, i === t.active && styles.mateOn, dead && { opacity: 0.4 }, boss && boss.target === s.name && styles.mateHit]}
                   accessibilityRole="button"
-                  accessibilityLabel={`${s.name}, ${s.hp} of ${s.maxHp} health${i === t.active ? ', fighting now' : dead ? ', knocked out' : ', tap to swap in (uses a move)'}`}
+                  accessibilityLabel={`${s.name}, ${s.hp} of ${s.maxHp} health${i === t.active ? ', fighting now' : dead ? ', knocked out' : ', tap to swap in (free)'}`}
                 >
                   <PetSprite species={sp} stage="baby" size={52} shiny={s.shiny} skin={s.skin} rays={false} noShadow />
                   <Text style={styles.mateName} numberOfLines={1}>{s.name}</Text>
@@ -155,7 +164,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
 
           {!t.done ? (
             <View style={{ gap: 8 }}>
-              <View style={styles.moves}>
+              <View style={[styles.moves, ring('moves')]}>
                 {movesFor(me).map((m, i) => {
                   const b = typeBonus(m.element, form);
                   return (
@@ -174,7 +183,7 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
                   <Text style={styles.moveName}>Rally</Text><Text style={styles.moveSub}>Harder hits for 2 moves</Text>
                 </Pressable>
               </View>
-              <Text style={styles.foot}>No timer. Take your time. Tap a teammate to swap them in.</Text>
+              <Text style={styles.foot}>No timer. Take your time. Tap a teammate to swap them in. Swapping is free.</Text>
             </View>
           ) : (
             <View style={styles.end}>
@@ -189,9 +198,33 @@ export default function RaidTurnScreen({ pets, frostbitten, struck, form, bossLe
           )}
         </View>
       </ScrollView>
+      {gStep >= 0 ? (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => {}} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <View style={[styles.guide, { top: insets.top + 56, width: Math.min(W - 32, 440) }]}>
+            <Text style={styles.guideKicker}>HOW TO BATTLE</Text>
+            <Text style={styles.guideTitle}>{GUIDE[gStep].title}</Text>
+            <Text style={styles.guideBody}>{GUIDE[gStep].body}</Text>
+            <View style={styles.guideFoot}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {GUIDE.map((_, i) => <View key={i} style={[styles.dot, i === gStep && { backgroundColor: '#3B7DD8' }]} />)}
+              </View>
+              <Pressable onPress={nextGuide} style={styles.guideBtn} accessibilityRole="button">
+                <Text style={styles.guideBtnText}>{gStep === GUIDE.length - 1 ? 'Let’s go!' : 'Next'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
+
+const GUIDE: { title: string; body: string; ring: 'moves' | 'team' }[] = [
+  { title: 'Your team gets 6 moves', body: 'Tap a move to hit it. Every hit wears down everyone’s bar.', ring: 'moves' },
+  { title: 'Find its weak point', body: 'Moves marked Weak point! hit hardest. Use them back to back for a combo.', ring: 'moves' },
+  { title: 'Watch out!', body: 'Every few moves it strikes back. Shield to block it.\n\nTap a teammate to swap them in. Swapping is free, so it won’t use a move.', ring: 'team' },
+];
 
 const styles = StyleSheet.create({
   root: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#9CC9F0', zIndex: 95 },
@@ -238,5 +271,14 @@ const styles = StyleSheet.create({
   endTitle: { fontSize: 20, fontWeight: '900', color: '#1B2E5A', textAlign: 'center' },
   endBig: { fontSize: 38, fontWeight: '900', color: '#D62839' },
   endSub: { fontSize: 13, fontWeight: '800', color: '#5A6F8F', textAlign: 'center' },
+  ring: { borderRadius: 16, borderWidth: 3, borderColor: '#FFD54A', padding: 3, margin: -6, shadowColor: '#FFD54A', shadowOpacity: 1, shadowRadius: 12 },
+  guide: { position: 'absolute', alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 22, padding: 16, gap: 4, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+  guideKicker: { fontSize: 11.5, fontWeight: '900', color: '#7B4FD0', letterSpacing: 0.5 },
+  guideTitle: { fontSize: 20, fontWeight: '900', color: '#1B2E5A' },
+  guideBody: { fontSize: 14.5, fontWeight: '700', color: '#3C4A63', lineHeight: 20 },
+  guideFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E6' },
+  guideBtn: { backgroundColor: '#2EB88A', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+  guideBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
   endWarn: { fontSize: 12.5, fontWeight: '800', color: '#8A2A2A', textAlign: 'center' },
 });
