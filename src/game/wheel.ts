@@ -19,23 +19,32 @@ export interface WheelSlot {
   label: string;
   sub?: string;
   coins?: number;
+  /** The shiny jackpot slice. */
+  jackpot?: boolean;
   /** Chance out of 100. */
   odds: number;
   color: string;
 }
 
-/** In wheel order, clockwise from the top. */
+/** In wheel order, clockwise from the top. 16 slices with repeats; each prize's total odds are unchanged. */
+export const JACKPOT_COINS = 1000;
 export const SLOTS: WheelSlot[] = [
-  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 22, color: '#FFE27A' },
-  { kind: 'outfit', label: 'Outfit', odds: 10, color: '#FFC2D6' },
+  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
+  { kind: 'egg', label: 'Egg', sub: 'RARE', odds: 1.5, color: '#F2617A' },
   { kind: 'coins', label: '75', sub: 'coins', coins: 75, odds: 13, color: '#FFD24D' },
-  { kind: 'potion', label: 'Potion', odds: 12, color: '#F7B3C6' },
-  { kind: 'coins', label: '300', sub: 'JACKPOT', coins: 300, odds: 1, color: '#E8590C' },
-  { kind: 'crystal', label: 'Crystal', odds: 9, color: '#B9E4F5' },
-  { kind: 'coins', label: '40', sub: 'coins', coins: 40, odds: 18, color: '#FFE9A8' },
+  { kind: 'potion', label: 'Potion', odds: 6, color: '#F7B3C6' },
+  { kind: 'coins', label: '40', sub: 'coins', coins: 40, odds: 9, color: '#FFE9A8' },
+  { kind: 'outfit', label: 'Outfit', odds: 5, color: '#FFC2D6' },
+  { kind: 'crystal', label: 'Crystal', odds: 4.5, color: '#B9E4F5' },
+  { kind: 'coins', label: '1,000', sub: 'JACKPOT', coins: JACKPOT_COINS, jackpot: true, odds: 1, color: '#FFD84D' },
+  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
   { kind: 'dye', label: 'Dye', sub: 'RARE', odds: 6, color: '#6E56CF' },
   { kind: 'coins', label: '150', sub: 'coins', coins: 150, odds: 6, color: '#FFB547' },
-  { kind: 'egg', label: 'Egg', sub: 'RARE', odds: 3, color: '#F2617A' },
+  { kind: 'potion', label: 'Potion', odds: 6, color: '#F7B3C6' },
+  { kind: 'coins', label: '40', sub: 'coins', coins: 40, odds: 9, color: '#FFE9A8' },
+  { kind: 'egg', label: 'Egg', sub: 'RARE', odds: 1.5, color: '#F2617A' },
+  { kind: 'crystal', label: 'Crystal', odds: 4.5, color: '#B9E4F5' },
+  { kind: 'outfit', label: 'Outfit', odds: 5, color: '#FFC2D6' },
 ];
 
 export const EGG_ODDS: [Rarity, number][] = [['common', 55], ['uncommon', 28], ['rare', 12], ['epic', 4], ['legendary', 1]];
@@ -101,7 +110,7 @@ export function spin(s: GameState, rng: Rng = defaultRng): { state: GameState; s
   let prize: Prize;
   if (sl.kind === 'coins') {
     next = { ...next, coins: next.coins + sl.coins! };
-    prize = { kind: 'coins', coins: sl.coins!, jackpot: sl.coins! >= 300 };
+    prize = { kind: 'coins', coins: sl.coins!, jackpot: !!sl.jackpot };
   } else if (sl.kind === 'potion') {
     next = addPotions(next, 'small');
     prize = { kind: 'potion' };

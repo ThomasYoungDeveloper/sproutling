@@ -16,6 +16,7 @@ import { freedCount, FREE_STEPS } from '../game/raid';
 import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
+import { WheelButton } from './LuckyWheel';
 import * as Dy from '../game/dyes';
 import PetSheet from './PetSheet';
 import { Icon } from './Icon';
@@ -785,22 +786,24 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
       {trip && tripPet ? (
         <Pressable
           onPress={() => { buzz('light'); if (trip.done) advTag.collect(); else advTag.details(); }}
-          style={[styles.walkChip, { top: hudTop + 70 }, trip.done && styles.walkChipDone]}
+          style={[styles.walkChip, { top: hudTop + 70, maxWidth: screenW - 104 }, trip.done && styles.walkChipDone]}
           accessibilityRole="button"
           accessibilityLabel={trip.done ? `${tripPet.nickname} is home. See the loot` : `${tripPet.nickname} is on an adventure at ${trip.place.name}, home in ${Ex.formatLeft(trip.msLeft)}`}
         >
           <PetSprite species={SPECIES_BY_ID[tripPet.speciesId]} stage={stageFor(tripPet.xp)} size={26} rays={false} noShadow />
-          <View>
+          <View style={{ flexShrink: 1 }}>
             <Text style={[styles.walkText, trip.done && { color: '#5A3E00' }]} numberOfLines={1}>{trip.done ? `${tripPet.nickname} is home! Tap to see the loot` : `${tripPet.nickname} is on an adventure · home in ${Ex.formatLeft(trip.msLeft)}`}</Text>
             {!trip.done ? <View style={styles.walkTrack}><View style={[styles.walkFill, { width: `${Math.round(trip.pct * 100)}%`, backgroundColor: '#A67EE8' }]} /></View> : null}
           </View>
         </Pressable>
       ) : (
-        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={[styles.walkChip, { top: hudTop + 70 }]} accessibilityRole="button" accessibilityLabel="Send a sprite on an adventure">
+        <Pressable onPress={() => { buzz('light'); startWalk(); }} style={[styles.walkChip, { top: hudTop + 70, maxWidth: screenW - 104 }]} accessibilityRole="button" accessibilityLabel="Send a sprite on an adventure">
           <View style={styles.walkDot} />
-          <Text style={styles.walkText}>Send a sprite on an adventure</Text>
+          <Text style={[styles.walkText, { flexShrink: 1 }]} numberOfLines={1}>Send a sprite on an adventure</Text>
         </Pressable>
       )}
+
+      <WheelButton top={hudTop + 64} />
 
       {friendNote ? (
         <PopIn>

@@ -916,7 +916,8 @@ console.log('\nEgg basket');
 // Lucky Wheel
 {
   const Wh = require('../src/game/wheel');
-  ok(Wh.SLOTS.reduce((a: number, b: any) => a + b.odds, 0) === 100, 'wheel odds add up to 100');
+  ok(Math.abs(Wh.SLOTS.reduce((a: number, b: any) => a + b.odds, 0) - 100) < 1e-9, 'wheel odds add up to 100');
+  ok(Wh.SLOTS.length === 16 && Wh.SLOTS.filter((x: any) => x.jackpot).length === 1 && Wh.JACKPOT_COINS === 1000, 'a 16-slice wheel with one 1,000-coin jackpot');
   let g = { ...R, wheel: undefined } as any;
   g = A.updateToday(g, (d: any) => ({ ...d, steps: 0, water: 0, sleepHours: 0 }));
   ok(Wh.spinsLeft(g) === 0 && !Wh.spin(g), 'no spin until the 3 habits are done');
