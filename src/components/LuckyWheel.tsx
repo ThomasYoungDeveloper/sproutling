@@ -378,7 +378,7 @@ export function WheelSheet({ onClose }: { onClose: () => void }) {
         <Pressable onPress={() => setShowOdds((v) => !v)} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.oddsLink}>{showOdds ? 'Hide odds' : 'Odds'}</Text>
         </Pressable>
-        {showOdds ? <Text style={styles.odds}>Coins 59% · jackpot 1% (9,999 coins or a Rainbow Dye) · potion 12% · outfit 10% · crystal 9% · dye 6% · egg 3%. Dye and egg rarity are rolled after the spin.</Text> : null}
+        {showOdds ? <Text style={styles.odds}>Coins 59.9% · jackpot 0.1% (9,999 coins or a Rainbow Dye) · potion 12% · outfit 10% · crystal 9% · dye 6% · egg 3%. Dye and egg rarity are rolled after the spin.</Text> : null}
       </ScrollView>
     </View>
   );

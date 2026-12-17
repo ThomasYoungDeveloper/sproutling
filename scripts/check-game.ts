@@ -930,8 +930,9 @@ console.log('\nEgg basket');
   for (let i = 0; i < 4000; i++) { const x = Wh.spin(g, rq); counts[x.prize.kind] = (counts[x.prize.kind] ?? 0) + 1; }
   ok(Math.abs((counts.dye ?? 0) / 4000 - 0.06) < 0.015 && Math.abs((counts.egg ?? 0) / 4000 - 0.03) < 0.012, 'dyes about 6%, eggs about 3%');
   { let gotCoins = false, gotRainbow = false;
-    for (let i = 0; i < 6000 && !(gotCoins && gotRainbow); i++) { const x = Wh.spin(g, rq); if (x.slot === Wh.SLOTS.findIndex((q: any) => q.jackpot)) { if (x.prize.kind === 'coins' && x.prize.coins === 9999 && x.prize.jackpot) gotCoins = true; if (x.prize.kind === 'dye' && x.prize.dye.skin === 'rainbow' && x.prize.jackpot) gotRainbow = true; } }
-    ok(gotCoins && gotRainbow, 'the jackpot is 9,999 coins or a Rainbow Dye'); }
+    for (let i = 0; i < 60000 && !(gotCoins && gotRainbow); i++) { const x = Wh.spin(g, rq); if (x.slot === Wh.SLOTS.findIndex((q: any) => q.jackpot)) { if (x.prize.kind === 'coins' && x.prize.coins === 9999 && x.prize.jackpot) gotCoins = true; if (x.prize.kind === 'dye' && x.prize.dye.skin === 'rainbow' && x.prize.jackpot) gotRainbow = true; } }
+    ok(gotCoins && gotRainbow, 'the jackpot is 9,999 coins or a Rainbow Dye');
+    ok(Wh.SLOTS.find((q: any) => q.jackpot).odds <= 0.1, 'the jackpot is very rare (1 in 1,000)'); }
   let gotDye = false, gotEgg = false;
   for (let i = 0; i < 400 && !(gotDye && gotEgg); i++) { const x = Wh.spin(g, rq); if (x.prize.kind === 'dye') gotDye = Object.keys(x.state.items).some((k) => k.endsWith(' Dye')); if (x.prize.kind === 'egg') gotEgg = x.state.eggs.length > g.eggs.length || x.state.coins > g.coins; }
   ok(gotDye && gotEgg, 'dye and egg prizes land in the Bag and the Eggs tab');

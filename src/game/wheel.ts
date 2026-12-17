@@ -27,19 +27,19 @@ export interface WheelSlot {
 }
 
 /** In wheel order, clockwise from the top. 16 slices with repeats; each prize's total odds are unchanged. */
-/** The jackpot is the best prize on the wheel: a huge pile of coins or a Mythic Rainbow Dye, half and half. */
+/** The jackpot is very, very rare (1 spin in 1,000) and the best prize on the wheel: a huge pile of coins or a Mythic Rainbow Dye, half and half. */
 export const JACKPOT_COINS = 9999;
 export const JACKPOT_DYE_CHANCE = 0.5;
 export const SLOTS: WheelSlot[] = [
-  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
+  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11.45, color: '#FFE27A' },
   { kind: 'egg', label: 'Egg', sub: 'RARE', odds: 1.5, color: '#F2617A' },
   { kind: 'coins', label: '75', sub: 'coins', coins: 75, odds: 13, color: '#FFD24D' },
   { kind: 'potion', label: 'Potion', odds: 6, color: '#F7B3C6' },
   { kind: 'coins', label: '40', sub: 'coins', coins: 40, odds: 9, color: '#FFE9A8' },
   { kind: 'outfit', label: 'Outfit', odds: 5, color: '#FFC2D6' },
   { kind: 'crystal', label: 'Crystal', odds: 4.5, color: '#B9E4F5' },
-  { kind: 'coins', label: 'JACKPOT', sub: 'JACKPOT', coins: JACKPOT_COINS, jackpot: true, odds: 1, color: '#FFD84D' },
-  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11, color: '#FFE27A' },
+  { kind: 'coins', label: 'JACKPOT', sub: 'JACKPOT', coins: JACKPOT_COINS, jackpot: true, odds: 0.1, color: '#FFD84D' },
+  { kind: 'coins', label: '20', sub: 'coins', coins: 20, odds: 11.45, color: '#FFE27A' },
   { kind: 'dye', label: 'Dye', sub: 'RARE', odds: 6, color: '#6E56CF' },
   { kind: 'coins', label: '150', sub: 'coins', coins: 150, odds: 6, color: '#FFB547' },
   { kind: 'potion', label: 'Potion', odds: 6, color: '#F7B3C6' },
