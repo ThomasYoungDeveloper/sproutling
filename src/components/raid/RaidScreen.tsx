@@ -281,8 +281,11 @@ function Strike({ steps, dmg, phase, left, max, away, awayN, form, onDone }: { s
   const bar = useRef(new Animated.Value(Math.min(1, (left + dmg + away) / max))).current;
   const [shown, setShown] = useState(0);
   const [stage, setStage] = useState<'count' | 'mine' | 'away'>('count');
-  const pops = useMemo(() => Array.from({ length: Math.min(6, Math.max(2, Math.round(dmg / 40))) }, (_, i) => ({ x: 20 + ((i * 37) % 60), y: 10 + ((i * 23) % 50), v: Math.max(1, Math.round(dmg / Math.min(6, Math.max(2, Math.round(dmg / 40))))) })), [dmg]);
-  const popAnim = useRef(pops.map(() => new Animated.Value(0))).current;
+  // The number of hit pops is fixed when the screen opens. dmg can change after that (the server
+  // answers late), and a longer list than there are animations would crash.
+  const popN = useRef(Math.min(6, Math.max(2, Math.round(dmg / 40)))).current;
+  const popAnim = useRef(Array.from({ length: popN }, () => new Animated.Value(0))).current;
+  const pops = useMemo(() => Array.from({ length: popN }, (_, i) => ({ x: 20 + ((i * 37) % 60), y: 10 + ((i * 23) % 50), v: Math.max(1, Math.round(dmg / popN)) })), [dmg, popN]);
   useEffect(() => {
     const id = count.addListener(({ value }) => setShown(Math.round(value)));
     buzz('light');
