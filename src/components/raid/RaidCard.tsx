@@ -7,7 +7,7 @@ import { useOverlay } from '../Overlay';
 import { useGame } from '../../state/GameContext';
 import { useRaid } from '../../lib/raid';
 import * as A from '../../game/actions';
-import { FORMS, RAID_FALLBACK, RAID_TITLE, attacksReady, formFor, freedCount, stepsToFree } from '../../game/raid';
+import { FORMS, RAID_FALLBACK, RAID_ID, RAID_TITLE, attacksReady, formFor, freedCount, isTierUpgrade, stepsToFree, upgradeTitanEgg, type EggTier } from '../../game/raid';
 import { BossReveal, BossShift } from './BossMoments';
 import { IceShatter, SpriteFreed, StormIntro } from './StoryMoments';
 import * as G from '../../game/garden';
@@ -193,8 +193,26 @@ export function RaidNews({ onGo, onClose }: { onGo: () => void; onClose: () => v
 export function RaidGate() {
   const raid = useRaid();
   const overlay = useOverlay();
-  const { state } = useGame();
+  const { state, apply } = useGame();
   const done = useRef(false);
+  // After the event: if your Frost Egg's tier went up on the server, swap in the better egg (once).
+  const upgrading = useRef(false);
+  useEffect(() => {
+    if (!raid?.st || upgrading.current) return;
+    const { phase, local, setLocal, claimEgg } = raid;
+    const had = state.eventEggs?.[RAID_ID];
+    if ((phase !== 'fallen' && phase !== 'over') || !had || local.upgradeChecked) return;
+    upgrading.current = true;
+    claimEgg().then((tier) => {
+      if (!tier) { upgrading.current = false; return; }
+      setLocal((l) => ({ ...l, upgradeChecked: true }));
+      if (tier !== 'none' && isTierUpgrade(had, tier)) {
+        apply((s) => upgradeTitanEgg(s, tier as EggTier));
+        buzz('success', 'chest');
+        overlay.open(<EggUpgrade tier={tier} onClose={overlay.close} />);
+      }
+    });
+  }, [raid?.st, raid?.phase]);
   useEffect(() => {
     if (!raid || done.current || !raid.st) return;
     const { phase, local, setLocal } = raid;
@@ -245,7 +263,28 @@ export function RaidGate() {
   return null;
 }
 
+function EggUpgrade({ tier, onClose }: { tier: string; onClose: () => void }) {
+  const name = tier[0].toUpperCase() + tier.slice(1);
+  return (
+    <View style={styles.upBackdrop}>
+      <PopIn>
+        <View style={styles.upCard}>
+          <Text style={styles.upKicker}>A GIFT FOR YOUR TEAM</Text>
+          <Text style={styles.upTitle}>Your Frost Egg is now {name}!</Text>
+          <Text style={styles.upBody}>You hit it harder than anyone. It’s waiting in your egg basket.</Text>
+          <Button primary label="Yay!" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+        </View>
+      </PopIn>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  upBackdrop: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16,24,48,0.7)', padding: 24 },
+  upCard: { width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 20, gap: 8, alignItems: 'center' },
+  upKicker: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5, color: '#B07A00' },
+  upTitle: { fontSize: 22, fontWeight: '900', color: '#1B2E5A', textAlign: 'center' },
+  upBody: { fontSize: 14.5, fontWeight: '700', color: '#3C4A63', textAlign: 'center', marginBottom: 6 },
   mystCard: { backgroundColor: '#142342', borderColor: '#5E8FD0', shadowColor: '#0A1428' },
   mystLine: { fontSize: 14.5, fontWeight: '900', color: '#DCEBFF' },
   mystWindow: { backgroundColor: '#142342', borderWidth: 2, borderColor: '#5E8FD0' },

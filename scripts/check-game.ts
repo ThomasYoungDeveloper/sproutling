@@ -913,6 +913,17 @@ console.log('\nEgg basket');
   const Wi = require('../src/game/wishes');
   ok(Wi.wishPlan('2027-03-01', 'pet').length === 0 && !Wi.activeWish({ ...R, dayOffset: 1 } as any), 'no wishes any more');
 }
+// Frost Egg upgrade after re-ranking
+{
+  const RR = require('../src/game/raid');
+  let g: any = RR.addTitanEgg({ ...R, eggs: [], eventEggs: {} }, 'bronze');
+  const up = RR.upgradeTitanEgg(g, 'gold');
+  ok(up.eggs.length === 1 && up.eggs[0].titan === 'gold' && up.eventEggs.frost26 === 'gold', 'a bronze Frost Egg upgrades to gold in place');
+  ok(RR.upgradeTitanEgg(up, 'silver') === up && !RR.isTierUpgrade('gold', 'bronze'), 'never downgrades');
+  const hatched = { ...g, eggs: [] };
+  ok(RR.upgradeTitanEgg(hatched, 'gold').eggs.length === 1, 'already hatched: the better egg is added');
+}
+
 // Lucky Wheel
 {
   const Wh = require('../src/game/wheel');

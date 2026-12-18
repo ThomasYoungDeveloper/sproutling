@@ -26,6 +26,8 @@ interface RaidLocal {
   freedSeen?: number;
   /** Titan Egg added to this phone. */
   eggAdded?: boolean;
+  /** Checked once after the event for a better egg tier (rewards were re-ranked by damage). */
+  upgradeChecked?: boolean;
   /** Frostbitten sprites: pet id -> today's steps when it was knocked out. */
   frostbite: Record<string, { day: string; steps: number }>;
   /** Last struck time already shown. */

@@ -145,6 +145,17 @@ export function addTitanEgg(s: GameState, tier: EggTier, rng: Rng = defaultRng):
   return { ...s, eggs: [...s.eggs, egg], eventEggs: { ...(s.eventEggs ?? {}), [RAID_ID]: tier } };
 }
 
+const TIER_RANK: Record<string, number> = { bronze: 1, silver: 2, gold: 3 };
+/** True when the server's tier beats the egg this game already got. */
+export const isTierUpgrade = (had: string | undefined, now: string | null | undefined) => !!had && !!now && (TIER_RANK[now] ?? 0) > (TIER_RANK[had] ?? 0);
+/** Swap an unhatched Frost Egg for a better tier (or, if it already hatched, add the better egg). */
+export function upgradeTitanEgg(s: GameState, tier: EggTier, rng: Rng = defaultRng): GameState {
+  if (!isTierUpgrade(s.eventEggs?.[RAID_ID], tier)) return s;
+  const i = s.eggs.findIndex((e) => !!e.titan);
+  const base = i >= 0 ? { ...s, eggs: s.eggs.filter((_, k) => k !== i) } : s;
+  return addTitanEgg(base, tier, rng);
+}
+
 /* ---------------- The raid turn ---------------- */
 /** Moves per raid turn. */
 export const TURN_MOVES = 6;
