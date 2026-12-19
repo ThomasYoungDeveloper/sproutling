@@ -66,7 +66,7 @@ export function ringsClosed(d: DayLog): number {
 }
 
 export function scoreDay(d: DayLog, element?: Element): DayScore {
-  let steps = Math.min(Math.floor(d.steps / 100), 120) + (d.steps >= stepGoalOf(d) ? 20 : 0);
+  let steps = Math.min(Math.floor(d.steps / 100), 300) + (d.steps >= stepGoalOf(d) ? 20 : 0);
   let sleep = 0;
   if (d.sleepHours >= 7 && d.sleepHours <= 9) sleep = 30;
   else if ((d.sleepHours >= 6 && d.sleepHours < 7) || (d.sleepHours > 9 && d.sleepHours <= 10)) sleep = 15;
