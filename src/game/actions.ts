@@ -49,7 +49,8 @@ export function updateToday(s: GameState, change: (d: DayLog) => DayLog): GameSt
   // XP includes today's care boost and the active pet's element bonus.
   const el = activeElement(s);
   // 2X XP during the Frozen Titan event.
-  const gained = (boostedTotal(after, el) - boostedTotal(before, el)) * xpMult(key);
+  // Power hour (3+ of your guild walking this hour) doubles it again.
+  const gained = (boostedTotal(after, el) - boostedTotal(before, el)) * xpMult(key) * ((s.powerUntil ?? 0) > Date.now() ? 2 : 1);
 
   let next: GameState = { ...s, days: { ...s.days, [key]: after } };
 

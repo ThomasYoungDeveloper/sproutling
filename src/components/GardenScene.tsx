@@ -17,6 +17,7 @@ import { useRaid } from '../lib/raid';
 import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
 import { WheelButton } from './LuckyWheel';
+import { PowerHour } from './PowerHour';
 import * as Dy from '../game/dyes';
 import PetSheet from './PetSheet';
 import { Icon } from './Icon';
@@ -804,6 +805,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
       )}
 
       <WheelButton top={hudTop + 64} />
+      <PowerHour top={hudTop + 106} />
 
       {friendNote ? (
         <PopIn>

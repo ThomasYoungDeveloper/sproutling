@@ -145,6 +145,8 @@ export interface Chest {
 }
 
 export interface GameState {
+  /** Power hour: 2X XP until this time (ms), set from the server while 3+ of your guild walk together. */
+  powerUntil?: number;
   /** Event eggs already claimed, by event id (one per player per event). */
   eventEggs?: Record<string, string>;
   version: 1;
