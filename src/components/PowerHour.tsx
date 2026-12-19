@@ -7,28 +7,50 @@ import { supabase } from '../lib/supabase';
 import { useGame } from '../state/GameContext';
 import { useOverlay } from './Overlay';
 import * as A from '../game/actions';
+import { localDayKey } from '../game/raidDates';
+
+const TIER_TEXT = ['', '2X XP', '2X XP + coins', '2X XP + coins + chest'];
 
 /**
- * Power hour: once 3 of your guild (or all of it) walk in the same hour, everyone walking gets 2X XP for the rest of
- * that hour. If the WHOLE guild walks together, each walker also gets a Power Hour chest.
- * Watches the server every minute and shows a glowing pill on the garden while it's on.
+ * Power hour, tiered by how many of your guild's active members walk in the same hour:
+ * 3 walking = 2X step XP, 5 = plus coins, everyone active = plus a Silver chest.
+ * The garden shows a glowing pill while it's on; the server works out the rewards after the hour, and this pays them.
  */
 export function PowerHour({ top }: { top: number }) {
   const { state, apply } = useGame();
   const overlay = useOverlay();
   const [, tick] = useState(0);
-  const shownChests = useRef(new Set<string>());
+  const paying = useRef(false);
 
   const check = useCallback(async () => {
     const { data } = await supabase.rpc('power_status');
-    if (!data) return;
-    const until = (data as any).until ? new Date((data as any).until).getTime() : 0;
-    apply((s) => ((s.powerUntil ?? 0) === until || (until === 0 && (s.powerUntil ?? 0) < Date.now()) ? s : { ...s, powerUntil: until }));
-    for (const hour of ((data as any).chests ?? []) as string[]) {
-      if (shownChests.current.has(hour)) continue;
-      shownChests.current.add(hour);
-      overlay.open(<PowerChest hour={hour} onClose={overlay.close} />);
-      break;
+    if (data) {
+      const until = (data as any).until ? new Date((data as any).until).getTime() : 0;
+      const tier = until ? Number((data as any).tier ?? 1) : 0;
+      apply((s) => ((s.powerUntil ?? 0) === until && (s.powerTier ?? 0) === tier ? s : { ...s, powerUntil: until, powerTier: tier }));
+    }
+    // Pay out finished power hours (including ones walked before this version of the app).
+    if (paying.current) return;
+    paying.current = true;
+    try {
+      const { data: list } = await supabase.rpc('power_rewards');
+      let xp = 0, coins = 0, chests = 0, hours = 0;
+      for (const r of ((list ?? []) as { hour: string; tier: number; steps: number }[])) {
+        const { data: got } = await supabase.rpc('claim_power_reward', { p_hour: r.hour });
+        if (!got || (got as any).error) continue;
+        const day = localDayKey(new Date(r.hour));
+        apply((s) => A.payPowerHour(s, r.tier, r.steps, day));
+        hours++;
+        xp += A.powerXp(r.steps, day);
+        if (r.tier >= 2) coins += 100;
+        if (r.tier >= 3) chests++;
+      }
+      if (hours > 0) {
+        buzz('success', chests ? 'chest' : 'coin');
+        overlay.open(<PowerPaid hours={hours} xp={xp} coins={coins} chests={chests} onClose={overlay.close} />);
+      }
+    } finally {
+      paying.current = false;
     }
   }, []);
 
@@ -58,31 +80,23 @@ export function PowerHour({ top }: { top: number }) {
   return (
     <View pointerEvents="none" style={[styles.wrap, { top }]}>
       <Animated.View style={[styles.pill, { transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }]}>
-        <Text style={styles.pillText} numberOfLines={1}>Power hour · 2X XP · {mins}m</Text>
+        <Text style={styles.pillText} numberOfLines={1}>Power hour · {TIER_TEXT[state.powerTier ?? 1] || '2X XP'} · {mins}m</Text>
       </Animated.View>
     </View>
   );
 }
 
-function PowerChest({ hour, onClose }: { hour: string; onClose: () => void }) {
-  const { apply } = useGame();
-  const [msg, setMsg] = useState<string | null>(null);
-  const open = async () => {
-    const { data } = await supabase.rpc('claim_power_chest', { p_hour: hour });
-    if (data === 'silver') {
-      apply((s) => ({ ...A.grantChest(s, 'silver', 'Power hour: the whole guild walked together'), coins: s.coins + 100 }));
-      buzz('success', 'chest');
-      setMsg('A Silver chest and 100 coins are yours. Open the chest from your Bag.');
-    } else setMsg(data === 'already' ? 'You already opened this one.' : 'Couldn’t reach the server. Try again in a moment.');
-  };
+function PowerPaid({ hours, xp, coins, chests, onClose }: { hours: number; xp: number; coins: number; chests: number; onClose: () => void }) {
+  const parts = [xp > 0 ? `+${xp} XP` : null, coins > 0 ? `+${coins} coins` : null, chests > 0 ? `${chests === 1 ? 'a Silver chest' : `${chests} Silver chests`}` : null].filter(Boolean);
   return (
     <View style={styles.backdrop}>
       <PopIn>
         <View style={styles.card}>
           <Text style={styles.kicker}>POWER HOUR</Text>
-          <Text style={styles.title}>Your whole guild walked together!</Text>
-          {msg ? <Text style={styles.body}>{msg}</Text> : <Text style={styles.body}>Everyone gets a Power Hour chest.</Text>}
-          {msg ? <Button primary label="Yay!" onPress={onClose} style={{ alignSelf: 'stretch' }} /> : <Button primary label="Open my chest" onPress={open} style={{ alignSelf: 'stretch' }} />}
+          <Text style={styles.title}>{hours === 1 ? 'You walked together!' : `${hours} power hours walked together!`}</Text>
+          <Text style={styles.big}>{parts.join('  ·  ') || 'Thanks for walking!'}</Text>
+          {chests > 0 ? <Text style={styles.body}>Your whole guild was out. Open the chest from your Bag.</Text> : null}
+          <Button primary label="Yay!" onPress={onClose} style={{ alignSelf: 'stretch' }} />
         </View>
       </PopIn>
     </View>
@@ -97,5 +111,6 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 20, gap: 8, alignItems: 'center' },
   kicker: { fontSize: 12, fontWeight: '900', letterSpacing: 1.5, color: '#B07A00' },
   title: { fontSize: 22, fontWeight: '900', color: '#1B2E5A', textAlign: 'center' },
+  big: { fontSize: 18, fontWeight: '900', color: '#2EB88A', textAlign: 'center' },
   body: { fontSize: 14.5, fontWeight: '700', color: '#3C4A63', textAlign: 'center', marginBottom: 6 },
 });

@@ -145,8 +145,10 @@ export interface Chest {
 }
 
 export interface GameState {
-  /** Power hour: 2X XP until this time (ms), set from the server while 3+ of your guild walk together. */
+  /** Power hour: shows the garden pill until this time (ms). Rewards are paid after the hour by the server. */
   powerUntil?: number;
+  /** Power hour tier reached this hour (1: 2X XP, 2: + coins, 3: + chest). */
+  powerTier?: number;
   /** Event eggs already claimed, by event id (one per player per event). */
   eventEggs?: Record<string, string>;
   version: 1;

@@ -913,14 +913,14 @@ console.log('\nEgg basket');
   const Wi = require('../src/game/wishes');
   ok(Wi.wishPlan('2027-03-01', 'pet').length === 0 && !Wi.activeWish({ ...R, dayOffset: 1 } as any), 'no wishes any more');
 }
-// Power hour doubles XP while it's on
+// Power hour payout
 {
-  const base: any = { ...R, powerUntil: 0 };
+  const base: any = { ...R };
   const xpOf = (st: any) => st.pets.find((p: any) => p.id === st.activePetId)?.xp ?? 0;
-  const walk = (st: any) => A.updateToday(st, (d: any) => ({ ...d, steps: d.steps + 2000 }));
-  const off = xpOf(walk(base)) - xpOf(base);
-  const on = xpOf(walk({ ...base, powerUntil: Date.now() + 600_000 })) - xpOf(base);
-  ok(off > 0 && on === off * 2, 'power hour doubles step XP while it lasts');
+  const t1 = A.payPowerHour(base, 1, 2500, '2027-01-05');
+  const t3 = A.payPowerHour(base, 3, 2500, '2027-01-05');
+  ok(xpOf(t1) - xpOf(base) === 25 && t1.coins === base.coins && t1.chests.length === base.chests.length, 'power hour tier 1: the extra step XP');
+  ok(t3.coins === base.coins + 100 && t3.chests.length === base.chests.length + 1, 'tier 3 adds coins and a Silver chest');
 }
 
 // Frost Egg upgrade after re-ranking

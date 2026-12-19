@@ -49,8 +49,7 @@ export function updateToday(s: GameState, change: (d: DayLog) => DayLog): GameSt
   // XP includes today's care boost and the active pet's element bonus.
   const el = activeElement(s);
   // 2X XP during the Frozen Titan event.
-  // Power hour (3+ of your guild walking this hour) doubles it again.
-  const gained = (boostedTotal(after, el) - boostedTotal(before, el)) * xpMult(key) * ((s.powerUntil ?? 0) > Date.now() ? 2 : 1);
+  const gained = (boostedTotal(after, el) - boostedTotal(before, el)) * xpMult(key);
 
   let next: GameState = { ...s, days: { ...s.days, [key]: after } };
 
@@ -225,6 +224,16 @@ export const setWater = (s: GameState, n: number) => updateToday(s, (d) => ({ ..
 export const addWorkout = (s: GameState, n: number) => updateToday(s, (d) => ({ ...d, workoutMinutes: Math.max(0, d.workoutMinutes + n) }));
 export const addMeal = (s: GameState, m: Meal) => updateToday(s, (d) => ({ ...d, meals: [...d.meals, m] }));
 export const removeMeal = (s: GameState, i: number) => updateToday(s, (d) => ({ ...d, meals: d.meals.filter((_, j) => j !== i) }));
+
+/** Power hour payout (judged on the server after the hour): the extra 1X of step XP, plus coins and a chest at higher tiers. */
+export const powerXp = (steps: number, dayKey: string) => Math.floor(Math.max(0, steps) / 100) * xpMult(dayKey);
+export function payPowerHour(s: GameState, tier: number, steps: number, dayKey: string): GameState {
+  const xp = powerXp(steps, dayKey);
+  let next: GameState = xp > 0 ? { ...s, pets: s.pets.map((p) => (p.id === s.activePetId ? { ...p, xp: p.xp + xp } : p)) } : s;
+  if (tier >= 2) next = { ...next, coins: next.coins + 100 };
+  if (tier >= 3) next = grantChest(next, 'silver', 'Power hour: your whole guild walked together');
+  return next;
+}
 
 export function grantChest(s: GameState, kind: ChestKind, reason: string, rng: Rng = defaultRng): GameState {
   return { ...s, chests: [...s.chests, { id: makeId(rng), kind, earnedOn: todayKey(s), reason }] };
