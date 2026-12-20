@@ -26,7 +26,10 @@ export default function RaidCard() {
   if (!raid) return null;
   const { st, phase, daySteps } = raid;
   if (phase === 'before') return null;
-  if ((phase === 'over' || phase === 'fallen') && raid.local.eggAdded && Date.now() > Date.parse('2026-12-23T05:00:00Z')) return null;
+  // Once your Frost Egg is in your basket the event card has done its job, so it goes away
+  // (and a few days after the event it goes for everyone).
+  const claimed = !!state.eventEggs?.[RAID_ID] || !!raid.local.eggAdded;
+  if ((phase === 'over' || phase === 'fallen') && (claimed || Date.now() > Date.parse('2026-12-23T05:00:00Z'))) return null;
 
   const open = () => {
     buzz('light');
