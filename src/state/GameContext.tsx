@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { mergeSaves, sameSave } from '../game/merge';
+import { setFrostEggs } from '../components/eggArt';
 import type { GameState } from '../game/types';
 import * as A from '../game/actions';
 import { newGame } from '../game/seed';
@@ -35,6 +36,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const KEY = keyFor(user?.id ?? 'none');
   const [state, setState] = useState<GameState>(newGame);
+  // Frost Eggs get their own art everywhere an egg is drawn. Set during render so the first paint already has it.
+  setFrostEggs(state.eggs);
   const [loaded, setLoaded] = useState(false);
   const [sync, setSync] = useState<SyncStatus>('local');
   const cloudReady = useRef<string | null>(null);

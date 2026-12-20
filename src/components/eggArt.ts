@@ -47,8 +47,23 @@ export const EGG_POOLS: Record<Rarity | 'special', number[]> = {
   special: [22],
 };
 
+/** Event Frost Eggs: icy crystal eggs with a bronze, silver or gold glow. */
+export const FROST_EGG_ART: Record<string, number> = {
+  bronze: require('../../assets/eggs/frost_bronze.png'),
+  silver: require('../../assets/eggs/frost_silver.png'),
+  gold: require('../../assets/eggs/frost_gold.png'),
+};
+/** Egg ids that are Frost Eggs (kept in step with the save by the game provider), so every egg view shows the frost art. */
+const frostEggs = new Map<string, string>();
+export function setFrostEggs(eggs: { id: string; titan?: string }[]) {
+  frostEggs.clear();
+  for (const e of eggs) if (e.titan) frostEggs.set(e.id, e.titan);
+}
+
 /** The same egg always gets the same art (picked from its id); without an id, the first of the pool. */
 export function eggArt(rarity: Rarity | 'special', id?: string): number {
+  const frost = id ? frostEggs.get(id) : undefined;
+  if (frost) return FROST_EGG_ART[frost] ?? FROST_EGG_ART.bronze;
   const pool = EGG_POOLS[rarity] ?? EGG_POOLS.common;
   let h = 0;
   if (id) for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;

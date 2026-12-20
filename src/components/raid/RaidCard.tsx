@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { FROST_EGG_ART } from '../eggArt';
 import { Text } from '../ScaledText';
 import { buzz, PopIn } from '../fx';
 import { Button } from '../ui';
@@ -7,7 +8,7 @@ import { useOverlay } from '../Overlay';
 import { useGame } from '../../state/GameContext';
 import { useRaid } from '../../lib/raid';
 import * as A from '../../game/actions';
-import { FORMS, RAID_FALLBACK, RAID_ID, RAID_TITLE, attacksReady, formFor, freedCount, isTierUpgrade, stepsToFree, upgradeTitanEgg, type EggTier } from '../../game/raid';
+import { FORMS, RAID_FALLBACK, RAID_ID, RAID_TITLE, attacksReady, formFor, freedCount, isTierUpgrade, stepsToFree, upgradeTitanEgg, addTitanEgg, type EggTier } from '../../game/raid';
 import { BossReveal, BossShift } from './BossMoments';
 import { IceShatter, SpriteFreed, StormIntro } from './StoryMoments';
 import * as G from '../../game/garden';
@@ -201,11 +202,20 @@ export function RaidGate() {
     if (!raid?.st || upgrading.current) return;
     const { phase, local, setLocal, claimEgg } = raid;
     const had = state.eventEggs?.[RAID_ID];
-    if ((phase !== 'fallen' && phase !== 'over') || !had || local.upgradeChecked) return;
+    if ((phase !== 'fallen' && phase !== 'over') || local.upgradeChecked) return;
     upgrading.current = true;
     claimEgg().then((tier) => {
       if (!tier) { upgrading.current = false; return; }
-      setLocal((l) => ({ ...l, upgradeChecked: true }));
+      setLocal((l) => ({ ...l, upgradeChecked: true, eggAdded: tier !== 'none' ? true : l.eggAdded }));
+      // Never claimed: hand over the Frost Egg now (everyone who helped gets one).
+      if (!had) {
+        if (tier !== 'none') {
+          apply((s) => (s.eventEggs?.[RAID_ID] ? s : addTitanEgg(s, tier as EggTier)));
+          buzz('success', 'chest');
+          overlay.open(<EggUpgrade tier={tier} fresh onClose={overlay.close} />);
+        }
+        return;
+      }
       if (tier !== 'none' && isTierUpgrade(had, tier)) {
         apply((s) => upgradeTitanEgg(s, tier as EggTier));
         buzz('success', 'chest');
@@ -263,15 +273,16 @@ export function RaidGate() {
   return null;
 }
 
-function EggUpgrade({ tier, onClose }: { tier: string; onClose: () => void }) {
+function EggUpgrade({ tier, fresh, onClose }: { tier: string; fresh?: boolean; onClose: () => void }) {
   const name = tier[0].toUpperCase() + tier.slice(1);
   return (
     <View style={styles.upBackdrop}>
       <PopIn>
         <View style={styles.upCard}>
-          <Text style={styles.upKicker}>A GIFT FOR YOUR TEAM</Text>
-          <Text style={styles.upTitle}>Your Frost Egg is now {name}!</Text>
-          <Text style={styles.upBody}>You hit it harder than anyone. It’s waiting in your egg basket.</Text>
+          <Image source={FROST_EGG_ART[tier] ?? FROST_EGG_ART.bronze} style={{ width: 120, height: 120 }} resizeMode="contain" />
+          <Text style={styles.upKicker}>{fresh ? 'THANKS FOR HELPING' : 'A GIFT FOR YOUR TEAM'}</Text>
+          <Text style={styles.upTitle}>{fresh ? `A ${name} Frost Egg for you!` : `Your Frost Egg is now ${name}!`}</Text>
+          <Text style={styles.upBody}>{fresh ? 'You helped bring it down. It’s waiting in your egg basket.' : 'You hit it harder than anyone. It’s waiting in your egg basket.'}</Text>
           <Button primary label="Yay!" onPress={onClose} style={{ alignSelf: 'stretch' }} />
         </View>
       </PopIn>
