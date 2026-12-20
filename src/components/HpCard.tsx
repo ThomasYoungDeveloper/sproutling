@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { RisingPluses } from './BattleFx';
 import { Text } from './ScaledText';
 import { useGame } from '../state/GameContext';
 import * as H from '../game/hp';
@@ -17,9 +18,28 @@ export const HP_LABEL = { ready: 'Ready', hurt: 'Hurt', out: 'Knocked out' } as 
 export function HpBar({ pet, height = 8 }: { pet: OwnedPet; height?: number }) {
   const pct = Math.round(H.hpPct(pet));
   const st = H.hpState(pet);
+  // When HP goes up (a potion), the bar fills over a pale ghost bar, then glints.
+  const w = useRef(new Animated.Value(pct)).current;
+  const glint = useRef(new Animated.Value(0)).current;
+  const [ghost, setGhost] = useState<number | null>(null);
+  const prev = useRef({ pct, id: pet.id });
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = { pct, id: pet.id };
+    if (was.id === pet.id && pct > was.pct) {
+      setGhost(pct);
+      Animated.timing(w, { toValue: pct, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
+        setGhost(null);
+        glint.setValue(0.8);
+        Animated.timing(glint, { toValue: 0, duration: 320, useNativeDriver: false }).start();
+      });
+    } else w.setValue(pct);
+  }, [pct, pet.id]);
   return (
     <View style={{ height, borderRadius: height, backgroundColor: '#E6EEEA', overflow: 'hidden' }}>
-      <View style={{ width: `${pct}%`, height: '100%', backgroundColor: HP_COLOR[st] }} />
+      {ghost != null ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${ghost}%`, backgroundColor: 'rgba(46,184,138,0.3)' }} /> : null}
+      <Animated.View style={{ width: w.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), height: '100%', backgroundColor: HP_COLOR[st] }} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: glint }]} />
     </View>
   );
 }
@@ -28,6 +48,8 @@ export function HpBar({ pet, height = 8 }: { pet: OwnedPet; height?: number }) {
 export default function HpCard({ pet, onInfo }: { pet: OwnedPet; onInfo?: () => void }) {
   const { state, apply } = useGame();
   const [msg, setMsg] = useState<string | null>(null);
+  const [healFx, setHealFx] = useState(0);
+  const [barW, setBarW] = useState(0);
   const pct = H.hpPct(pet);
   const st = H.hpState(pet);
   const max = St.statsFor(pet).hp;
@@ -40,6 +62,7 @@ export default function HpCard({ pet, onInfo }: { pet: OwnedPet; onInfo?: () => 
     }
     buzz('success', 'chime');
     apply(() => r.state);
+    setHealFx(Date.now());
     setMsg(`${pet.nickname} healed ${r.healed}% HP.`);
   };
   return (
@@ -51,7 +74,14 @@ export default function HpCard({ pet, onInfo }: { pet: OwnedPet; onInfo?: () => 
         </View>
         <Text style={[styles.state, { color: HP_COLOR[st] }]}>{st === 'ready' ? `${now} / ${max}` : `${HP_LABEL[st]} · ${now} / ${max}`}</Text>
       </View>
-      <HpBar pet={pet} height={12} />
+      <View onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
+        <HpBar pet={pet} height={12} />
+        {healFx && barW ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: 0, width: barW, height: 44 }}>
+            <RisingPluses key={healFx} width={barW} height={44} count={5} rise={36} color="#2EB88A" />
+          </View>
+        ) : null}
+      </View>
       {st === 'out' ? (
         <Text style={font.small}>Resting. Starts healing in about {H.minutesToWake(pet, state)} min.</Text>
       ) : pct < 100 ? (

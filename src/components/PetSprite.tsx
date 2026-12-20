@@ -27,12 +27,15 @@ interface Props {
   skin?: Skin;
   /** Turning light rays behind big shiny pets (off in the yard, where they'd cover the room). */
   rays?: boolean;
+  /** A colored flash over the pet (battle hits and heals): opacity 0–1. */
+  flash?: Animated.Value;
+  flashColor?: string;
 }
 
 /** How big the pet looks at each growth stage (the art itself has a single stage). */
 const STAGE_SCALE: Record<Stage, number> = { baby: 0.62, teen: 0.8, adult: 1 };
 
-export default function PetSprite({ species, stage, size = 180, shiny = false, mood = 'happy', silhouette = false, hat, aura, skin, noShadow = false, rays = true }: Props) {
+export default function PetSprite({ species, stage, size = 180, shiny = false, mood = 'happy', silhouette = false, hat, aura, skin, noShadow = false, rays = true, flash, flashColor = '#FF4B4B' }: Props) {
   const scale = STAGE_SCALE[stage];
   // Leave headroom so a hat fits inside the pet's box.
   const img = size * scale * (hat && !silhouette ? (stage === 'adult' ? 0.8 : 0.9) : 1);
@@ -68,6 +71,7 @@ export default function PetSprite({ species, stage, size = 180, shiny = false, m
         tintColor={silhouette ? '#C9D3D0' : undefined}
         resizeMode="contain"
       />
+      {flash && !silhouette ? <Animated.Image source={source} style={{ position: 'absolute', bottom: 0, width: img, height: img, opacity: flash }} tintColor={flashColor} resizeMode="contain" /> : null}
       {skin && SPARKLE_COLOR[skin] && skin !== 'mono' && !silhouette && size >= 56 ? <SkinSparkles skin={skin} size={size} /> : null}
       {aura && !silhouette ? <Aura id={aura} size={size} /> : null}
       {hat && !silhouette

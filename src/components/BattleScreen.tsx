@@ -36,6 +36,7 @@ import { moveTint, moveTypeLabel } from './CharmIcon';
 import { GestureGame } from './GestureGame';
 import type { GameState } from '../game/types';
 import ChestIcon from './ChestIcon';
+import { HealFx, ImpactStar, SweatDrops } from './BattleFx';
 
 export interface Opponent {
   name: string;
@@ -157,6 +158,44 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
   };
   const burst = (side: B.Side, color: string, big: boolean) => setBursts((b) => [...b, { id: Date.now() + Math.random(), side, color, big }]);
   const pop = (side: B.Side, text: string, color: string) => setPops((p) => [...p, { id: Date.now() + Math.random(), side, text, color }]);
+  // Hit, heal and sting effects: a colored flash on the sprite, knockback and squash, hops, stars and pluses.
+  const tint = { me: useRef(new Animated.Value(0)).current, them: useRef(new Animated.Value(0)).current };
+  const hop = { me: useRef(new Animated.Value(0)).current, them: useRef(new Animated.Value(0)).current };
+  const [tintColor, setTintColor] = useState<Record<B.Side, string>>({ me: '#FF4B4B', them: '#FF4B4B' });
+  const [fx, setFx] = useState<{ id: number; side: B.Side; kind: 'heal' | 'bigHeal' | 'star' | 'sweat' }[]>([]);
+  const addFx = (side: B.Side, kind: 'heal' | 'bigHeal' | 'star' | 'sweat') => setFx((l) => [...l, { id: Date.now() + Math.random(), side, kind }]);
+  const flashTint = (side: B.Side, color: string) => {
+    setTintColor((c) => (c[side] === color ? c : { ...c, [side]: color }));
+    tint[side].setValue(0);
+    Animated.sequence([
+      Animated.timing(tint[side], { toValue: 0.85, duration: 40, useNativeDriver: true }),
+      Animated.timing(tint[side], { toValue: 0, duration: 110, useNativeDriver: true }),
+      Animated.timing(tint[side], { toValue: 0.55, duration: 40, useNativeDriver: true }),
+      Animated.timing(tint[side], { toValue: 0, duration: 200, useNativeDriver: true }),
+    ]).start();
+  };
+  /** A hit: knockback, squash and a red flash. Big hits freeze for a split second first and flash a star. */
+  const hurt = (side: B.Side, big: boolean, duration: number) => {
+    const go = () => {
+      hit[side].setValue(0);
+      Animated.timing(hit[side], { toValue: 1, duration: duration + 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      flashTint(side, '#FF4B4B');
+    };
+    if (!big) return go();
+    addFx(side, 'star');
+    setTimeout(go, 90);
+  };
+  /** A burn or poison tick: a little hop and drops flung off. */
+  const sting = (side: B.Side, color: string) => {
+    hop[side].setValue(0);
+    Animated.timing(hop[side], { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: true }).start();
+    addFx(side, 'sweat');
+    flashTint(side, color);
+  };
+  const healFx = (side: B.Side, big: boolean) => {
+    addFx(side, big ? 'bigHeal' : 'heal');
+    flashTint(side, '#7CF0B5');
+  };
 
   const start = (ids: string[]) => {
     const mine = ids.map((id) => state.pets.find((p) => p.id === id)!).filter(Boolean);
@@ -236,21 +275,20 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         if (superEff) setCallout({ id: Date.now(), text: `${ev.crit ? 'CRITICAL! ' : ''}SUPER EFFECTIVE! 2×\n-${ev.damage}`, color: '#5CE08A' });
         else if (ev.crit) setCallout({ id: Date.now(), text: `CRITICAL HIT!\n-${ev.damage}`, color: '#FFD84D' });
         else if ((ev.effect ?? 1) < 1) setCallout({ id: Date.now(), text: `NOT VERY EFFECTIVE ½\n-${ev.damage}`, color: '#D6DCF5' });
-        hit[tgt].setValue(0);
-        Animated.timing(hit[tgt], { toValue: 1, duration: 420, useNativeDriver: true }).start();
+        hurt(tgt, !!(big || superEff), 420);
         pop(tgt, `-${ev.damage}`, (ev.effect ?? 1) > 1 || ev.crit ? '#FFD84D' : '#FFFFFF');
       }
       setBattle(f.battle);
       await wait(650);
     } else if (ev.kind === 'burn') {
       buzz('light', 'hit');
-      hit[tgt].setValue(0);
-      Animated.timing(hit[tgt], { toValue: 1, duration: 420, useNativeDriver: true }).start();
+      sting(tgt, /poison/.test(ev.text) ? '#D58BE6' : '#FF8A4C');
       pop(tgt, `-${ev.damage}`, /poison/.test(ev.text) ? '#D58BE6' : '#FF8A4C');
       setBattle(f.battle);
       await wait(650);
     } else if (ev.kind === 'heal') {
       buzz('light', 'chime');
+      if (ev.healed) healFx(att, /Full Potion/.test(ev.text) || ev.healed >= B.active(f.battle, att).maxHp * 0.5);
       pop(att, `+${ev.healed} HP`, '#7CF0B5');
       setBattle(f.battle);
       await wait(600);
@@ -442,17 +480,18 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
       if (big || superEff) doShake(superEff && big ? 12 : 8);
       if (superEff) setCallout({ id: Date.now(), text: `${ev.crit ? 'CRITICAL! ' : ''}SUPER EFFECTIVE! 2×`, color: '#5CE08A' });
       else if (ev.crit) setCallout({ id: Date.now(), text: 'CRITICAL HIT!', color: '#FFD84D' });
-      hit[tgt].setValue(0);
-      Animated.timing(hit[tgt], { toValue: 1, duration: 380, useNativeDriver: true }).start();
+      hurt(tgt, !!(big || superEff), 380);
       pop(tgt, `-${ev.damage}`, (ev.effect ?? 1) > 1 || ev.crit ? '#FFD84D' : '#FFFFFF');
     } else if (ev.kind === 'burn') {
       buzz('light', 'hit');
-      hit[tgt].setValue(0);
-      Animated.timing(hit[tgt], { toValue: 1, duration: 380, useNativeDriver: true }).start();
+      sting(tgt, /poison/.test(ev.text) ? '#D58BE6' : '#FF8A4C');
       pop(tgt, `-${ev.damage}`, /poison/.test(ev.text) ? '#D58BE6' : '#FF8A4C');
     } else if (ev.kind === 'heal') {
       buzz('light', 'chime');
-      if (ev.healed) pop(att, `+${ev.healed} HP`, '#7CF0B5');
+      if (ev.healed) {
+        healFx(att, /Full Potion/.test(ev.text) || ev.healed >= B.active(b, att).maxHp * 0.5);
+        pop(att, `+${ev.healed} HP`, '#7CF0B5');
+      }
     } else if (ev.kind === 'buff') {
       buzz('light', 'guard');
       pop(att, ev.move?.name ?? 'Blocked!', '#FFE27A');
@@ -588,8 +627,8 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         {st ? <Shield f={me} side="me" /> : null}
         <FighterCard f={them} label={opponent.name} style={{ top: 34, left: 12 }} onType={() => setTip(typeTip(them.element))} rt={st ? { en: st.en.them, rate: RT.fillRate(st, 'them') } : undefined} />
         <FighterCard f={me} label="You" style={{ bottom: 40, right: 12 }} buffs={buffs} onType={() => setTip(typeTip(me.element))} rt={st ? { en: st.en.me, rate: RT.fillRate(st, 'me') } : undefined} />
-        <FighterSprite f={them} side="them" lunge={lunge.them} hit={hit.them} faint={faint.them} style={{ top: 78, right: 24 }} />
-        <FighterSprite f={me} side="me" lunge={lunge.me} hit={hit.me} faint={faint.me} style={{ bottom: 56, left: 20 }} glow={buffs.length} />
+        <FighterSprite f={them} side="them" lunge={lunge.them} hit={hit.them} faint={faint.them} hop={hop.them} tint={tint.them} tintColor={tintColor.them} style={{ top: 78, right: 24 }} />
+        <FighterSprite f={me} side="me" lunge={lunge.me} hit={hit.me} faint={faint.me} hop={hop.me} tint={tint.me} tintColor={tintColor.me} style={{ bottom: 56, left: 20 }} glow={buffs.length} />
         {st ? <EffectChips f={them} maxMs={st.maxMs} style={{ top: 150, left: 12 }} /> : null}
         {st ? <EffectChips f={me} maxMs={st.maxMs} style={{ bottom: 168, right: 12, alignItems: 'flex-end' }} /> : null}
         {st?.windup ? <Windup st={st} /> : null}
@@ -607,6 +646,12 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         {bursts.map((b) => (
           <HitBurst key={b.id} side={b.side} color={b.color} big={b.big} onDone={() => setBursts((list) => list.filter((x) => x.id !== b.id))} />
         ))}
+        {fx.map((e) => {
+          const done = () => setFx((l) => l.filter((x) => x.id !== e.id));
+          if (e.kind === 'star') return <ImpactStar key={e.id} side={e.side} onDone={done} />;
+          if (e.kind === 'sweat') return <SweatDrops key={e.id} side={e.side} color="#9FE8FF" onDone={done} />;
+          return <HealFx key={e.id} side={e.side} big={e.kind === 'bigHeal'} onDone={done} />;
+        })}
         {callout ? <Callout key={callout.id} text={callout.text} color={callout.color} onDone={() => setCallout(null)} /> : null}
         {cutin ? <SignatureCutIn key={cutin.id} {...cutin} /> : null}
         <Animated.View pointerEvents="none" style={[styles.flash, { opacity: flash }]} />
@@ -1014,9 +1059,34 @@ function FighterCard({ f, label, style, buffs, onType, rt }: { f: B.Fighter; lab
   const pct = f.hp / f.maxHp;
   const hpColor = pct > 0.5 ? '#2FB58A' : pct > 0.2 ? '#FFC94D' : '#FF6B4A';
   const w = useRef(new Animated.Value(pct)).current;
+  // Damage leaves a red chip that lingers, then drains. A heal fills over a pale ghost bar, then glints.
+  const chip = useRef(new Animated.Value(pct)).current;
+  const glint = useRef(new Animated.Value(0)).current;
+  const [ghost, setGhost] = useState<number | null>(null);
+  const prev = useRef({ pct, key: f.key });
   useEffect(() => {
-    Animated.timing(w, { toValue: pct, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [pct]);
+    const was = prev.current;
+    prev.current = { pct, key: f.key };
+    if (was.key !== f.key) {
+      // A new fighter came in: no chip or fill, just show its HP.
+      w.setValue(pct);
+      chip.setValue(pct);
+      setGhost(null);
+      return;
+    }
+    if (pct < was.pct) {
+      Animated.timing(w, { toValue: pct, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+      Animated.sequence([Animated.delay(250), Animated.timing(chip, { toValue: pct, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: false })]).start();
+    } else if (pct > was.pct) {
+      chip.setValue(pct);
+      setGhost(pct);
+      Animated.timing(w, { toValue: pct, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
+        setGhost(null);
+        glint.setValue(0.8);
+        Animated.timing(glint, { toValue: 0, duration: 320, useNativeDriver: false }).start();
+      });
+    }
+  }, [pct, f.key]);
   const buffWords = (Object.keys(f.buffs) as (keyof typeof B.BUFF_INFO)[]).map((k) => B.BUFF_INFO[k].label);
   return (
     <View style={[styles.fcard, style]}>
@@ -1029,7 +1099,10 @@ function FighterCard({ f, label, style, buffs, onType, rt }: { f: B.Fighter; lab
         <Text style={styles.flabel} numberOfLines={1}>{label}{buffs?.length ? ` · ${buffs.map((b) => b.emoji).join('')}` : ''}</Text>
       </View>
       <View style={styles.hpTrack}>
-        <Animated.View style={{ height: '100%', borderRadius: 999, backgroundColor: hpColor, width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+        <Animated.View style={[styles.hpLayer, { backgroundColor: '#FF5A5A', width: chip.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        {ghost != null ? <View style={[styles.hpLayer, { backgroundColor: 'rgba(124,240,181,0.45)', width: `${Math.round(ghost * 100)}%` }]} /> : null}
+        <Animated.View style={[styles.hpLayer, { borderRadius: 999, backgroundColor: hpColor, width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: glint }]} />
       </View>
       {rt ? (
         <>
@@ -1056,7 +1129,7 @@ function FighterCard({ f, label, style, buffs, onType, rt }: { f: B.Fighter; lab
   );
 }
 
-function FighterSprite({ f, side, lunge, hit, faint, style, glow = 0 }: { f: B.Fighter; side: B.Side; lunge: Animated.Value; hit: Animated.Value; faint: Animated.Value; style: any; glow?: number }) {
+function FighterSprite({ f, side, lunge, hit, faint, hop, tint, tintColor, style, glow = 0 }: { f: B.Fighter; side: B.Side; lunge: Animated.Value; hit: Animated.Value; faint: Animated.Value; hop: Animated.Value; tint: Animated.Value; tintColor: string; style: any; glow?: number }) {
   const sp = SPECIES_BY_ID[f.speciesId];
   const dir = side === 'me' ? 1 : -1;
   const bob = useRef(new Animated.Value(0)).current;
@@ -1076,17 +1149,27 @@ function FighterSprite({ f, side, lunge, hit, faint, style, glow = 0 }: { f: B.F
         { position: 'absolute' },
         style,
         {
-          opacity: Animated.multiply(faint, hit.interpolate({ inputRange: [0, 0.15, 0.3, 0.45, 0.6, 1], outputRange: [1, 0.3, 1, 0.3, 1, 1] })),
+          opacity: Animated.multiply(faint, hit.interpolate({ inputRange: [0, 0.15, 0.3, 0.45, 0.6, 1], outputRange: [1, 0.55, 1, 0.55, 1, 1] })),
+          transformOrigin: '50% 100%',
           transform: [
-            { translateX: Animated.add(lunge.interpolate({ inputRange: [0, 1], outputRange: [0, 46 * dir] }), hit.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 1], outputRange: [0, -8, 8, -4, 0] })) },
-            { translateY: Animated.add(Animated.add(lunge.interpolate({ inputRange: [0, 1], outputRange: [0, -24 * dir] }), bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] })), faint.interpolate({ inputRange: [0, 1], outputRange: [40, 0] })) },
+            // Knocked back, away from the attacker, then settles.
+            { translateX: Animated.add(lunge.interpolate({ inputRange: [0, 1], outputRange: [0, 46 * dir] }), hit.interpolate({ inputRange: [0, 0.22, 0.6, 1], outputRange: [0, -34 * dir, -6 * dir, 0] })) },
+            {
+              translateY: Animated.add(
+                Animated.add(Animated.add(lunge.interpolate({ inputRange: [0, 1], outputRange: [0, -24 * dir] }), bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] })), faint.interpolate({ inputRange: [0, 1], outputRange: [40, 0] })),
+                hop.interpolate({ inputRange: [0, 0.3, 0.6, 0.8, 1], outputRange: [0, -14, 0, -4, 0] }),
+              ),
+            },
+            // A quick squash and wobble.
+            { scaleX: hit.interpolate({ inputRange: [0, 0.12, 0.3, 0.45, 1], outputRange: [1, 1.16, 0.93, 1.03, 1] }) },
+            { scaleY: hit.interpolate({ inputRange: [0, 0.12, 0.3, 0.45, 1], outputRange: [1, 0.78, 1.07, 0.98, 1] }) },
           ],
         },
       ]}
     >
       <PowerGlow count={glow} size={side === 'me' ? 150 : 128} />
       <PopIn key={f.key}>
-        <PetSprite species={sp} stage={stageFor(f.xp)} size={side === 'me' ? 150 : 128} shiny={f.shiny} skin={f.skin} hat={f.hat} aura={f.aura} mood={f.status?.type === 'drowsy' ? 'sleepy' : 'happy'} />
+        <PetSprite species={sp} stage={stageFor(f.xp)} size={side === 'me' ? 150 : 128} shiny={f.shiny} skin={f.skin} hat={f.hat} aura={f.aura} mood={f.status?.type === 'drowsy' ? 'sleepy' : 'happy'} flash={tint} flashColor={tintColor} />
       </PopIn>
     </Animated.View>
   );
@@ -1531,6 +1614,7 @@ const styles = StyleSheet.create({
   el: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   elText: { color: '#fff', fontWeight: '600', fontSize: 12 },
   hpTrack: { height: 10, borderRadius: 999, backgroundColor: '#E7EEEA', overflow: 'hidden' },
+  hpLayer: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   hpText: { fontWeight: '600', fontSize: 12, color: colors.muted },
   dots: { position: 'absolute', flexDirection: 'row', gap: 5, zIndex: 4 },
   ball: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: colors.ink },
