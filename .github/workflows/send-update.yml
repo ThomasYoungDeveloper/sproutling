@@ -1,0 +1,73 @@
+# Sends every change on main to players' phones as a live update (same as the "Send Sproutling Update" shortcut).
+# Also has a manual "Run workflow" button (GitHub app → Actions → Send Sproutling Update).
+# Needs the EXPO_TOKEN secret (an access token from expo.dev). Delete the secret to switch this off.
+name: Send Sproutling Update
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'supabase/**'
+      - 'scripts/**'
+      - '**/*.md'
+      - '.github/**'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Send even if the change touches native files'
+        type: boolean
+        default: false
+
+concurrency:
+  group: send-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check this is a live-update change
+        id: check
+        run: |
+          # Native changes (new packages, app.json plugins, native folders) need a new build, not a live update.
+          # A commit message with [skip update] also skips.
+          SKIP=""
+          if [ "${{ github.event_name }}" = "push" ]; then
+            CHANGED=$(git diff --name-only HEAD~1 HEAD || true)
+            if echo "$CHANGED" | grep -qE '^(app\.json|eas\.json|ios/|android/|plugins/|targets/)'; then SKIP="native files changed"; fi
+            if git diff HEAD~1 HEAD -- package.json | grep -qE '^[+-] +"[^"]+": "[~^0-9]'; then SKIP="packages changed"; fi
+            if git log -1 --pretty=%B | grep -q '\[skip update\]'; then SKIP="[skip update] in the commit message"; fi
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then SKIP=""; fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          if [ -n "$SKIP" ]; then echo "::warning::Not sending a live update: $SKIP. This one needs a new build."; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.skip == ''
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install packages
+        if: steps.check.outputs.skip == ''
+        run: npm ci --no-audit --no-fund --loglevel=error
+
+      - name: Send the update
+        if: steps.check.outputs.skip == ''
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: '1'
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the EXPO_TOKEN secret first (Settings → Secrets and variables → Actions)."; exit 1; fi
+          MSG=$(node -e 'try{const n=require("./release-note.json");console.log(n.message||"")}catch{console.log("")}')
+          [ -z "$MSG" ] && MSG="$(git log -1 --pretty=%s)"
+          # Stamp the update with the time so phones know it's newer than what they have.
+          STAMP=$(( $(date +%s) / 60 ))
+          sed -i -E "s/export const CONTENT_VERSION = [0-9]+;/export const CONTENT_VERSION = ${STAMP};/" src/lib/contentVersion.ts
+          echo "Message: $MSG"
+          npx --yes eas-cli@latest update --channel production --environment production --platform ios --message "$MSG" --non-interactive
