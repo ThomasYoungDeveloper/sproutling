@@ -5,6 +5,7 @@ import { Text } from './ScaledText';
 const COIN_PILE = require('../../assets/items/coin_pile.png');
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useScreenSize } from '../lib/screenSize';
+import { useResetIn } from '../lib/useResetIn';
 import { dailyQuests } from '../game/scoring';
 import * as A from '../game/actions';
 import { useGame } from '../state/GameContext';
@@ -391,6 +392,9 @@ export function WheelButton({ top }: { top: number }) {
   const left = Wh.spinsLeft(state);
   const quests = dailyQuests(A.today(state));
   const done = quests.filter((q) => q.done).length;
+  /** Today's spin is earned and used: the wheel rests until tomorrow. */
+  const spun = left < 1 && Wh.spinsEarned(state) > 0;
+  const resetIn = useResetIn();
   const [tip, setTip] = useState(false);
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -414,31 +418,36 @@ export function WheelButton({ top }: { top: number }) {
   const circ = 2 * Math.PI * ringR;
   return (
     <View style={[styles.wbWrap, { top }]} pointerEvents="box-none">
-      <Pressable onPress={press} hitSlop={6} accessibilityRole="button" accessibilityLabel={left > 0 ? `Lucky Wheel: ${left} ${left === 1 ? 'spin' : 'spins'} ready` : `Lucky Wheel: ${done} of ${quests.length} goals done for a free spin`} style={{ alignItems: 'center' }}>
+      <Pressable onPress={press} hitSlop={6} accessibilityRole="button" accessibilityLabel={left > 0 ? `Lucky Wheel: ${left} ${left === 1 ? 'spin' : 'spins'} ready` : spun ? `Lucky Wheel: resting, back in ${resetIn}` : `Lucky Wheel: ${done} of ${quests.length} goals done for a free spin`} style={{ alignItems: 'center' }}>
         <View style={{ width: S + 12, height: S + 12, alignItems: 'center', justifyContent: 'center' }}>
           {left > 0 ? (
             <Animated.View style={[styles.wbGlow, { width: S + 12, height: S + 12, borderRadius: (S + 12) / 2, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.08] }) }] }]} />
-          ) : (
+          ) : spun ? null : (
             <Svg width={S + 12} height={S + 12} style={StyleSheet.absoluteFill}>
               <Circle cx={(S + 12) / 2} cy={(S + 12) / 2} r={ringR} stroke="rgba(255,255,255,0.75)" strokeWidth={5} fill="none" />
               <Circle cx={(S + 12) / 2} cy={(S + 12) / 2} r={ringR} stroke="#2EB88A" strokeWidth={5} fill="none" strokeLinecap="round" strokeDasharray={`${(circ * done) / Math.max(1, quests.length)} ${circ}`} transform={`rotate(-90 ${(S + 12) / 2} ${(S + 12) / 2})`} />
             </Svg>
           )}
-          <View style={[{ width: S, height: S, borderRadius: S / 2, overflow: 'hidden' }, left < 1 && { opacity: 0.55 }]}>
+          <View style={[{ width: S, height: S, borderRadius: S / 2, overflow: 'hidden' }, left < 1 && { opacity: spun ? 0.4 : 0.55 }]}>
             <Rim size={S} fast={false} />
             <View style={{ position: 'absolute', left: S * 0.07, top: S * 0.07 }}><WheelDisc size={S * 0.86} /></View>
             <View style={[styles.hub, { width: S * 0.2, height: S * 0.2, borderRadius: S * 0.1, left: S * 0.4, top: S * 0.4, borderWidth: 2 }]} />
           </View>
+          {spun ? (
+            <View style={styles.wbDone}>
+              <Svg width={12} height={12} viewBox="0 0 12 12"><Path d="M2 6.5 L5 9 L10 3" stroke="#FFFFFF" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </View>
+          ) : null}
           {left > 1 ? <View style={styles.wbBadge}><Text style={styles.wbBadgeText}>{left}</Text></View> : null}
         </View>
         <View style={[styles.wbTag, left > 0 && { backgroundColor: '#E8590C' }]}>
-          <Text style={styles.wbTagText} numberOfLines={1}>{left > 0 ? 'Spin!' : `${done} of ${quests.length}`}</Text>
+          <Text style={styles.wbTagText} numberOfLines={1}>{left > 0 ? 'Spin!' : spun ? resetIn : `${done} of ${quests.length}`}</Text>
         </View>
       </Pressable>
       {tip ? (
         <PopIn>
           <View style={styles.wbTip}>
-            <Text style={styles.wbTipText}>Finish today’s goals for a free spin.</Text>
+            <Text style={styles.wbTipText}>{spun ? 'The wheel is resting. Back tomorrow.' : 'Finish today’s goals for a free spin.'}</Text>
           </View>
         </PopIn>
       ) : null}
@@ -482,6 +491,7 @@ const styles = StyleSheet.create({
   wbWrap: { position: 'absolute', right: 10, alignItems: 'flex-end', zIndex: 5 },
   wbGlow: { position: 'absolute', backgroundColor: 'rgba(255,214,77,0.55)', shadowColor: '#FFD84D', shadowOpacity: 1, shadowRadius: 14 },
   wbBadge: { position: 'absolute', top: -2, right: -2, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: '#E5484D', borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  wbDone: { position: 'absolute', right: 0, bottom: 2, width: 24, height: 24, borderRadius: 12, backgroundColor: '#2EB88A', borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   wbBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   wbTag: { marginTop: 2, backgroundColor: 'rgba(36,50,58,0.82)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 },
   wbTagText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
