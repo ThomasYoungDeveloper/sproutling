@@ -64,8 +64,7 @@ jobs:
           EAS_NO_VCS: '1'
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the EXPO_TOKEN secret first (Settings → Secrets and variables → Actions)."; exit 1; fi
-          MSG=$(node -e 'try{const n=require("./release-note.json");console.log(n.message||"")}catch{console.log("")}')
-          [ -z "$MSG" ] && MSG="$(git log -1 --pretty=%s)"
+          MSG="$(git log -1 --pretty=%s)"
           # Stamp the update with the time so phones know it's newer than what they have.
           STAMP=$(( $(date +%s) / 60 ))
           sed -i -E "s/export const CONTENT_VERSION = [0-9]+;/export const CONTENT_VERSION = ${STAMP};/" src/lib/contentVersion.ts
