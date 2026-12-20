@@ -22,6 +22,8 @@ import * as Dy from '../game/dyes';
 import PetSheet from './PetSheet';
 import { Icon } from './Icon';
 import { buzz, PopIn, RollingNumber } from './fx';
+import { GardenWeather, StepsChip, TapHeart } from './GardenFx';
+import * as A from '../game/actions';
 import { useCoinTarget } from './CoinFly';
 import { useGame } from '../state/GameContext';
 import { setScrollLock } from '../lib/scrollLock';
@@ -168,6 +170,17 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, iced = false, un
   // Toca-style feel: a swing that follows how fast you move it, and a squish (negative stretches).
   const [swing] = useState(() => new Animated.Value(0));
   const [squash] = useState(() => new Animated.Value(0));
+  // Tapped: a happy hop and a heart before the card opens.
+  const [boop] = useState(() => new Animated.Value(0));
+  const [hearts, setHearts] = useState<number[]>([]);
+  const doBoop = () => {
+    buzz('light', 'pop');
+    setHearts((h) => [...h, Date.now()]);
+    boop.setValue(0);
+    Animated.timing(boop, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: false }).start();
+  };
+  const boopRef = useRef(doBoop);
+  boopRef.current = doBoop;
   const lastMove = useRef({ x: 0, t: 0 });
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [z, setZ] = useState(Math.round(home.y));
@@ -323,7 +336,8 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, iced = false, un
             setZ(Math.round(at.current.y));
             cb.current.onDrop(at.current.x, at.current.y);
           } else if (Math.abs(dx) + Math.abs(dy) < 10) {
-            cb.current.onTap();
+            boopRef.current();
+            setTimeout(() => cb.current.onTap(), 300);
           }
         },
         onPanResponderTerminate: () => {
@@ -379,6 +393,10 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, iced = false, un
             { translateY: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [-size * 0.06, 0, size * 0.14] }) },
             { scaleY: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.12, 1, 0.72] }) },
             { scaleX: squash.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.9, 1, 1.22] }) },
+            // The tap hop: squish, jump, land, settle.
+            { translateY: boop.interpolate({ inputRange: [0, 0.12, 0.4, 0.65, 0.8, 1], outputRange: [0, 0, -size * 0.22, 0, -size * 0.04, 0] }) },
+            { scaleY: boop.interpolate({ inputRange: [0, 0.12, 0.35, 0.65, 0.75, 1], outputRange: [1, 0.85, 1.06, 0.92, 1.02, 1] }) },
+            { scaleX: boop.interpolate({ inputRange: [0, 0.12, 0.35, 0.65, 0.75, 1], outputRange: [1, 1.12, 0.95, 1.08, 0.99, 1] }) },
           ],
         }}
       >
@@ -398,6 +416,11 @@ function GardenPet({ pet, partner, home, area, blocked, frozen, iced = false, un
         <PetSprite species={sp} stage={stageFor(pet.xp)} size={size} shiny={pet.shiny} skin={pet.skin} hat={pet.look?.hat} aura={pet.look?.aura} mood={carrying ? (mood === 'dance' ? 'joy' : 'sleepy') : 'happy'} rays={false} noShadow={carrying} />
       </Animated.View>
       </Animated.View>
+      {hearts.map((id) => (
+        <TapHeart key={id} size={size} onDone={() => setHearts((h) => h.filter((x) => x !== id))}>
+          <PixelHeart size={20} />
+        </TapHeart>
+      ))}
       {iced ? <IceBlock size={size} /> : null}
       {act ? <PlayFx act={act} size={size} v={actv} /> : null}
       {carrying && mood === 'sweat' ? <Sweat size={size} /> : null}
@@ -516,6 +539,33 @@ function Notes({ size }: { size: number }) {
     >
       ♪
     </Animated.Text>
+  );
+}
+
+/** The garden level bar: when XP comes in it fills over a pale ghost bar, then glints. */
+function XpBar({ level, frac }: { level: number; frac: number }) {
+  const w = useRef(new Animated.Value(frac)).current;
+  const glint = useRef(new Animated.Value(0)).current;
+  const [ghost, setGhost] = useState<number | null>(null);
+  const prev = useRef({ level, frac });
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = { level, frac };
+    if (level === was.level && frac > was.frac + 0.001) {
+      setGhost(frac);
+      Animated.timing(w, { toValue: frac, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => {
+        setGhost(null);
+        glint.setValue(0.7);
+        Animated.timing(glint, { toValue: 0, duration: 360, useNativeDriver: false }).start();
+      });
+    } else w.setValue(frac);
+  }, [level, frac]);
+  return (
+    <View style={styles.xpTrack}>
+      {ghost != null ? <View style={[styles.xpFill, { position: 'absolute', left: 0, top: 0, width: `${Math.round(ghost * 100)}%`, backgroundColor: 'rgba(240,162,30,0.35)' }]} /> : null}
+      <Animated.View style={[styles.xpFill, { width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'], extrapolate: 'clamp' }) }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', opacity: glint }]} />
+    </View>
   );
 }
 
@@ -752,7 +802,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             frozen={decorating}
             iced={frozenG.on && i >= freed}
             blocked={blocked}
-            onTap={() => { buzz('light', 'pop'); openCard(p); }}
+            onTap={() => openCard(p)}
             onCarry={(on) => { setScrollOn(!on); if (on) petOnce(p); }}
             onDrop={(x, y) => onDropPet(p, x, y)}
           />
@@ -760,6 +810,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         </Animated.View>
         {snowy ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Snow width={worldW} height={L.H} count={34} onLight /></View> : null}
         {flurries ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 0.85 }]}><Snow width={worldW} height={L.H} count={12} duration={20000} /></View> : null}
+        {!snowy && !flurries && !frozenG.on ? <GardenWeather width={worldW} height={L.H} top={band} scene={homeScene(state.scene ?? 'meadow')} /> : null}
       </ScrollView>
       {teaserFrost > 0 ? <GardenFrost w={worldW} h={L.H} strength={teaserFrost} top={band} /> : null}
 
@@ -770,7 +821,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
             <View style={styles.lv}><Text style={styles.lvText}>Lv {ap.level}</Text></View>
             <Text style={styles.gardenName} numberOfLines={1}>{account?.name ? `${account.name}'s garden` : 'Your garden'}</Text>
           </View>
-          <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${Math.round((ap.into / Math.max(1, ap.need)) * 100)}%` }]} /></View>
+          <XpBar level={ap.level} frac={ap.into / Math.max(1, ap.need)} />
           <Text style={styles.xpText} numberOfLines={1}>{ap.into.toLocaleString()} / {ap.need.toLocaleString()} XP to level {ap.level + 1}</Text>
         </View>
         <Animated.View ref={coinT.ref} style={coinT.bumpStyle}>
@@ -804,6 +855,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         </Pressable>
       )}
 
+      <StepsChip day={A.todayKey(state)} steps={A.today(state).steps} top={hudTop + 112} />
       <WheelButton top={hudTop + 64} />
       <PowerHour top={hudTop + 106} />
 

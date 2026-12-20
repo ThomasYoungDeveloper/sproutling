@@ -192,6 +192,13 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
     addFx(side, 'sweat');
     flashTint(side, color);
   };
+  /** The winner bounces a few times once the last knockout lands. */
+  const victory = (side: B.Side) => {
+    setTimeout(() => {
+      hop[side].setValue(0);
+      Animated.loop(Animated.timing(hop[side], { toValue: 1, duration: 560, easing: Easing.linear, useNativeDriver: true }), { iterations: 4 }).start();
+    }, 700);
+  };
   const healFx = (side: B.Side, big: boolean) => {
     addFx(side, big ? 'bigHeal' : 'heal');
     flashTint(side, '#7CF0B5');
@@ -311,8 +318,10 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         flash.setValue(0.9);
         Animated.timing(flash, { toValue: 0, duration: 900, useNativeDriver: true }).start();
         buzz('heavy', 'special');
+        victory(ev.side === 'me' ? 'them' : 'me');
       }
-      Animated.timing(faint[ev.side], { toValue: 0, duration: final ? 1300 : 450, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      // The last one to fall slumps and dims instead of vanishing.
+      Animated.timing(faint[ev.side], { toValue: final ? 0.4 : 0, duration: final ? 1300 : 450, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
       await wait(final ? 1400 : 500);
       setBattle(f.battle);
       // When you get to pick who goes next, the field stays empty until you do.
@@ -506,8 +515,9 @@ export default function BattleScreen({ opponent, onClose, onResult, live, specia
         flash.setValue(0.9);
         Animated.timing(flash, { toValue: 0, duration: 900, useNativeDriver: true }).start();
         buzz('heavy', 'special');
+        victory(ev.side === 'me' ? 'them' : 'me');
       } else buzz('medium', 'hit');
-      Animated.timing(faint[ev.side], { toValue: 0, duration: final ? 1300 : 450, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      Animated.timing(faint[ev.side], { toValue: final ? 0.4 : 0, duration: final ? 1300 : 450, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
       if (!final && !(ev.side === 'me' && (b.choose ?? []).includes('me'))) setTimeout(() => faint[ev.side].setValue(1), 600);
     } else if (ev.kind === 'switch') {
       buzz('light', 'whoosh');
@@ -1160,6 +1170,7 @@ function FighterSprite({ f, side, lunge, hit, faint, hop, tint, tintColor, style
                 hop.interpolate({ inputRange: [0, 0.3, 0.6, 0.8, 1], outputRange: [0, -14, 0, -4, 0] }),
               ),
             },
+            { rotate: faint.interpolate({ inputRange: [0, 1], outputRange: [`${-12 * dir}deg`, '0deg'] }) },
             // A quick squash and wobble.
             { scaleX: hit.interpolate({ inputRange: [0, 0.12, 0.3, 0.45, 1], outputRange: [1, 1.16, 0.93, 1.03, 1] }) },
             { scaleY: hit.interpolate({ inputRange: [0, 0.12, 0.3, 0.45, 1], outputRange: [1, 0.78, 1.07, 0.98, 1] }) },

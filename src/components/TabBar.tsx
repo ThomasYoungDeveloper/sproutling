@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,20 +62,47 @@ export default function TabBar<T extends string>({ tabs, active, badges, onPick 
           const on = t.id === active;
           const fg = on ? '#FFFFFF' : '#CFE3DA';
           const badge = badges[t.id] ?? 0;
-          return (
-            <Pressable key={t.id} onPress={() => onPick(t.id)} style={[styles.btn, on && styles.on]} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge > 0 ? `${t.label}, ${badge} waiting` : badge < 0 ? `${t.label}, something new` : t.label}>
-              <TabIcon id={t.id} color={fg} />
-              <Text style={[styles.label, { color: fg }]}>{t.label}</Text>
-              {badge > 0 ? (
-                <View style={styles.badge}><Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text></View>
-              ) : badge < 0 ? (
-                <View style={styles.dot} />
-              ) : null}
-            </Pressable>
-          );
+          return <TabButton key={t.id} id={t.id} label={t.label} on={on} fg={fg} badge={badge} onPick={onPick} />;
         })}
       </View>
     </View>
+  );
+}
+
+/** One tab: squishes and bounces when tapped; its badge pops in when something new arrives. */
+function TabButton<T extends string>({ id, label, on, fg, badge, onPick }: { id: T; label: string; on: boolean; fg: string; badge: number; onPick: (id: T) => void }) {
+  const press = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(1)).current;
+  const lastBadge = useRef(badge);
+  useEffect(() => {
+    const was = lastBadge.current;
+    lastBadge.current = badge;
+    if (badge !== 0 && (was === 0 || badge > was)) {
+      pop.setValue(0);
+      Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    }
+  }, [badge]);
+  const tap = () => {
+    press.setValue(0);
+    Animated.sequence([
+      Animated.timing(press, { toValue: 1, duration: 70, useNativeDriver: true }),
+      Animated.spring(press, { toValue: 0, friction: 3.5, tension: 180, useNativeDriver: true }),
+    ]).start();
+    onPick(id);
+  };
+  const badgeStyle = { transform: [{ scale: pop.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1.35, 1] }) }] };
+  return (
+    <Pressable onPress={tap} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={badge > 0 ? `${label}, ${badge} waiting` : badge < 0 ? `${label}, something new` : label}>
+      <Animated.View style={[styles.btn, on && styles.on, { transform: [{ scale: press.interpolate({ inputRange: [-0.3, 0, 1], outputRange: [1.08, 1, 0.84] }) }] }]}>
+        <TabIcon id={id} color={fg} />
+        <Text style={[styles.label, { color: fg }]}>{label}</Text>
+        {badge > 0 ? (
+          <Animated.View style={[styles.badge, badgeStyle]}><Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text></Animated.View>
+        ) : badge < 0 ? (
+          <Animated.View style={[styles.dot, badgeStyle]} />
+        ) : null}
+      </Animated.View>
+    </Pressable>
   );
 }
 

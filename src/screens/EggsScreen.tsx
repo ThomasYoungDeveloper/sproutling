@@ -7,6 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { useGame } from '../state/GameContext';
 import { Card, SectionHead, Button, ProgressBar, RarityBadge } from '../components/ui';
 import EggSprite from '../components/EggSprite';
+import { NearHatch } from '../components/GardenFx';
 import { IncubatorArt, IncubatorMini, IncubatorSheet } from '../components/Incubator';
 import PremiumSheet from '../components/PremiumSheet';
 import { useReveal } from '../components/RevealOverlay';
@@ -80,7 +81,9 @@ export default function EggsScreen() {
                   <EggSprite id={shown.id} rarity={shown.rarity} size={78} cracked spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
                 </Wobble>
               ) : (
-                <EggSprite id={shown.id} rarity={shown.rarity} size={78} spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
+                <NearHatch key={shown.id} progress={progressOf(shown)} kick={shown.stepsWalked} size={78}>
+                  <EggSprite id={shown.id} rarity={shown.rarity} size={78} spots={shown.skin === 'harvest' ? HARVEST_SPOTS : shown.bred ? NURSERY_SPOTS : undefined} color={shown.skin === 'harvest' ? HARVEST_EGG : undefined} />
+                </NearHatch>
               )
             ) : null}
           </IncubatorArt>
