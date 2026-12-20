@@ -929,6 +929,7 @@ console.log('\nEgg basket');
   let g: any = RR.addTitanEgg({ ...R, eggs: [], eventEggs: {} }, 'bronze');
   const up = RR.upgradeTitanEgg(g, 'gold');
   ok(up.eggs.length === 1 && up.eggs[0].titan === 'gold' && up.eventEggs.frost26 === 'gold', 'a bronze Frost Egg upgrades to gold in place');
+  ok(eggSteps(up.eggs[0]) === Math.round(stepsToHatch('epic') / 2), 'Frost Eggs hatch in half the steps');
   ok(RR.upgradeTitanEgg(up, 'silver') === up && !RR.isTierUpgrade('gold', 'bronze'), 'never downgrades');
   const hatched = { ...g, eggs: [] };
   ok(RR.upgradeTitanEgg(hatched, 'gold').eggs.length === 1, 'already hatched: the better egg is added');

@@ -16,10 +16,10 @@ export const RARITY_INFO: Record<Rarity, { label: string; color: string; soft: s
  */
 export const STEPS_PER_KM = 1300;
 
-/** Steps for this egg: nursery eggs need half the walk. */
-export function eggSteps(e: { rarity: Rarity; bred?: unknown; need?: number }): number {
+/** Steps for this egg: nursery eggs and event Frost Eggs need half the walk. */
+export function eggSteps(e: { rarity: Rarity; bred?: unknown; need?: number; titan?: unknown }): number {
   if (e.need) return e.need;
-  return Math.round(stepsToHatch(e.rarity) * (e.bred ? 0.5 : 1));
+  return Math.round(stepsToHatch(e.rarity) * (e.bred || e.titan ? 0.5 : 1));
 }
 
 export function stepsToHatch(rarity: Rarity): number {
