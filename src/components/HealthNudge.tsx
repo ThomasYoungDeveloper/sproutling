@@ -16,7 +16,7 @@ const PERKS: { icon: IconName; tint: string; color: string; title: string; sub: 
   { icon: 'egg', tint: '#FFF4D6', color: '#B86E00', title: 'Find eggs on walks', sub: 'Only Health steps can find them' },
   { icon: 'sprout', tint: '#E3F5EC', color: '#1E8A68', title: 'Hatch and level faster', sub: 'Steps fill your incubator' },
   { icon: 'people', tint: '#ECE7FB', color: '#5B45C2', title: 'Help your guild', sub: 'Quests and the boss' },
-  { icon: 'moon', tint: '#E3EEFB', color: '#3D6FB8', title: 'Sleep logs itself', sub: 'No typing it in' },
+  { icon: 'steps', tint: '#E3EEFB', color: '#3D6FB8', title: 'Steps count themselves', sub: 'No typing it in' },
 ];
 
 /** Shown on Home to iPhone players who skipped Apple Health: what they're missing, with Connect and Not now. */
@@ -88,7 +88,7 @@ export function HealthNudge() {
           <Button label="Not now" onPress={later} style={{ flex: 1 }} />
           <Button primary label="Connect Apple Health" onPress={connect} style={{ flex: 1.7 }} />
         </View>
-        <Text style={styles.fine}>Read-only: steps and sleep. Nothing is shared.</Text>
+        <Text style={styles.fine}>Read-only: steps only. Nothing is shared.</Text>
       </View>
     </View>
   );

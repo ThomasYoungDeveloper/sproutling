@@ -65,12 +65,13 @@ export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () =>
               ))}
             </Section>
           ) : null}
-          {foods.length ? (
+          {/* Food and snacks were retired (Dec 9): leftovers stay hidden. */}
+          {false && foods.length ? (
             <Section title="Food" hint="Feed your pet to fill its food bar. Each food also adds a little to one battle stat (up to 3 a day).">
               {foods.map((f) => (
                 <Item key={f.id} icon={<Text style={{ fontSize: 22 }}>{f.emoji}</Text>} name={f.name} count={state.foods?.[f.id] ?? 0} text={`+${boostOf(f)}% ${STAT_INFO[f.stat].label}`} />
               ))}
-              {onFeed ? <Button small primary label="Feed your pet" onPress={onFeed} /> : null}
+              {onFeed ? <Button small primary label="Feed your pet" onPress={onFeed!} /> : null}
             </Section>
           ) : null}
           {potions.length ? (
@@ -85,7 +86,7 @@ export default function BagSheet({ onClose, onFeed, startTab }: { onClose: () =>
               <Item icon={<CrystalIcon size={28} />} name={CRYSTAL} count={crystals} text="+1 to one stat’s quality" />
             </Section>
           ) : null}
-          {treasures.length ? (
+          {false && treasures.length ? (
             <Section title="Snacks" hint="Tap Snack in the yard to give your pet one a day for +10% XP.">
               {treasures.map((k) => (
                 <Item key={k} icon={<SnackIcon name={k} size={28} />} name={k} count={state.items[k] ?? 0} text="A snack for your pet" />

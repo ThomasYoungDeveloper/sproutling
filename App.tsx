@@ -332,7 +332,7 @@ function Shell() {
               onPress={() =>
                 setStreakTip({
                   title: `${A.streak(state)}-day streak`,
-                  text: `Your streak goes up each day you finish your daily goals.\n\nThe shield is a streak shield${state.shields ? ` (you have ${state.shields})` : ''}. If you miss a day, a shield is used up automatically and your streak is saved. You earn one every 7 days of streak and can hold up to ${A.MAX_SHIELDS}.`,
+                  text: `Your streak goes up each day you get out and walk.\n\nThe shield is a streak shield${state.shields ? ` (you have ${state.shields})` : ''}. If you miss a day, a shield is used up automatically and your streak is saved. You earn one every 7 days of streak and can hold up to ${A.MAX_SHIELDS}.`,
                 })
               }
               style={styles.pill}

@@ -7,6 +7,9 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './ScaledText';
 import { useAuth } from '../state/AuthContext';
+
+/** Accounts that can open the hidden test menu (tap the version 7 times). */
+const TESTER_IDS = ['858f3ced-da5f-4d46-a293-fc3af6fc5391'];
 import { useGame } from '../state/GameContext';
 import { Button } from './ui';
 import { Group, SRow, Switch } from './Settings';
@@ -150,13 +153,15 @@ export default function AccountSheet({ onClose, onTour }: { onClose: () => void;
   const [testMode, setTestModeState] = useState(false);
   const taps = React.useRef(0);
   React.useEffect(() => {
-    AsyncStorage.getItem(TEST_KEY).then((v) => setTestModeState(v === '1')).catch(() => {});
+    AsyncStorage.getItem(TEST_KEY).then((v) => setTestModeState(v === '1' && !!user && TESTER_IDS.includes(user.id))).catch(() => {});
   }, []);
   const setTestMode = (on: boolean) => {
     setTestModeState(on);
     AsyncStorage.setItem(TEST_KEY, on ? '1' : '0').catch(() => {});
   };
   const tapVersion = () => {
+    // The test menu is for the game's owner only (it can reset a game or skip days).
+    if (!user || !TESTER_IDS.includes(user.id)) return;
     taps.current += 1;
     if (taps.current >= 7) {
       taps.current = 0;

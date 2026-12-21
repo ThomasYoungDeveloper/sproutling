@@ -119,17 +119,9 @@ export default function EggsScreen() {
           )}
         </View>
         <View style={{ padding: space.md, gap: 8 }}>
-          <Text style={styles.label}>YOUR INCUBATORS · {state.incubatorSlots} OF {MAX_INCUBATORS + 1}</Text>
+          <Text style={styles.label}>YOUR INCUBATORS · {state.incubatorSlots} OF {MAX_INCUBATORS}</Text>
           <View style={styles.slots}>
-            {Array.from({ length: MAX_INCUBATORS + 1 }, (_, i) => {
-              if (i === MAX_INCUBATORS) {
-                return (
-                  <Pressable key="premium" onPress={() => overlay.open(<PremiumSheet onClose={overlay.close} />)} style={[styles.slot, styles.slotPremium]} accessibilityRole="button" accessibilityLabel="Premium incubator: comes with Premium">
-                    <Icon name="star" size={18} color="#6A51C2" filled />
-                    <Text style={[styles.slotText, { color: '#6A51C2' }]}>Premium</Text>
-                  </Pressable>
-                );
-              }
+            {Array.from({ length: MAX_INCUBATORS }, (_, i) => {
               const egg = incubating[i];
               if (i >= state.incubatorSlots) {
                 return (

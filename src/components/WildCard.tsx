@@ -125,7 +125,7 @@ export function WildSheet({ w, onFight, onLetGo, onClose, canFight }: { w: WildE
           <PopIn from={0.3}>{sp ? <PetSprite species={sp} stage="adult" size={160} /> : null}</PopIn>
         </View>
         <View style={[styles.rarity, { backgroundColor: r.color }]}><Text style={styles.rarityText}>{r.label.toUpperCase()} · Lv {w.level}</Text></View>
-        <Text style={styles.body}>{HIDDEN.catching ? 'Win for coins and a snack. It heads home after the battle.' : 'Win for a surprise reward. It might even join your team.'}</Text>
+        <Text style={styles.body}>{HIDDEN.catching ? 'Win for coins. It heads home after the battle.' : 'Win for a surprise reward. It might even join your team.'}</Text>
         {canFight ? <Button primary label="Battle" onPress={() => { buzz('medium'); onFight(); }} style={{ alignSelf: 'stretch' }} /> : <Text style={styles.body}>All your pets are knocked out and resting. Their HP starts coming back within a few minutes.</Text>}
         <Button label="Let it go" onPress={onLetGo} style={{ alignSelf: 'stretch' }} />
         <Text style={styles.foot}>Wild pets wait until you open the app. Up to {MAX_WILD_PER_DAY} a day.</Text>

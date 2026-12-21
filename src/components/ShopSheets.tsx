@@ -36,7 +36,7 @@ import { shortNumber } from '../lib/shortNumber';
 const SLOT_TITLE: Record<Slot, string> = { toy: 'Toys', hat: 'Hats', aura: 'Auras', scene: 'Scenes', decor: 'Garden' };
 const SLOT_HINT: Record<Slot, string> = {
   toy: 'Drag toys onto your pet to play.',
-  decor: 'Decorations go on your garden lots. Tap Decorate at home to place them.',
+  decor: 'Decorations go on your garden lots. Tap Garden at home to place them.',
   hat: 'Hats go on your active pet.',
   aura: 'Auras float around your active pet.',
   scene: 'Scenes change the world behind your pet.',
@@ -215,7 +215,7 @@ function TryOn({ c, onBack }: { c: Cosmetic; onBack: () => void }) {
     }
     buzz('success', 'coin');
     apply(() => K.equip(r.state, c.slot, c.id));
-    setMsg(c.slot === 'decor' ? `${c.name} is yours! Tap Decorate at home to place it.` : c.slot === 'scene' ? `${c.name} is your new yard!` : `${pet?.nickname ?? 'Your pet'} is wearing the ${c.name}!`);
+    setMsg(c.slot === 'decor' ? `${c.name} is yours! Tap Garden at home to place it.` : c.slot === 'scene' ? `${c.name} is your new garden!` : `${pet?.nickname ?? 'Your pet'} is wearing the ${c.name}!`);
   };
   return (
     <View style={{ gap: space.sm, alignItems: 'center' }}>
@@ -231,7 +231,7 @@ function TryOn({ c, onBack }: { c: Cosmetic; onBack: () => void }) {
         )}
       </View>
       <Text style={styles.tryName}>{c.name}</Text>
-      <Text style={[font.small, { textAlign: 'center' }]}>{c.slot === 'decor' ? 'A decoration for one of your garden lots.' : c.slot === 'scene' ? 'A new yard behind your pet.' : `Here it is on ${pet?.nickname ?? 'your pet'}.`} Looks are just for fun and don’t change stats.</Text>
+      <Text style={[font.small, { textAlign: 'center' }]}>{c.slot === 'decor' ? 'A decoration for one of your garden lots.' : c.slot === 'scene' ? 'A new garden scene.' : `Here it is on ${pet?.nickname ?? 'your pet'}.`} Looks are just for fun and don’t change stats.</Text>
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
       <View style={[styles.row, { alignSelf: 'stretch' }]}>
         <Button label={owned || msg ? 'Back' : 'Not now'} onPress={onBack} style={{ flex: 1 }} />

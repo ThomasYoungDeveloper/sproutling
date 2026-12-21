@@ -13,9 +13,9 @@ export type TrailId = 'meadow' | 'beach' | 'forest' | 'caves' | 'shrine' | 'moun
 export const TRAIL_IDS: TrailId[] = ['meadow', 'beach', 'forest', 'caves', 'shrine', 'mountain'];
 
 export const TRAILS: Record<TrailId, { label: string; blurb: string; sky: string; ground: string; path: string; tint: string }> = {
-  meadow: { label: 'Meadow', blurb: 'More food to forage', sky: '#CDEBFA', ground: '#B5DDBE', path: '#E9D9B4', tint: '#E2F6E6' },
+  meadow: { label: 'Meadow', blurb: 'A gentle walk with coins along the way', sky: '#CDEBFA', ground: '#B5DDBE', path: '#E9D9B4', tint: '#E2F6E6' },
   beach: { label: 'Beach', blurb: 'Eggs wash up more often', sky: '#BFE6FF', ground: '#F4DDA6', path: '#FFF1CF', tint: '#D6EDF8' },
-  forest: { label: 'Forest', blurb: 'Treats and potions hide here', sky: '#CFE9D2', ground: '#7FBF7A', path: '#C9A777', tint: '#DDF2D2' },
+  forest: { label: 'Forest', blurb: 'Potions hide here', sky: '#CFE9D2', ground: '#7FBF7A', path: '#C9A777', tint: '#DDF2D2' },
   caves: { label: 'Caves', blurb: 'Coins and chests glitter in the dark', sky: '#5E5873', ground: '#8C7E73', path: '#B9A994', tint: '#EFE4D6' },
   shrine: { label: 'Sakura Shrine', blurb: 'Skins and outfits turn up at the stops', sky: '#F9C9D4', ground: '#B9DBA8', path: '#E9DCCB', tint: '#FCE4EC' },
   mountain: { label: 'Moon Mountain', blurb: 'Rare eggs and better chests, tough fights', sky: '#2B2F63', ground: '#8C94B8', path: '#C9CDE0', tint: '#E3E6F7' },

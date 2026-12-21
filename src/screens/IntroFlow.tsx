@@ -225,7 +225,7 @@ export default function IntroFlow() {
             <Head kicker="How it works" title="Your steps power everything" sub="Walk like you normally do. Every step helps you collect more." />
             <View style={styles.card}>
               <Perk title="Hatch more sprites" text="Eggs warm up as you walk." />
-              <Perk title="Find chests" text="Coins, snacks and more eggs inside." />
+              <Perk title="Find chests" text="Coins, potions and more eggs inside." />
               <Perk title="Battle wild sprites" text="They turn up on your walks." />
               <Perk title="Collect them all" text="Every egg could be a new sprite." />
             </View>

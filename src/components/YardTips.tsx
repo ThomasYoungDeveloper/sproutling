@@ -4,14 +4,13 @@ import { Text } from './ScaledText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGame } from '../state/GameContext';
 import * as A from '../game/actions';
-import * as C from '../game/care';
 import { Button } from './ui';
 import { colors } from '../theme';
 import { play } from '../lib/sound';
 import { remindersSupported, setRemindersOn } from '../lib/remindersState';
 
 /** Which yard button is glowing for the first-day tips ('feed', 'play' or 'snack'), shared with PetScene. */
-export type YardTip = 'feed' | 'play' | 'snack' | null;
+export type YardTip = 'walk' | 'egg' | 'chest' | 'feed' | 'play' | 'snack' | null;
 let current: YardTip = null;
 const listeners = new Set<() => void>();
 function setTip(t: YardTip) {
@@ -29,37 +28,28 @@ export function useYardTip(): YardTip {
 }
 
 /**
- * First-day tips on the real yard, one at a time: Feed, then Play, then Snack. The matching button glows,
- * and each tip moves on when you do it (or tap Next). Ends by offering reminders.
+ * First-day tips on the garden, one at a time: steps give XP, eggs hatch by walking, daily goals give chests.
+ * Ends by offering reminders.
  */
 export default function YardTips() {
   const { state, apply } = useGame();
   const insets = useSafeAreaInsets();
   const name = A.activePet(state)?.nickname ?? 'your pet';
-  const tasks = C.careTasks(A.today(state));
   const [i, setI] = useState(0);
+  // The three things that matter on day one. Each card moves on with Next.
   const tips: { id: Exclude<YardTip, null>; title: string; text: string; chips: string[] }[] = [
-    { id: 'feed', title: `Feeding keeps ${name} happy`, text: 'Tap Feed (or the bowl) once a day.', chips: ['+10% XP today', 'Free every day', 'Keeps the mood up'] },
-    { id: 'play', title: `Play with ${name}`, text: 'Tap Play and pick a toy. Play 3 times a day.', chips: ['+10% XP today', 'Drag a toy into the yard'] },
-    { id: 'snack', title: 'Snacks are a treat', text: 'Give one snack a day from your bag.', chips: ['+10% XP today', 'Snacks live in your bag'] },
+    { id: 'walk', title: `Your steps grow ${name}`, text: `Every step you walk gives ${name} XP, even with the app closed.`, chips: ['Steps = XP', 'Up to 30,000 a day'] },
+    { id: 'egg', title: 'Walk to hatch eggs', text: 'Eggs in your incubators hatch as you walk. Check on them in the Eggs tab.', chips: ['Rarer eggs need more steps'] },
+    { id: 'chest', title: 'Daily goals give chests', text: 'Finish today’s goals for a chest. Open chests in the Eggs tab, under Chests.', chips: ['New goals every day'] },
   ];
   const last = i >= tips.length;
   const tip = tips[Math.min(i, tips.length - 1)];
-  const doneNow = !last && tasks[i]?.done;
+  const doneNow = false;
 
   useEffect(() => {
     setTip(last ? null : tip.id);
     return () => setTip(null);
   }, [i, last]);
-  // Doing the thing moves the tip on.
-  useEffect(() => {
-    if (doneNow) {
-      play('chime');
-      const t = setTimeout(() => setI((n) => n + 1), 900);
-      return () => clearTimeout(t);
-    }
-  }, [doneNow]);
-
   const finish = () => {
     setTip(null);
     apply((s) => ({ ...s, tutorialDone: true }));
@@ -71,7 +61,7 @@ export default function YardTips() {
           {last ? (
             <>
               <Text style={styles.title}>You’re all set!</Text>
-              <Text style={styles.text}>{remindersSupported ? `Want a nudge? We’ll remind you about your streak, ready eggs and when ${name} is home from an adventure. Never more than one habit reminder a day.` : `Walk and care for ${name} and it grows. Your steps hatch eggs and find chests.`}</Text>
+              <Text style={styles.text}>{remindersSupported ? `Want a nudge? We’ll remind you about your streak, ready eggs and when ${name} is home from an adventure. Never more than one habit reminder a day.` : `Walk and ${name} grows. Your steps hatch eggs too.`}</Text>
               {remindersSupported ? (
                 <View style={{ gap: 8 }}>
                   <Button primary label="Turn on reminders" onPress={async () => { await setRemindersOn(true); finish(); }} />

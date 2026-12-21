@@ -111,7 +111,7 @@ export function planReminders(s: GameState, opts: { now?: number; healthOff?: bo
         id: `habits-${dd}`,
         at: atHour(now, dd, hour),
         title: dd === 1 && streak > 0 ? `Don’t lose your ${streak + (todayDone ? 1 : 0)}-day streak` : `${name} is waiting for you`,
-        body: dd === 1 ? `Check in and log today’s habits.` : `${name} has been wondering where you went. Come say hi!`,
+        body: dd === 1 ? `Your sprites miss you. Come take a walk!` : `${name} has been wondering where you went. Come say hi!`,
       });
     }
   }
