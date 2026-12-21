@@ -95,7 +95,7 @@ function PowerPaid({ hours, xp, coins, chests, onClose }: { hours: number; xp: n
           <Text style={styles.kicker}>POWER HOUR</Text>
           <Text style={styles.title}>{hours === 1 ? 'You walked together!' : `${hours} power hours walked together!`}</Text>
           <Text style={styles.big}>{parts.join('  ·  ') || 'Thanks for walking!'}</Text>
-          {chests > 0 ? <Text style={styles.body}>Your whole guild was out. Open the chest from your Bag.</Text> : null}
+          {chests > 0 ? <Text style={styles.body}>Your whole guild was out. Open it on the Eggs tab, under Chests.</Text> : null}
           <Button primary label="Yay!" onPress={onClose} style={{ alignSelf: 'stretch' }} />
         </View>
       </PopIn>
