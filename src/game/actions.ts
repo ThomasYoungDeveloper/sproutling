@@ -73,11 +73,11 @@ export function updateToday(s: GameState, change: (d: DayLog) => DayLog): GameSt
     next.questChestDays = { ...next.questChestDays, [key]: true };
   }
 
-  // A silver chest for every 7 days of streak (reached today).
+  // A Gold chest for every 7 days of streak (reached today).
   const st = streak(next);
   const silverKey = `silver-${key}`;
   if (st > 0 && st % 7 === 0 && !next.questChestDays[silverKey] && scoreDay(after).total >= 50) {
-    next = grantChest(next, 'silver', `${st}-day streak`);
+    next = grantChest(next, 'gold', `${st} days in a row`);
     next = addCrystals(next, 1); // Every 7-day streak also gives a Training Crystal.
     next.questChestDays = { ...next.questChestDays, [silverKey]: true };
     // Every 7 days of streak also earns a streak shield (you can hold 2).
@@ -204,6 +204,14 @@ export function cleanSave(s: GameState): GameState {
   if (s.activePetId && s.pets.length && !s.pets.some((p) => p.id === s.activePetId)) {
     s = { ...s, activePetId: s.pets[0].id };
     changed = true;
+  }
+  // One Partner: whoever was your Partner keeps it and now gets your step XP too.
+  if (s.pets.length) {
+    const pid = s.pets.some((p) => p.id === s.partnerId) ? s.partnerId! : s.activePetId ?? s.pets[0].id;
+    if (s.activePetId !== pid || s.partnerId !== pid) {
+      s = { ...s, activePetId: pid, partnerId: pid };
+      changed = true;
+    }
   }
   // Care, food, snacks, wishes and toys were retired: trade old items in once (last, after item renames).
   if (!s.careV2) {
@@ -443,7 +451,8 @@ export function hatchAll(s: GameState, rng: Rng = defaultRng): { state: GameStat
   return { state: next, hatched };
 }
 
-export const setActivePet = (s: GameState, id: string): GameState => (s.pets.some((p) => p.id === id) ? { ...s, activePetId: id } : s);
+/** Your Partner and the sprite that gets step XP are the same sprite now: setting one sets both. */
+export const setActivePet = (s: GameState, id: string): GameState => (s.pets.some((p) => p.id === id) ? { ...s, activePetId: id, partnerId: id } : s);
 export const renamePet = (s: GameState, id: string, name: string): GameState => ({
   ...s,
   pets: s.pets.map((p) => (p.id === id ? { ...p, nickname: name.trim().slice(0, 14) || SPECIES_BY_ID[p.speciesId].name } : p)),
@@ -455,7 +464,7 @@ export function chooseStarter(s: GameState, rng: Rng = defaultRng): Hatched {
   const pool = SPECIES.filter((x) => x.rarity === 'common');
   const species = pickOne(pool, rng);
   const pet: OwnedPet = { id: makeId(rng), speciesId: species.id, nickname: species.name, xp: 0, shiny: rng() < SHINY_CHANCE, hatchedOn: todayKey(s), size: rollSize(rng) };
-  let next: GameState = { ...s, pets: [pet], activePetId: pet.id, dex: { ...s.dex, [species.id]: true } };
+  let next: GameState = { ...s, pets: [pet], activePetId: pet.id, dex: { ...s.dex, [species.id]: true }, onboard: { ...s.onboard, hatched: true, staged: true } };
   next = grantChest(next, 'bronze', 'Welcome gift', rng);
   return { state: next, pet, isNew: true };
 }
@@ -511,7 +520,7 @@ export function openGifts(s: GameState, count: number, rng: Rng = defaultRng): {
   let chests = 0;
   for (let i = 0; i < count; i++) {
     if (rng() < GIFT_CHEST_CHANCE) {
-      next = grantChest(next, 'bronze', 'Bonus from a friend’s gift', rng);
+      next = { ...next, coins: next.coins + 25 }; // Chest rework: a lucky gift has 25 bonus coins.
       chests++;
     }
   }

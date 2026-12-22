@@ -24,7 +24,7 @@ export function addCrystals(s: GameState, n: number): GameState {
 export function chestCrystals(kind: 'bronze' | 'silver' | 'gold' | 'rainbow', rng: Rng = defaultRng): number {
   if (kind === 'rainbow') return rng() < 0.5 ? 2 : 3;
   if (kind === 'gold') return rng() < 0.5 ? 1 : 2;
-  if (kind === 'silver') return rng() < 0.4 ? 1 : 0;
+  if (kind === 'silver') return 1; // Silver always holds a Training Crystal.
   return 0;
 }
 

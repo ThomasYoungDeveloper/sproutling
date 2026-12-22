@@ -18,6 +18,7 @@ import { useOverlay } from './Overlay';
 import BagSheet from './BagSheet';
 import { WheelButton } from './LuckyWheel';
 import { PowerHour } from './PowerHour';
+import { PartnerCard, PartnerPicker } from './PartnerCard';
 import * as Dy from '../game/dyes';
 import PetSheet from './PetSheet';
 import { Icon } from './Icon';
@@ -944,6 +945,8 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
         <Pressable onPress={() => { buzz('success'); setDecorating(false); setSel(null); setMoving(false); }} style={styles.doneBtn} accessibilityRole="button"><Text style={styles.doneText}>Done</Text></Pressable>
       </View>
     ) : (
+      <>
+      <PartnerCard width={Math.min(gardenW, 520) - 24} onOpen={() => overlay.open(<PartnerPicker onClose={overlay.close} onDetails={(id) => { overlay.close(); overlay.open(<PetSheet petId={id} onClose={overlay.close} />); }} />)} />
       <View style={styles.dock}>
         <DockButton label="Style" icon="palette" color="#7A55E0" bg="#F1EBFC" onPress={() => onDressUp?.()} />
         <DockButton label="Bag" icon="bag" color="#D9732E" bg="#FDEFE3" badge={Dy.ownedDyes(state).reduce((n, d) => n + Dy.dyesOwned(state, d.skin), 0) || undefined} onPress={() => overlay.open(<BagSheet onClose={overlay.close} />)} />
@@ -963,6 +966,7 @@ export default function GardenScene({ onShop, onDressUp, onAccount, account }: {
           }
         />
       </View>
+      </>
     )}
     </View>
   );

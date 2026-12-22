@@ -94,7 +94,7 @@ ok(readCard({}) === null && readCard(card) !== null, 'old or empty cards are ign
 const g0 = A.openGifts(t, 3, () => 0.5);
 ok(g0.coins === 30 && g0.chests === 0 && g0.state.coins === t.coins + 30, 'each gift pays 10 coins');
 const g1 = A.openGifts(t, 2, () => 0.05);
-ok(g1.chests === 2 && g1.state.chests.length === t.chests.length + 2, 'gifts can hide a surprise Bronze chest');
+ok(g1.chests === 2 && g1.state.chests.length === t.chests.length && g1.state.coins === t.coins + 20 + 50, 'lucky gifts hide bonus coins (no chest)');
 ok(A.openGifts(t, 0).state.coins === t.coins, 'no gifts, no coins');
 // Daily login
 let L: GameState = { ...t, login: undefined };
@@ -188,7 +188,7 @@ ok(St.personalityOf(pet0) === St.personalityOf({ ...pet0 }), 'older pets get a s
 ok(St.equippedMoves({ speciesId: 'p02', xp: 0 }).length === 2 && St.equippedMoves({ speciesId: 'p02', xp: 25 * 15 * 14 }).length === 4, 'pets learn more moves as they level');
 const tog = St.toggleMove({ ...pet0, xp: 25 * 15 * 14 }, 'tackle'); ok(St.equippedMoves(tog).length >= 1, 'moves can be swapped');
 let R = { ...t, battle: undefined } as GameState; const coins0b = R.coins;
-const f1 = B.finishBattle(R, true, true); ok(f1.reward.coins === 20 && f1.reward.chest && f1.state.chests.length === R.chests.length + 1, 'first win: 20 coins and a Bronze chest');
+const f1 = B.finishBattle(R, true, true); ok(f1.reward.coins === 20 && f1.reward.chest && f1.state.chests.length === R.chests.length && f1.state.coins === R.coins + 50, 'first win: 20 coins plus 30 bonus coins');
 R = f1.state; const f2 = B.finishBattle(R, true, false); ok(f2.reward.coins === 15 && !f2.reward.chest, 'later wins: coins only');
 R = f2.state; for (let i = 0; i < 3; i++) R = B.finishBattle(R, false, true).state;
 const f6 = B.finishBattle(R, true, true); ok(f6.reward.coins === 0 && !f6.reward.rewarded && B.battlesLeftToday(R) === 0, 'only 5 rewarded battles a day');
@@ -514,11 +514,12 @@ ok(A.applyShields(shielded.state).used === 0, 'shields are not used twice');
   const eggRoll = () => () => 0.01;
   const walked = A.addSteps(base, 5400);
   const r1 = W.rollWalkFinds(walked, false, hit);
-  const nf = (fs: any[]) => fs.filter((f: any) => f.kind === 'chest' || f.kind === 'egg');
-  ok(nf(r1.finds).length === W.MAX_FINDS_PER_DAY && nf(r1.finds).every((f: any) => f.kind === 'chest'), 'finds are capped at 3 a day');
-  ok(r1.state.chests.length === walked.chests.length + 3, 'found chests land in your chest list');
+  const big = (f: any) => f.kind === 'coins' && f.coins >= 30;
+  const nf = (fs: any[]) => fs.filter((f: any) => big(f) || f.kind === 'egg');
+  ok(nf(r1.finds).length === W.MAX_FINDS_PER_DAY && nf(r1.finds).every(big), 'finds are capped at 3 a day');
+  ok(r1.state.chests.length === walked.chests.length, 'lucky finds pay coins, not chests');
   ok(W.rollWalkFinds(r1.state, false, hit).finds.length === 0, 'the same steps never roll twice');
-  ok(nf(W.rollWalkFinds(walked, false, eggRoll).finds).every((f: any) => f.kind === 'chest'), 'typed-in steps never find eggs');
+  ok(nf(W.rollWalkFinds(walked, false, eggRoll).finds).every((f: any) => f.kind !== 'egg'), 'typed-in steps never find eggs');
   ok(nf(W.rollWalkFinds(walked, true, eggRoll).finds).every((f: any) => f.kind === 'egg'), 'Apple Health steps can find eggs');
   ok(nf(W.rollWalkFinds(walked, true, eggRoll).finds).filter((f: any) => f.kind === 'egg').length === 1, 'at most one egg a day from walking');
   ok(W.rollWalkFinds(A.addSteps(base, 900), false, hit).finds.length === 0, 'nothing before the first 1,000 steps');
@@ -802,7 +803,7 @@ console.log('\nEgg basket');
   }
   ok(saw, 'a Silver chest opened with a full basket still shows its egg, which waits');
   ok(stepsToHatch('common') === 3 * 1300 && stepsToHatch('legendary') === 25 * 1300, 'eggs take longer to hatch (Common 3 km, Legendary 25 km)');
-  ok(CHESTS.bronze.eggChance === 10, 'Bronze chests have a 10% egg chance');
+  ok(CHESTS.bronze.eggChance === 20, 'Bronze chests have a 20% egg chance');
 }
 {
   const Pw2 = require('../src/game/powerups');
@@ -872,7 +873,8 @@ console.log('\nEgg basket');
   ok(In.adjustGoal(In.adjustGoal({ ...base, days: weekOf(7000) }, monday, key), monday, key).goals!.steps === 6300, 'the goal changes only once a week');
   // Unlocks: new players open things one at a time; older saves keep everything.
   const fresh = h.state;
-  ok(Un.unlocked(fresh, 'trips') && Un.unlocked(fresh, 'battles') && Un.unlocked(fresh, 'breeding') && !Un.newUnlock(fresh), 'everything is open from the start');
+  ok(!!fresh.onboard?.staged && !Un.unlocked(fresh, 'trips') && !Un.unlocked(fresh, 'battles') && !Un.unlocked(fresh, 'social') && Un.unlocked({ ...fresh, account: { floor: 3, rewarded: 1 } } as any, 'battles') === Un.topLevel({ ...fresh, account: { floor: 3, rewarded: 1 } } as any) >= 3, 'new players open features one at a time');
+  ok(Un.unlocked({ ...fresh, onboard: { ...fresh.onboard, staged: undefined } }, 'breeding'), 'players from before Dec 21 keep everything open');
   const lv3 = { ...fresh, account: { floor: 2, rewarded: 1 } }; // account level 2
   ok(!Un.levelMoment(fresh) && !Un.levelMoment(Un.markLevelShown(fresh)), 'no level-up pop-up until something new is reached');
   const lv7 = { ...Un.markLevelShown(fresh, 5), account: { floor: 6, rewarded: 1 } };
@@ -1294,7 +1296,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   ok(Tr.setTrail(w, 'beach') === w, 'the trail is set once you reach the first stop');
   const coinsB = w.coins, chestsB = w.chests.length;
   w = W.rollWalkFinds(w, true).state;
-  ok(w.walkFinds!.stops === 4 && w.chests.length >= chestsB + 1 && w.coins >= coinsB + 65, 'trail stops pay out at 2,500, 5,000, 7,500 and a Silver chest at 10,000');
+  ok(w.walkFinds!.stops === 4 && w.chests.length === chestsB && w.coins >= coinsB + 125, 'trail stops pay coins at 2,500, 5,000, 7,500 and 10,000 (no chest)');
   ok((w.pets.find((p) => p.id === pid)!.friendship ?? 0) >= pts() + 5, 'the walk buddy gains friendship every 2,000 steps');
   const nextDay = A.addSteps(A.nextDay(w), 1000);
   const after = W.rollWalkFinds(nextDay, true).state;
@@ -1334,7 +1336,7 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const TF: any = require('../src/game/trailFights');
   const W: any = require('../src/game/walkFinds');
   const HP: any = require('../src/game/hp');
-  let g = { ...t, wildPending: [], walkFinds: undefined, days: {}, trail: undefined } as GameState;
+  let g = { ...t, onboard: { ...t.onboard, staged: undefined }, wildPending: [], walkFinds: undefined, days: {}, trail: undefined } as GameState;
   const pid = g.activePetId!;
   g = { ...g, pets: g.pets.map((p) => (p.id === pid ? { ...p, xp: 5000, hpPct: 100 } : p)) };
   ok(TF.planTrailFights('2026-12-07', 'meadow', []).length === 1 && TF.planTrailFights('2026-12-07', 'mountain', []).length === 4, 'each trail has its own number of fights');
@@ -1374,33 +1376,24 @@ ok(A.cleanSave({ ...newGame(), items: { 'Tide Shell': 2, 'Tide Taffy': 1, 'Moon 
   const ch = gd.chests.length;
   gd = TF.winGuardian(gd);
   const got = gd.chests.slice(ch).map((c: any) => c.kind);
-  ok(got.length === 1 + (gu!.chest ? 1 : 0) && got.includes('gold') && TF.guardianToday(gd).won, 'beating the Guardian gives a Gold chest (plus the chest behind it on some days)');
+  ok(got.length === 1 && got.includes('silver') && TF.guardianToday(gd).won, 'beating the Guardian gives one Silver chest');
   ok(TF.winGuardian(gd) === gd, 'the Guardian pays once a day');
-  // Force a chest behind the Guardian.
   let gc = W.advanceWalk(A.addSteps(w, 4000), true, now).state;
-  gc = { ...gc, walkFinds: { ...gc.walkFinds!, guardian: { ...gc.walkFinds!.guardian!, chest: 'rainbow' } } };
-  const gc0 = gc.chests.length;
-  gc = TF.winGuardian(gc);
-  const gotc = gc.chests.slice(gc0).map((c: any) => c.kind);
-  ok(gotc.length === 2 && gotc.includes('gold') && gotc.includes('rainbow'), 'a chest behind the Guardian is yours when you win');
-  ok(/rainbow chest was waiting/.test(require("../src/game/adventure").momentText((gc.walkFinds!.log ?? []).find((m: any) => m.kind === "guardian")!, "Miso")), 'the walk log mentions the chest behind the Guardian');
   let hits = 0;
   for (let i = 0; i < 2000; i++) if (TF.guardianChest(require("../src/game/random").seededRng(`gct${i}`))) hits++;
-  ok(hits > 560 && hits < 840, `a chest waits behind the Guardian about a third of the time (${hits}/2000)`);
+  ok(hits === 0, 'no second chest behind the Guardian');
   // Loot climbs with the trail.
   {
     const mk = (trail: string) => { let x: any = { ...gc, trail: { day: gc.walkFinds!.day, id: trail } }; x = { ...x, walkFinds: { ...x.walkFinds, guardian: { ...gc.walkFinds!.guardian, trail, won: false, chest: undefined } } }; return x; };
     const seq = (vals: number[]) => { let i = 0; return () => vals[i++ % vals.length]; };
     const easy = TF.winGuardian(mk('meadow'), seq([0.5]));
     const top = TF.winGuardian(mk('mountain'), seq([0.01]));
-    ok(easy.chests.slice(-1)[0].kind === 'gold' && top.chests.some((c: any) => c.kind === 'rainbow'), 'easy trails pay a Gold chest, Moon Mountain a Rainbow one');
+    ok(easy.chests.slice(-1)[0].kind === 'silver' && !top.chests.some((c: any) => c.kind === 'rainbow'), 'every Guardian pays a Silver chest (no daily Rainbow)');
     ok(top.coins - mk('mountain').coins === 200 && easy.coins - mk('meadow').coins === 60, 'Guardian coins: 60 on easy trails, 200 on Moon Mountain');
     ok((top.items?.['Training Crystal'] ?? 0) > (mk('mountain').items?.['Training Crystal'] ?? 0), 'harder trails add a Training Crystal');
     const charmsTop = Object.keys(top.items ?? {}).filter((k) => k.startsWith('charm:') && !(mk('mountain').items ?? {})[k]);
     ok(charmsTop.length === 1 && require('../src/game/charms').isRareCharm(charmsTop[0].slice(6)), 'Moon Mountain always gives a rare Move Charm');
     ok(TF.guardianTeam({ ...gc.walkFinds!.guardian, helper: 'p02' }).length === 2 && TF.guardianTeam({ ...gc.walkFinds!.guardian, helper: undefined }).length === 1, 'the Moon Mountain Guardian brings a helper');
-    let rb = 0; for (let i = 0; i < 1000; i++) if (TF.guardianChest(require('../src/game/random').seededRng(`m${i}`), 3)) rb++;
-    ok(rb > 430 && rb < 570, `a chest waits behind the Moon Mountain Guardian about half the time (${rb}/1000)`);
   }
   ok(require('../src/game/friendship').buddyOf(w)?.id === require('../src/game/friendship').partnerOf(w)?.id, 'your Partner is the one who walks with you');
   // Harder trails need account levels.

@@ -306,7 +306,7 @@ function EggReveal({ r, onClose }: { r: Extract<Reveal, { kind: 'egg' }>; onClos
               {!r.isNew ? <DuplicateChoice pet={r.pet} onDone={onClose} /> : null}
               <PopIn delay={extras.length ? 500 : 800}>
                 <View style={styles.row}>
-                  {r.onMakeActive ? <Button primary label="Make active" onPress={() => { r.onMakeActive?.(); onClose(); }} /> : null}
+                  {r.onMakeActive ? <Button primary label="Make Partner" onPress={() => { r.onMakeActive?.(); onClose(); }} /> : null}
                   <Button primary={!r.onMakeActive} label={r.onMakeActive ? 'Keep current' : 'Yay!'} onPress={onClose} />
                 </View>
               </PopIn>

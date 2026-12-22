@@ -48,12 +48,12 @@ export const TRAIL_MODS: Record<TrailId, { forage: number; egg: number; potion: 
   mountain: { forage: 0, egg: 2, potion: 0, snack: 0, coin: 10, chest: 10 },
 };
 
-/** Sakura Shrine: chance (percent) of an outfit at each stop. Moon Mountain: stop 4 is a Gold chest. */
+/** Sakura Shrine: chance (percent) of an outfit at each stop. Moon Mountain: stop 4 pays double coins. */
 export const SHRINE_COSMETIC_CHANCE = 25;
 
 export const STOP_EVERY = 2500;
 export const STOPS = 4;
-export const STOP_REWARDS: { coins?: number; chest?: ChestKind }[] = [{ coins: 15 }, { coins: 20 }, { coins: 30 }, { chest: 'silver' }];
+export const STOP_REWARDS: { coins?: number; chest?: ChestKind }[] = [{ coins: 15 }, { coins: 20 }, { coins: 30 }, { coins: 60 }]; // Chest rework: the trail end pays coins; the Guardian pays the chest.
 
 export function trailToday(s: GameState): TrailId {
   return s.trail?.day === A.todayKey(s) && TRAILS[s.trail.id] ? s.trail.id : 'meadow';

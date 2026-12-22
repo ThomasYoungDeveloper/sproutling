@@ -188,7 +188,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.rpc('claim_team_chest', { tier });
       if (error) return { ok: false, text: 'Couldn’t reach Sproutling. Try again in a moment.' };
       if (data !== 'ok') return { ok: false, text: MESSAGES[data as string] ?? 'Something went wrong.' };
-      apply((s) => A.grantChest(s, tier === 'super' ? 'gold' : 'silver', tier === 'super' ? 'Guild super goal' : 'Guild weekly goal'));
+      apply((s) => A.grantChest(s, 'gold', tier === 'super' ? 'Guild super goal' : 'Guild weekly goal'));
       await refresh();
       return { ok: true, text: tier === 'super' ? 'Gold chest added! Open it under Eggs › Chests.' : 'Silver chest added! Open it under Eggs › Chests.' };
     },

@@ -36,9 +36,10 @@ export interface Guardian { trail: TrailId; speciesId: string; level: number; wo
 /** Harder trails have a tougher Guardian and better loot: 1 for the easy trails, 2 for Caves and the Shrine, 3 for Moon Mountain. */
 export const GUARDIAN_TIER: Record<TrailId, 1 | 2 | 3> = { meadow: 1, beach: 1, forest: 1, caves: 2, shrine: 2, mountain: 3 };
 export const GUARDIAN_LOOT: Record<1 | 2 | 3, { chest: ChestKind; coins: number; crystal: number; rareCharm: number; egg: number; behindChance: number; behind: [ChestKind, number][] }> = {
-  1: { chest: 'gold', coins: 60, crystal: 0, rareCharm: 0, egg: 0, behindChance: 35, behind: [['silver', 60], ['gold', 40]] },
-  2: { chest: 'gold', coins: 120, crystal: 1, rareCharm: 34, egg: 0, behindChance: 35, behind: [['gold', 70], ['rainbow', 30]] },
-  3: { chest: 'rainbow', coins: 200, crystal: 1, rareCharm: 100, egg: 25, behindChance: 50, behind: [['rainbow', 100]] },
+  // Chest rework (Dec 21): every Guardian pays one Silver chest; harder trails pay more coins, charms and eggs.
+  1: { chest: 'silver', coins: 60, crystal: 0, rareCharm: 0, egg: 0, behindChance: 0, behind: [['silver', 100]] },
+  2: { chest: 'silver', coins: 120, crystal: 1, rareCharm: 34, egg: 0, behindChance: 0, behind: [['silver', 100]] },
+  3: { chest: 'silver', coins: 200, crystal: 1, rareCharm: 100, egg: 25, behindChance: 0, behind: [['silver', 100]] },
 };
 export const GUARDIAN_CHEST_CHANCE = GUARDIAN_LOOT[1].behindChance;
 export const tierOf = (trail: TrailId) => GUARDIAN_TIER[trail] ?? 1;
@@ -55,7 +56,7 @@ export function guardianChest(rng: Rng, tier: 1 | 2 | 3 = 1): ChestKind | undefi
 /** What beating today's Guardian pays, in words for the banner and the result screen. */
 export function guardianRewards(trail: TrailId): string[] {
   const t = GUARDIAN_LOOT[tierOf(trail)];
-  const out = [`${t.chest === 'rainbow' ? 'Rainbow' : 'Gold'} chest`, t.rareCharm >= 100 ? 'Rare Move Charm' : t.rareCharm > 0 ? 'Move Charm (1 in 3 rare)' : 'Move Charm', `${t.coins} coins`];
+  const out = [`${t.chest === 'rainbow' ? 'Rainbow' : t.chest === 'gold' ? 'Gold' : 'Silver'} chest`, t.rareCharm >= 100 ? 'Rare Move Charm' : t.rareCharm > 0 ? 'Move Charm (1 in 3 rare)' : 'Move Charm', `${t.coins} coins`];
   if (t.crystal) out.push('Training Crystal');
   if (t.egg) out.push(`${t.egg}% Rare egg`);
   return out;
@@ -257,9 +258,9 @@ export function winGuardian(s: GameState, rng: Rng = Math.random): GameState {
   if (t.crystal) next = { ...next, items: { ...(next.items ?? {}), 'Training Crystal': (next.items?.['Training Crystal'] ?? 0) + t.crystal } };
   let egg = false;
   if (t.egg && rng() * 100 < t.egg && !A.basketFull(next)) { next = A.addEgg(next, 'rare', rng).state; egg = true; }
-  if (w.guardian.chest) next = A.grantChest(next, w.guardian.chest, 'Behind the Trail Guardian', rng);
+  // Chest rework: no second chest behind the Guardian any more.
   const nw = next.walkFinds ?? w;
-  return { ...next, walkFinds: { ...nw, guardian: { ...w.guardian, won: true }, log: [...(nw.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId, ...(w.guardian.chest ? { chest: w.guardian.chest } : {}), ...(egg ? { egg: true } : {}) } as Moment] } };
+  return { ...next, walkFinds: { ...nw, guardian: { ...w.guardian, won: true }, log: [...(nw.log ?? []), { kind: 'guardian', at: GUARDIAN_AT, speciesId: w.guardian.speciesId, ...(egg ? { egg: true } : {}) } as Moment] } };
 }
 
 export type { WF };

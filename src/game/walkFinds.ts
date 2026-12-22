@@ -152,8 +152,8 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
     // Trail stops every 2,500 steps.
     while (stops < stopsReached(k * FIND_EVERY)) {
       const base = STOP_REWARDS[stops];
-      // Moon Mountain's last stop is a Gold chest instead of Silver.
-      const r = base.chest && trailToday(s) === 'mountain' ? { ...base, chest: 'gold' as ChestKind } : base;
+      // Moon Mountain's last stop pays double.
+      const r = trailToday(s) === 'mountain' && stops === 3 ? { ...base, coins: (base.coins ?? 0) * 2 } : base;
       stops++;
       if (r.chest) next = A.grantChest(next, r.chest, 'End of the trail', brng);
       // Reaching the end of a trail counts as finishing it (badges, achievements, guild quests).
@@ -177,9 +177,11 @@ export function rollWalkFinds(s: GameState, verified: boolean, rngFor?: (mark: n
       found++;
       eggs++;
     } else if (r >= (verified ? eggChance : 0) && r < (verified ? eggChance : 0) + CHEST_CHANCE + mods.chest) {
+      // Chest rework: walks find coin piles; chests come from goals, the Guardian, streaks and guilds.
       const chest = pickWeighted(CHEST_ODDS as Record<ChestKind, number>, rng);
-      next = A.grantChest(next, chest, 'Found on your walk', rng);
-      finds.push({ kind: 'chest', chest, at: k * FIND_EVERY });
+      const amount = chest === 'bronze' ? 30 : chest === 'silver' ? 60 : 120;
+      next = { ...next, coins: next.coins + amount };
+      finds.push({ kind: 'coins', coins: amount, at: k * FIND_EVERY });
       found++;
     }
   }

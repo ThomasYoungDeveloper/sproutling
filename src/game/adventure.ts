@@ -100,7 +100,7 @@ export function momentReward(m: Moment): string {
     case 'fork':
       return m.choice === 'safe' ? `+${m.coins}` : 'Risky';
     case 'guardian':
-      return m.chest ? '2 chests' : 'Gold chest';
+      return m.chest ? '2 chests' : 'Silver chest';
     case 'wild':
       return HIDDEN.catching ? 'Battle' : 'Befriend';
   }

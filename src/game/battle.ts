@@ -714,7 +714,7 @@ export function finishBattle(s: GameState, won: boolean, vsFriend: boolean, rng:
     coins: s.coins + coins,
     battle: { ...s.battle, day, rewarded: rec.rewarded + (rewarded ? 1 : 0), wonToday: rec.wonToday || won, wins: rec.wins + (won ? 1 : 0), losses: rec.losses + (won ? 0 : 1) },
   };
-  if (chest) next = A.grantChest(next, 'bronze', 'First battle win of the day', rng);
+  if (chest) next = { ...next, coins: next.coins + 30 }; // First win of the day: bonus coins (chest rework).
   return { state: next, reward: { coins, chest, rewarded } };
 }
 

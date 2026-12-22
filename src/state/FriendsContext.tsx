@@ -257,8 +257,7 @@ export function FriendsProvider({ children }: { children: React.ReactNode }) {
     const opened = A.openGifts(stateRef.current, names.length);
     apply(() => opened.state);
     const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} others`;
-    const extra = opened.chests ? ` and ${opened.chests === 1 ? 'a surprise Bronze chest' : `${opened.chests} surprise Bronze chests`}` : '';
-    say(`${who} sent you a gift! +${opened.coins} coins${extra}`);
+    say(`${who} sent you a gift! +${opened.coins + opened.chests * 25} coins`);
   }, [user?.id, loaded, apply, say]);
 
   useEffect(() => {

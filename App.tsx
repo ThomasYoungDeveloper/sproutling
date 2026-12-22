@@ -38,6 +38,9 @@ import { ChatProvider, useChat } from './src/state/ChatContext';
 import * as H from './src/game/hp';
 import { OverlayProvider, useOverlay } from './src/components/Overlay';
 import { BadgeTierUp, LevelUpPopup } from './src/components/Unlocks';
+import { PartnerLevelUp } from './src/components/PartnerCard';
+import { ChestEarned } from './src/components/ChestEarned';
+import { MorningGarden, morningDue } from './src/components/MorningGarden';
 import { spotlight } from './src/components/Spotlight';
 import { ShopSheet, WardrobeSheet } from './src/components/ShopSheets';
 import * as U from './src/game/unlocks';
@@ -234,12 +237,14 @@ function Shell() {
       setTimeout(() => setShieldNote(null), 6000);
     }
   }, [settled, today]);
+  // Morning Garden comes first on a new day; the daily reward follows once it's closed.
+  const morning = settled && !starter && morningDue(state);
   useEffect(() => {
-    if (settled && !starter && state.tutorialDone && login.canClaim && loginShownFor.current !== today) {
+    if (settled && !starter && state.tutorialDone && !morning && login.canClaim && loginShownFor.current !== today) {
       loginShownFor.current = today;
       setShowLogin(true);
     }
-  }, [settled, starter, state.tutorialDone, login.canClaim, today]);
+  }, [settled, starter, state.tutorialDone, login.canClaim, today, morning]);
 
   // Once a week the step goal moves with you (up after a strong week, down after a slow one).
   useEffect(() => {
@@ -392,7 +397,7 @@ function Shell() {
       </ScrollView>
       {!starter && (
         <TabBar
-          tabs={TABS}
+          tabs={TABS.filter((t) => (t.id === 'battle' ? U.unlocked(state, 'battles') : t.id === 'friends' ? U.unlocked(state, 'social') : t.id === 'dex' ? U.unlocked(state, 'sprites') : true))}
           active={tab === 'chests' ? 'eggs' : tab}
           onPick={setTab}
           badges={{ eggs: readyEggs + state.chests.length, battle: liveWaiting, friends: incoming.length + tradesForMe + chatUnread, dex: Ach.claimable(state).length ? -1 : 0 }}
@@ -400,13 +405,16 @@ function Shell() {
       )}
       {/* Pop-ups and toasts fill the app's area; SideSafe already keeps it clear of side cut-outs. */}
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 70 }}>
-      {settled && !starter && !state.tutorialDone && tab === 'home' ? <YardTips /> : null}
+      {settled && !starter && !state.tutorialDone && tab === 'home' ? <YardTips onChests={() => setTab('chests')} /> : null}
       {settled && !starter && tab === 'home' && state.tutorialDone && !showLogin ? <FindMeAsk key="ask-open" where="open" /> : null}
       {settled && !starter && tab === 'friends' && !showLogin ? <FindMeAsk key="ask-social" where="social" /> : null}
       <SpotOffer ready={settled && !starter} onJoined={() => setTab('friends')} />
       {streakTip ? <View style={[StyleSheet.absoluteFill, { zIndex: 300 }]}><InfoPop tip={streakTip} onClose={() => setStreakTip(null)} /></View> : null}
-      {settled && !starter && state.tutorialDone && !showLogin ? <LevelUpPopup onGo={goUnlock} /> : null}
+      {morning && !showLogin ? <MorningGarden /> : null}
+      {settled && !starter && state.tutorialDone && !showLogin && !morning ? <LevelUpPopup onGo={goUnlock} /> : null}
+      {settled && !starter && state.tutorialDone && !showLogin && !morning && !U.levelMoment(state) ? <PartnerLevelUp /> : null}
       {settled && !starter && state.tutorialDone && !showLogin && !U.levelMoment(state) ? <BadgeTierUp /> : null}
+      {settled && !starter ? <ChestEarned ready={!!state.tutorialDone && !morning && !showLogin && !U.levelMoment(state) && !walkNote && !cheer.big} onOpen={() => setTab('chests')} /> : null}
       {showAccount && <AccountSheet onClose={() => setShowAccount(false)} onTour={() => { setShowAccount(false); setShowTour(true); }} />}
       {showTour ? <WhatsNewTour onGo={goTour} onClose={() => setShowTour(false)} /> : null}
       {showLogin && !starter && <DailyLoginSheet onClose={() => setShowLogin(false)} />}

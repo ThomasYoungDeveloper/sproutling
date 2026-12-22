@@ -87,7 +87,7 @@ export function adoptStarter(s: GameState, pet: OwnedPet, rng: Rng = defaultRng)
     dex: { ...s.dex, [species.id]: true },
     stats: { ...s.stats, hatched: (s.stats?.hatched ?? 0) + 1 },
     ...(egg.skin ? { skinDex: { ...s.skinDex, [skinKey(species.id, egg.skin)]: true as const } } : {}),
-    onboard: { ...s.onboard, hatched: true },
+    onboard: { ...s.onboard, hatched: true, ...(s.pets.length === 0 ? { staged: true } : {}) },
   };
   next = grantChest(next, 'bronze', 'Welcome gift', rng);
   return { state: next, pet };

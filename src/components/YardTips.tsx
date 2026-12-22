@@ -31,16 +31,16 @@ export function useYardTip(): YardTip {
  * First-day tips on the garden, one at a time: steps give XP, eggs hatch by walking, daily goals give chests.
  * Ends by offering reminders.
  */
-export default function YardTips() {
+export default function YardTips({ onChests }: { onChests?: () => void }) {
   const { state, apply } = useGame();
   const insets = useSafeAreaInsets();
   const name = A.activePet(state)?.nickname ?? 'your pet';
   const [i, setI] = useState(0);
   // The three things that matter on day one. Each card moves on with Next.
   const tips: { id: Exclude<YardTip, null>; title: string; text: string; chips: string[] }[] = [
-    { id: 'walk', title: `Your steps grow ${name}`, text: `Every step you walk gives ${name} XP, even with the app closed.`, chips: ['Steps = XP', 'Up to 30,000 a day'] },
-    { id: 'egg', title: 'Walk to hatch eggs', text: 'Eggs in your incubators hatch as you walk. Check on them in the Eggs tab.', chips: ['Rarer eggs need more steps'] },
-    { id: 'chest', title: 'Daily goals give chests', text: 'Finish today’s goals for a chest. Open chests in the Eggs tab, under Chests.', chips: ['New goals every day'] },
+    { id: 'walk', title: `This is ${name}, your Partner`, text: `Every 100 steps you walk gives ${name} XP. Watch the bar fill.`, chips: [] },
+    { id: 'egg', title: 'An egg is warming', text: 'Walk 500 steps and it hatches. That’s about 5 minutes.', chips: [] },
+    { id: 'chest', title: 'A welcome gift', text: 'Your welcome chest is waiting in the Eggs tab, under Chests.', chips: [] },
   ];
   const last = i >= tips.length;
   const tip = tips[Math.min(i, tips.length - 1)];
@@ -56,7 +56,7 @@ export default function YardTips() {
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: 96 + insets.bottom }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + 150 }]}>
         <View style={styles.card}>
           {last ? (
             <>
@@ -81,14 +81,18 @@ export default function YardTips() {
               </View>
               <Text style={styles.title}>{doneNow ? 'Nice!' : tip.title}</Text>
               <Text style={styles.text}>{tip.text}</Text>
-              <View style={styles.chips}>
+              {tip.chips.length ? <View style={styles.chips}>
                 {tip.chips.map((c) => (
                   <View key={c} style={styles.chip}><Text style={styles.chipText}>{c}</Text></View>
                 ))}
-              </View>
-              <Pressable onPress={() => setI(i + 1)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
-                <Text style={styles.next}>Next</Text>
-              </Pressable>
+              </View> : null}
+              {tip.id === 'chest' && onChests ? (
+                <Button primary label="Open it" onPress={() => { finish(); onChests(); }} />
+              ) : (
+                <Pressable onPress={() => setI(i + 1)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end' }}>
+                  <Text style={styles.next}>Next</Text>
+                </Pressable>
+              )}
             </>
           )}
         </View>

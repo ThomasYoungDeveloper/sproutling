@@ -37,8 +37,8 @@ const SLOT_TITLE: Record<Slot, string> = { toy: 'Toys', hat: 'Hats', aura: 'Aura
 const SLOT_HINT: Record<Slot, string> = {
   toy: 'Drag toys onto your pet to play.',
   decor: 'Decorations go on your garden lots. Tap Garden at home to place them.',
-  hat: 'Hats go on your active pet.',
-  aura: 'Auras float around your active pet.',
+  hat: 'Hats go on your Partner.',
+  aura: 'Auras float around your Partner.',
   scene: 'Scenes change the world behind your pet.',
 };
 

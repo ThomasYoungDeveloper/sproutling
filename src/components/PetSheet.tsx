@@ -111,9 +111,9 @@ export default function PetSheet({ petId, onClose }: { petId: string; onClose: (
                 {(() => { const f = Fr.friendOf(pet); return f.max ? <Text style={styles.friendSub}>Best friends!</Text> : <Text style={styles.friendSub}>{f.need - f.into} more to Friendship {f.level + 1}: {Fr.FRIEND_UNLOCKS[f.level + 1]}</Text>; })()}
               </View>
               {isActive ? (
-                <Text style={styles.active}>Active pet</Text>
+                <Text style={styles.active}>Your Partner</Text>
               ) : (
-                <Button small primary label="Make active" onPress={() => { buzz('success'); apply((s) => A.setActivePet(s, pet.id)); }} />
+                <Button small primary label="Make Partner" onPress={() => { buzz('success'); apply((s) => A.setActivePet(s, pet.id)); }} />
               )}
             </View>
           </View>

@@ -8,7 +8,7 @@ import { levelFor, xpForLevel } from './scoring';
  * Players who started before this keep everything open.
  */
 
-export type Feature = 'shop' | 'trips' | 'battles' | 'group' | 'guild' | 'tower' | 'breeding';
+export type Feature = 'shop' | 'wheel' | 'sprites' | 'trips' | 'battles' | 'social' | 'group' | 'guild' | 'tower' | 'breeding';
 
 export interface FeatureInfo {
   id: Feature;
@@ -30,12 +30,15 @@ export interface FeatureInfo {
 
 export const FEATURES: FeatureInfo[] = [
   { id: 'shop', level: 2, name: 'Shops', title: 'The shops are open!', text: 'Two shops just opened their doors. Go see what’s on the shelves.', tease: () => 'Two shops just opened their doors. Go see what’s on the shelves.', soon: 'Spend your coins on new looks', go: 'shop' },
-  { id: 'trips', hint: 'Tap here to pick today\'s trail', level: 2, name: 'Trails', title: 'Pick your trail!', text: 'Choose where today\'s walk goes. Each trail has its own finds, and wild sprites for your Partner to fight.', tease: (p) => `Choose where you and ${p} walk each day`, soon: 'Pick where your walk goes', go: 'home' },
+  { id: 'wheel', level: 2, name: 'Lucky Wheel', title: 'The Lucky Wheel is here!', text: 'Finish your daily goals to spin it.', tease: () => 'Finish your daily goals to spin it.', soon: 'Something lucky is coming', go: 'home' },
+  { id: 'sprites', level: 2, name: 'Sprites', title: 'Your sprite book is open!', text: 'See every sprite you\'ve found, and the ones still out there.', tease: () => 'See every sprite you\'ve found, and the ones still out there.', soon: 'Your sprite book', go: 'dex' },
+  { id: 'trips', hint: 'Tap here to pick today\'s trail', level: 3, name: 'Trails', title: 'Pick your trail!', text: 'Choose where today\'s walk goes. Each trail has its own finds, and wild sprites for your Partner to fight.', tease: (p) => `Choose where you and ${p} walk each day`, soon: 'Pick where your walk goes', go: 'home' },
   { id: 'battles', hint: 'Wild sprites, practice and friend battles live in the Battle tab', level: 3, name: 'Battles', title: 'Battles are open!', text: 'Something’s rustling out there. Is your pet ready?', tease: (p) => `Something’s rustling out there. Is ${p} ready?`, soon: 'Something’s rustling out there', go: 'battle' },
-  { id: 'group', hint: 'Find or start a group under Chat', level: 3, name: 'Start a group', title: 'You can start a group!', text: 'Make a group for your walking club, coworkers or neighbors, and chat together.', tease: () => 'Make a group for your walking club, coworkers or neighbors, and chat together.', soon: 'Start your own group', go: 'friends' },
+  { id: 'social', hint: 'Add a friend and send a gift each day', level: 4, name: 'Friends', title: 'Friends are here!', text: 'Add a friend and send each other a gift every day.', tease: (p) => `${p} wants to meet some friends`, soon: 'Walk with friends', go: 'friends' },
+  { id: 'group', hint: 'Find or start a group under Chat', level: 4, name: 'Start a group', title: 'You can start a group!', text: 'Make a group for your walking club, coworkers or neighbors, and chat together.', tease: () => 'Make a group for your walking club, coworkers or neighbors, and chat together.', soon: 'Start your own group', go: 'friends' },
   { id: 'guild', hint: 'Start your own guild here', level: 5, name: 'Start a guild', title: 'You can start a guild!', text: 'Make your own guild with its own crest for 500 coins.', tease: () => 'Make your own guild with its own crest for 500 coins.', soon: 'Start your own guild', go: 'friends' },
-  { id: 'tower', hint: 'Climb the Sky Tower here', level: 5, name: 'Sky Tower', title: 'The Sky Tower is open!', text: 'A tower has appeared in the clouds. How high can you climb?', tease: () => 'A tower has appeared in the clouds. How high can you climb?', soon: 'Something is up in the clouds', go: 'battle' },
-  { id: 'breeding', hint: 'Pick two pets to make an egg', level: 7, name: 'The Nursery', title: 'The Nursery is open!', text: 'Two pets, one egg… what will hatch?', tease: () => 'Two pets, one egg… what will hatch?', soon: 'Breed stronger pets', go: 'dex' },
+  { id: 'tower', hint: 'Climb the Sky Tower here', level: 6, name: 'Sky Tower', title: 'The Sky Tower is open!', text: 'A tower has appeared in the clouds. How high can you climb?', tease: () => 'A tower has appeared in the clouds. How high can you climb?', soon: 'Something is up in the clouds', go: 'battle' },
+  { id: 'breeding', hint: 'Pick two pets to make an egg', level: 8, name: 'The Nursery', title: 'The Nursery is open!', text: 'Two pets, one egg… what will hatch?', tease: () => 'Two pets, one egg… what will hatch?', soon: 'Breed stronger pets', go: 'dex' },
 ];
 export const FEATURE_BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f])) as Record<Feature, FeatureInfo>;
 
@@ -44,8 +47,8 @@ export const topLevel = (s: GameState) => accountLevel(s);
 /** Account XP still needed to reach a level. */
 export const xpToLevel = (s: GameState, level: number) => Math.max(0, accountXpFor(level) - accountXp(s));
 
-/** Everything is open from the start now that the game has fewer features (the unlock plan is kept in case it comes back). */
-export const allOpen = (_s: GameState) => true;
+/** Staged unlocks are for new players only (accounts made after Dec 21, 2026): everyone else keeps everything open. */
+export const allOpen = (s: GameState) => !s.onboard?.staged;
 
 export function unlocked(s: GameState, f: Feature): boolean {
   return allOpen(s) || topLevel(s) >= FEATURE_BY_ID[f].level;

@@ -1,3 +1,4 @@
+import * as U from '../game/unlocks';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -179,7 +180,7 @@ export function StepsCard({ onEggs }: { onEggs: () => void }) {
         </View>
         {ready ? <View style={styles.hatchBtn}><Text style={styles.hatchBtnText}>Hatch!</Text></View> : <Text style={styles.chev}>›</Text>}
       </Pressable>
-      <WalkRewards />
+      {U.unlocked(state, 'trips') ? <WalkRewards /> : null}
     </View>
   );
 }

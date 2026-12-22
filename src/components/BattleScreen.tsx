@@ -1029,7 +1029,7 @@ function Result({ won, timeUp, lines, special, reward, raid, rp, points, name, o
         <PopIn delay={200}>
           <View style={styles.rewardRow}>
             <View style={styles.reward}><CoinText style={styles.rewardText}>+{reward.coins}</CoinText></View>
-            {reward.chest ? <View style={styles.reward}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChestIcon kind="bronze" size={24} /><Text style={styles.rewardText}>Bronze chest</Text></View></View> : null}
+            {reward.chest ? <View style={styles.reward}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={styles.rewardText}>+30 bonus coins (first win today)</Text></View></View> : null}
           </View>
         </PopIn>
       ) : (

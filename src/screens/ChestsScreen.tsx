@@ -14,7 +14,7 @@ import { colors, font, space } from '../theme';
 import { CHESTS, oddsFor, RAINBOW_STREAK } from '../game/loot';
 import { RARITIES, RARITY_INFO } from '../game/rarity';
 import { dailyQuests } from '../game/scoring';
-import { FIND_EVERY, MAX_FINDS_PER_DAY, walkFindsToday } from '../game/walkFinds';
+import { GUARDIAN_AT, guardianToday } from '../game/trailFights';
 import * as A from '../game/actions';
 import type { ChestKind } from '../game/types';
 import ChestIcon from '../components/ChestIcon';
@@ -35,10 +35,10 @@ function ChestArt({ kind, size = 64 }: { kind: ChestKind; size?: number }) {
 }
 
 const WAYS: Record<ChestKind, string[]> = {
-  bronze: ['Finish all 3 daily habits', 'Daily login, days 3 and 6', 'Walking finds and trail stops'],
-  silver: ['Every 7-day streak', 'Daily login, day 7', 'Moon Mountain adventures and lucky walking finds'],
-  gold: ['Beat the weekly guild raid boss', 'Very lucky walking finds', 'Platinum in a ranked season'],
-  rainbow: ['Every 30-day streak', 'Reach the top of the Sky Tower (once a week)', 'Diamond or Legend in a ranked season (once a season)', 'A 1 in 40 chance when you open a Gold chest (once a week)'],
+  bronze: ['Finish today’s 3 goals', 'Daily login, days 3 and 6'],
+  silver: ['Beat the Trail Guardian (10,000 steps)', 'Daily login, day 7'],
+  gold: ['7 days in a row', 'Your guild’s weekly goal', 'Your guild beats the boss'],
+  rainbow: ['Every 30-day streak', 'The top of the Sky Tower or ranked', 'A lucky Gold chest (rare)'],
 };
 
 function HowToEarnSheet({ onClose }: { onClose: () => void }) {
@@ -128,38 +128,31 @@ export default function ChestsScreen() {
   const left = quests.filter((q) => !q.done).map((q) => q.id === 'walk' ? 'steps' : q.id);
   const streak = A.streak(state);
   const intoWeek = streak % 7;
-  const finds = walkFindsToday(state);
   const resetIn = useResetIn();
-  const toNext = FIND_EVERY - (A.today(state).steps % FIND_EVERY);
+  const stepsToday = A.today(state).steps;
+  const guardianWon = !!guardianToday(state)?.won;
   const rows: NextRow[] = [
     {
-      key: 'bronze', kind: 'bronze', title: 'Bronze: today’s 3 quests',
+      key: 'bronze', kind: 'bronze', title: 'Bronze: today’s 3 goals',
       count: bronzeEarned ? 'Earned ✓' : `${done} of 3`, pct: bronzeEarned ? 1 : done / 3,
       hint: bronzeEarned ? `Next one in ${resetIn}` : left.length === 0 ? 'All done! Your chest is on its way' : left.length === 1 ? `Just your ${left[0]} left` : `Still to do: ${left.join(', ')}`,
     },
     {
-      key: 'silver', kind: 'silver', title: 'Silver: 7-day streak',
-      count: streak > 0 && intoWeek === 0 ? 'Earned ✓' : `Day ${intoWeek} of 7`, pct: streak > 0 && intoWeek === 0 ? 1 : intoWeek / 7,
-      hint: streak > 0 && intoWeek === 0 ? `${streak}-day streak! Next one in 7 days` : `${7 - intoWeek} more day${7 - intoWeek === 1 ? '' : 's'} to go`,
+      key: 'silver', kind: 'silver', title: 'Silver: beat the Trail Guardian',
+      count: guardianWon ? 'Earned ✓' : `${Math.min(stepsToday, GUARDIAN_AT).toLocaleString()} of ${GUARDIAN_AT.toLocaleString()}`,
+      pct: guardianWon ? 1 : Math.min(1, stepsToday / GUARDIAN_AT),
+      hint: guardianWon ? `Next one in ${resetIn}` : stepsToday >= GUARDIAN_AT ? 'The Guardian is waiting on your trail' : `${(GUARDIAN_AT - stepsToday).toLocaleString()} more steps to reach the Guardian`,
     },
-    team
-      ? {
-          key: 'gold', kind: 'gold', title: 'Gold: guild raid boss',
-          count: team.claimed.includes('raid') ? 'Earned ✓' : `${Math.min(100, Math.round((team.raid.damage / team.raid.hp) * 100))}%`,
-          pct: team.claimed.includes('raid') ? 1 : Math.min(1, team.raid.damage / team.raid.hp),
-          hint: team.claimed.includes('raid') ? 'New boss on Monday' : 'Walk with your guild before Sunday',
-        }
-      : { key: 'gold', kind: 'gold', title: 'Gold: guild raid boss', count: 'No guild', pct: 0, hint: 'Join a guild to fight the weekly boss' },
+    {
+      key: 'gold', kind: 'gold', title: 'Gold: 7 days in a row',
+      count: streak > 0 && intoWeek === 0 ? 'Earned ✓' : `Day ${intoWeek} of 7`, pct: streak > 0 && intoWeek === 0 ? 1 : intoWeek / 7,
+      hint: streak > 0 && intoWeek === 0 ? `${streak} days in a row! Next one in 7 days` : `${7 - intoWeek} more day${7 - intoWeek === 1 ? '' : 's'} to go. Your guild’s weekly goal gives one too`,
+    },
     {
       key: 'rainbow', kind: 'rainbow', title: 'Rainbow: 30-day streak',
       count: streak > 0 && streak % RAINBOW_STREAK === 0 ? 'Earned ✓' : `Day ${streak % RAINBOW_STREAK} of ${RAINBOW_STREAK}`,
       pct: streak > 0 && streak % RAINBOW_STREAK === 0 ? 1 : (streak % RAINBOW_STREAK) / RAINBOW_STREAK,
       hint: 'Always an Epic or Legendary egg inside',
-    },
-    {
-      key: 'walk', kind: 'walk', title: 'Walking finds',
-      count: `${finds.found} of ${MAX_FINDS_PER_DAY} today`, pct: finds.found >= MAX_FINDS_PER_DAY ? 1 : 1 - toNext / FIND_EVERY,
-      hint: finds.found >= MAX_FINDS_PER_DAY ? `All found today. More in ${resetIn}` : `Next lucky roll in ${toNext.toLocaleString()} steps`,
     },
   ];
 

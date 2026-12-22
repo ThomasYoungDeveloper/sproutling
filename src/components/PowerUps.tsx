@@ -52,7 +52,7 @@ export default function PowerUps({ pet }: { pet: OwnedPet }) {
           <View style={{ flex: 1 }}>
             <Text style={[styles.btnTitle, { color: '#FFFFFF' }]}>Power up with Crystals</Text>
             <Text style={[styles.btnSub, { color: '#FFFFFF' }]}>
-              {crystals < 1 ? 'Get crystals from Gold chests and the shop' : `Spend 1 crystal: grade ${grade}% → ${crystalAfter}%`}
+              {crystals < 1 ? 'Get crystals from Silver and Gold chests and the shop' : `Spend 1 crystal: grade ${grade}% → ${crystalAfter}%`}
             </Text>
           </View>
           <View style={[styles.badge, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>

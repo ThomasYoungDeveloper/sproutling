@@ -1,3 +1,4 @@
+import * as U from '../game/unlocks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './ScaledText';
@@ -387,6 +388,11 @@ export function WheelSheet({ onClose }: { onClose: () => void }) {
 
 /** The garden's wheel button. Grey with a ring that fills as you finish today's goals; lights up when a spin is ready. */
 export function WheelButton({ top }: { top: number }) {
+  const { state } = useGame();
+  return U.unlocked(state, 'wheel') ? <WheelButtonOpen top={top} /> : null;
+}
+
+function WheelButtonOpen({ top }: { top: number }) {
   const { state } = useGame();
   const overlay = useOverlay();
   const left = Wh.spinsLeft(state);

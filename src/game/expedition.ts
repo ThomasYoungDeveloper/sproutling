@@ -355,7 +355,7 @@ export function finish(s: GameState, rng: Rng = defaultRng, now = Date.now()): {
   if (!planned) for (let i = 0; i < wins; i++) rng() < 0.75 && rng();
   if (pet && fights.length) next = H.setHp(next, pet.id, fights[fights.length - 1].hpAfter);
   if (pet) next = { ...next, pets: next.pets.map((x) => (x.id === pet.id ? { ...x, xp: x.xp + xp * xpMult(A.todayKey(next)) } : x)) };
-  if (chest) next = A.grantChest(next, chest, `Found at ${place.name}`, rng);
+  if (chest) next = { ...next, coins: next.coins + (chest === 'bronze' ? 30 : chest === 'silver' ? 60 : 120) }; // Chest rework: trips find coins.
   let eggSkipped = false;
   if (egg) {
     const r = A.addEgg(next, egg, rng);

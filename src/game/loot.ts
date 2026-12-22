@@ -20,15 +20,15 @@ export interface ChestTable {
 export const CHESTS: Record<ChestKind, ChestTable> = {
   bronze: {
     label: 'Bronze chest',
-    howToEarn: 'Finish all 3 daily quests',
-    coins: [20, 40],
-    eggChance: 10,
+    howToEarn: 'Finish today’s 3 goals',
+    coins: [40, 70],
+    eggChance: 20,
     eggRarity: { common: 60, uncommon: 28, rare: 10, epic: 2, legendary: 0 },
-    itemChance: 50,
+    itemChance: 100,
   },
   silver: {
     label: 'Silver chest',
-    howToEarn: 'Every 7-day streak',
+    howToEarn: 'Beat the Trail Guardian (10,000 steps)',
     coins: [60, 100],
     eggChance: 100,
     eggRarity: { common: 40, uncommon: 35, rare: 18, epic: 6, legendary: 1 },
@@ -36,7 +36,7 @@ export const CHESTS: Record<ChestKind, ChestTable> = {
   },
   gold: {
     label: 'Gold chest',
-    howToEarn: 'Beat a weekly guild raid',
+    howToEarn: '7 days in a row, or your guild’s weekly goal',
     coins: [150, 250],
     eggChance: 100,
     eggRarity: { common: 15, uncommon: 35, rare: 33, epic: 14, legendary: 3 },
@@ -44,7 +44,7 @@ export const CHESTS: Record<ChestKind, ChestTable> = {
   },
   rainbow: {
     label: 'Rainbow Chest',
-    howToEarn: 'A 30-day streak, the top of the Sky Tower, Diamond in ranked, or a lucky Gold chest',
+    howToEarn: 'A 30-day streak or the top of an event',
     coins: [500, 1000],
     eggChance: 100,
     eggRarity: { common: 0, uncommon: 0, rare: 0, epic: 75, legendary: 25 },

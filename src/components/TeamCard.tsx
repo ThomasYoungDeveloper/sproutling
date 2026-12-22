@@ -397,12 +397,12 @@ export default function TeamCard({ initialJoin, onUsedInitialJoin }: { initialJo
           <View style={[styles.marker, { left: '50%' }]}><ChestIcon kind="silver" size={26} /></View>
           <View style={[styles.marker, { right: -4 }]}><ChestIcon kind="gold" size={26} /></View>
         </View>
-        <Text style={font.tiny}>Silver chest at {shortNumber(team.goal)} steps · Gold at {shortNumber(team.goal * 2)}</Text>
+        <Text style={font.tiny}>Gold chest at {shortNumber(team.goal)} steps</Text>
         {canGoal || canSuper ? (
           <View style={styles.row}>
             {canGoal ? (
               <PopIn>
-                <Button primary label="Open Silver chest" onPress={() => open('goal')} />
+                <Button primary label="Open Gold chest" onPress={() => open('goal')} />
               </PopIn>
             ) : null}
             {canSuper ? (

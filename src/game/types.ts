@@ -145,6 +145,10 @@ export interface Chest {
 }
 
 export interface GameState {
+  /** The day (YYYY-MM-DD) the Morning Garden recap was last shown. */
+  morningShown?: string;
+  /** The Partner level last celebrated (so each level-up pops once). */
+  partnerLevelSeen?: { id: string; level: number };
   /** Power hour: shows the garden pill until this time (ms). Rewards are paid after the hour by the server. */
   powerUntil?: number;
   /** Power hour tier reached this hour (1: 2X XP, 2: + coins, 3: + chest). */
@@ -271,6 +275,8 @@ export interface GameState {
     done?: boolean;
     /** Saved before the unlock plan: everything stays open. */
     legacy?: boolean;
+    /** A new player (Dec 21, 2026 on): features open one at a time with account level. */
+    staged?: boolean;
     birthYear?: number;
     focus?: import('./intro').Focus[];
     activity?: import('./intro').Activity;

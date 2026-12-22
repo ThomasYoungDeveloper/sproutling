@@ -12,7 +12,7 @@ import { useUpdateProgress } from '../lib/liveUpdates';
 const TIPS = [
   'Drop a sprite on a bench and it sits down. Try the pond too.',
   'Sprites who play together often become friends.',
-  'Moon Mountain’s Trail Guardian guards a Rainbow chest.',
+  'Moon Mountain’s Trail Guardian guards rare Move Charms.',
   'Rugs, decks and picnic blankets can hold another decoration on top.',
   'Pinch your garden to look closer.',
   'Move Charms teach your sprites new moves.',
