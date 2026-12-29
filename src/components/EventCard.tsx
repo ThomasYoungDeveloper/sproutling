@@ -214,7 +214,8 @@ export default function EventCard() {
         })}
       </View>
       <ProgressBar value={tokens / max} height={10} color="#FFE27A" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+      {/* Every reward shows at once (a sideways list hid the last ones off-screen, so players couldn't find Claim). */}
+      <View style={styles.tiles}>
         {ev.milestones.map((m, i) => {
           const claimed = got.includes(i);
           const ready = tokens >= m.tokens && !claimed;
@@ -235,7 +236,7 @@ export default function EventCard() {
                       apply(() => r.state);
                       buzz('success', 'win');
                       setParty((p) => p + 1);
-                      setMsg(m.item ? `${Ev.milestoneLabel(m)} added to your wardrobe!` : m.egg ? 'A Harvest Egg is in your Eggs tab. It always hatches with the Harvest look!' : m.chest ? 'Chest and dye added! Open the chest under Eggs › Chests; the dye is in your Bag.' : 'Festival Dye added to your Bag. Use it to give a pet the Harvest look for good.');
+                      setMsg(m.item ? `${Ev.milestoneLabel(m)} added to your wardrobe!` : m.egg ? 'A Harvest Egg is in your Eggs tab. It always hatches with the Harvest look!' : m.chest ? `${m.dye ? 'Chest and dye added! The dye is in your Bag. ' : `Chest${m.coins ? ` and ${m.coins} coins` : ''} added! `}Open the chest in the Eggs tab, under Chests.` : 'Festival Dye added to your Bag. Use it to give a pet the Harvest look for good.');
                     }}
                   />
                 </PopIn>
@@ -245,7 +246,7 @@ export default function EventCard() {
             </View>
           );
         })}
-      </ScrollView>
+      </View>
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
     </Card>
   );
@@ -288,7 +289,8 @@ const styles = StyleSheet.create({
   countText: { fontSize: 18, fontWeight: '800', color: colors.ink },
   blurb: { fontSize: 13, fontWeight: '600', color: '#FFF3E0' },
   small: { fontSize: 12, fontWeight: '600', color: '#FFE9C9' },
-  tile: { width: 104, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 16, padding: 8, alignItems: 'center', gap: 4 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingVertical: 2 },
+  tile: { width: '31%', minWidth: 92, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 16, padding: 8, alignItems: 'center', gap: 4 },
   tileReady: { backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#FFE27A' },
   icon: { height: 52, alignItems: 'center', justifyContent: 'center' },
   tileName: { fontSize: 12, fontWeight: '600', color: colors.ink, textAlign: 'center', minHeight: 30 },
